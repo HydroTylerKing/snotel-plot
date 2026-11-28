@@ -10,127 +10,144 @@
 /*
 VOICE: field instrument for a snow hydrologist — plain, exact, fast on a phone.
 IDEA: the stacked strip-chart printout from a SNOTEL station logger.
-PICTURE: the four-panel chart itself, full width at the top under a modest title.
-COLOUR and TYPE: white paper, black traces, grey panel fill, the user's tan/cyan/lavender temperature bands, one deep glacier blue for controls; Public Sans.
-LAYOUT: chart first; load panel and settings below on phones, beside on wide screens.
+PICTURE: the four-panel chart, full width directly under the site selector.
+COLOUR and TYPE: white paper, black traces, grey panel fill, tan/cyan/lavender temperature bands, one glacier blue for controls; Public Sans.
+LAYOUT: site + period selection on top, favorites under it, plots below, settings and paste fallback last.
 */
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#111417);--ink:light-dark(#15191d,#e8ecef);--mute:light-dark(#5b6670,#9aa6b0);
 --panel:light-dark(#f6f7f8,#1b2025);--line:light-dark(#d5dade,#30373e);--grid:light-dark(#e3e6e9,#2a3036);
 --trace:light-dark(#111,#f2f4f6);--accent:light-dark(#1b4f7a,#7fb8e6);--accent-ink:light-dark(#fff,#0c1a26);
 --warm:light-dark(#fbf0dc,#3a3020);--cool:light-dark(#9ffcfc,#13484c);--cold:light-dark(#e3e3fb,#262645);--freeze:#e0312b;
---card:light-dark(#fff,#161a1e)}
+--card:light-dark(#fff,#161a1e);--star:#e0a100}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
-.wrap{max-width:1240px;margin:0 auto;padding:clamp(14px,3vw,32px) max(4vw,14px)}
-h1{font-size:clamp(24px,4vw,34px);line-height:1.05;margin:0 0 4px;text-wrap:balance}
-.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
-@media(min-width:980px){.grid{grid-template-columns:minmax(0,1fr) 340px}}
-.chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 6px 4px}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(14px,3vw,28px) max(4vw,12px)}
+h1{font-size:clamp(22px,4vw,30px);line-height:1.05;margin:0 0 12px;text-wrap:balance}
+.box{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--card);margin-bottom:14px}
+label,.lbl{display:block;font-size:13px;font-weight:600;margin:0 0 4px;color:var(--mute)}
+input,select,textarea{font:16px "Public Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-height:44px}
+textarea{min-height:100px;font-size:13px;font-family:ui-monospace,Menlo,monospace;resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.pick{display:grid;grid-template-columns:110px minmax(0,1fr) 48px;gap:8px;align-items:end}
+.when{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end;margin-top:12px}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+@media(max-width:600px){.pick{grid-template-columns:84px minmax(0,1fr) 48px}.when{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.when .resw{grid-column:1/-1}}
+.star{min-height:44px;width:48px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:22px;line-height:1;cursor:pointer;color:var(--mute)}
+.star[aria-pressed=true]{color:var(--star);border-color:var(--star)}
+.seg{display:flex;gap:6px}
+.seg button,.quick button{min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font:14px "Public Sans",system-ui,sans-serif;padding:0 12px;cursor:pointer}
+.quick button{min-height:36px;flex:1 1 auto}
+.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.favs{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
+.favs .lbl{margin:0 4px 0 0}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--bg);overflow:hidden}
+.chip button{border:0;background:none;color:var(--ink);font:13px "Public Sans",system-ui,sans-serif;min-height:34px;padding:0 4px 0 12px;cursor:pointer}
+.chip button.x{padding:0 10px 0 6px;color:var(--mute);font-size:15px}
+.chip.on{border-color:var(--accent)}.chip.on button:first-child{color:var(--accent);font-weight:600}
+.empty{font-size:13px;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);font:600 15px "Public Sans",system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn[disabled]{opacity:.55;cursor:default}
+.msg{font-size:14px;min-height:20px}
+.msg.err{color:#c0392b}.msg.ok{color:var(--accent)}
+.share{display:none;margin-top:10px;gap:8px}
+.share.show{display:flex}
+.share input{font-size:13px;min-height:40px}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 6px 4px;margin-bottom:14px}
 .ctitle{padding:0 8px;font-weight:600;font-size:16px;line-height:1.3}
 .cmeta{padding:0 8px;color:var(--mute);font-size:14px}
 .read{padding:4px 8px 0;font-size:14px;min-height:26px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fig{position:relative;width:100%}
 .fig svg{display:block;width:100%;touch-action:pan-y}
 .sample{font-size:13px;color:var(--mute);padding:2px 8px 6px}
-aside{display:flex;flex-direction:column;gap:14px}
-.box{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--card)}
-.box h2{font-size:17px;margin:0 0 10px}
-label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px}
-input,select,textarea{font:16px "Public Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-height:44px}
-textarea{min-height:110px;font-size:13px;font-family:ui-monospace,Menlo,monospace;resize:vertical}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);font:600 15px "Public Sans",system-ui,sans-serif;text-decoration:none;cursor:pointer;width:100%;margin-top:10px}
-.btn.ghost{background:transparent;color:var(--accent)}
-.seg{display:flex;flex-wrap:wrap;gap:6px}
-.seg button{flex:1 1 auto;min-height:40px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font:14px "Public Sans",system-ui,sans-serif;padding:0 10px;cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.checks{display:flex;flex-wrap:wrap;gap:4px 14px}
-.checks label{display:flex;align-items:center;gap:6px;font-weight:400;margin:4px 0;min-height:32px}
+details.box>summary{font-weight:600;cursor:pointer;min-height:28px}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:12px}
+.checks{display:flex;flex-wrap:wrap;gap:2px 14px}
+.checks label{display:flex;align-items:center;gap:6px;font-weight:400;margin:0;min-height:36px;color:var(--ink);font-size:15px}
 .checks input{width:20px;min-height:20px;height:20px}
-.steps{margin:0 0 4px;padding-left:20px;font-size:14px;color:var(--mute)}
-.steps li{margin:2px 0}
-.msg{font-size:14px;margin-top:8px;min-height:20px}
-.msg.err{color:#c0392b}.msg.ok{color:var(--accent)}
-.recent{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.recent button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:4px 12px;font:13px "Public Sans",system-ui,sans-serif;min-height:34px;cursor:pointer}
-.foot{color:var(--mute);font-size:13px;margin-top:18px}
-.link{word-break:break-all;font-size:12px;color:var(--mute);margin-top:6px}
+.steps{margin:8px 0;padding-left:20px;font-size:14px;color:var(--mute)}
+.link{word-break:break-all;font-size:12px;color:var(--mute);margin:6px 0 10px}
+.foot{color:var(--mute);font-size:13px}
+#manualSite{display:none}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>SNOTEL snow plotter</h1>
-  <p class="sub">Snow depth, SWE, density and air temperature for any SNOTEL site.</p>
-  <div class="grid">
-    <main>
-      <div class="chart">
-        <div class="ctitle" id="ctitle"></div>
-        <div class="cmeta" id="cmeta"></div>
-        <div class="read" id="read" aria-live="polite"></div>
-        <div class="fig" id="fig"><svg id="svg" role="img" aria-label="Stacked time series of snow depth, SWE, snow density and air temperature"></svg></div>
-        <div class="sample" id="sampleNote">Showing sample data until a site loads.</div>
+
+  <section class="box" aria-label="Site and period">
+    <div class="pick">
+      <div><label for="state">State</label><select id="state"></select></div>
+      <div>
+        <label for="site">Site</label>
+        <select id="site"><option>Loading sites…</option></select>
+        <input id="manualSite" placeholder="Site ID, e.g. 978:ID" autocomplete="off" spellcheck="false">
       </div>
-      <p class="foot">Data: USDA NRCS National Water and Climate Center, provisional and subject to revision. Times are station local standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. The dashed line marks the start of the change window. Tap or drag across the chart to read values.</p>
-    </main>
-    <aside>
-      <section class="box" aria-labelledby="h-load">
-        <h2 id="h-load">Load a site</h2>
-        <label for="site">Site (search by name, state or ID)</label>
-        <input id="site" value="978:ID" list="stations" autocomplete="off" spellcheck="false" placeholder="e.g. Bogus Basin or 978:ID">
-        <datalist id="stations"></datalist>
-        <div class="recent" id="recent"></div>
-        <label>Data</label>
-        <div class="seg" id="res"><button type="button" data-v="hourly" aria-pressed="true">Hourly</button><button type="button" data-v="daily" aria-pressed="false">Daily</button></div>
-        <div class="row">
-          <div><label for="d0">Start</label><input id="d0" type="date"></div>
-          <div><label for="d1">End</label><input id="d1" type="date"></div>
-        </div>
-        <div class="seg" style="margin-top:8px" id="quick"><button type="button" data-d="7">7 d</button><button type="button" data-d="14">14 d</button><button type="button" data-d="30">30 d</button><button type="button" data-d="wy">Water yr</button></div>
-        <button class="btn" type="button" id="liveBtn">Load data</button>
-        <div class="msg" id="liveMsg"></div>
-        <details id="manual">
-          <summary class="steps" style="list-style:revert;cursor:pointer;margin-top:10px">Can't load? Paste the data instead</summary>
-          <ol class="steps" style="margin-top:8px">
-            <li>Tap <b>Open NRCS data</b>.</li>
-            <li>On that page, select all text and copy it (or save the file).</li>
-            <li>Paste it below, or choose the saved file.</li>
-          </ol>
-          <a class="btn ghost" id="open" href="#" target="_blank" rel="noopener">Open NRCS data ↗</a>
-          <div class="link" id="linkText"></div>
-          <label for="paste">Paste data</label>
-          <textarea id="paste" placeholder="Paste the NRCS CSV text here"></textarea>
-          <div class="row">
-            <button class="btn" type="button" id="plotBtn">Plot pasted data</button>
-            <label class="btn ghost" for="file" style="margin-top:10px">Choose file<input id="file" type="file" accept=".csv,.txt,.json,text/csv,text/plain,application/json" hidden></label>
-          </div>
-          <div class="msg" id="msg"></div>
-        </details>
-        <p class="steps" style="margin-top:8px">Find site numbers on the <a href="https://www.nrcs.usda.gov/resources/data-and-reports/snow-and-water-interactive-map" target="_blank" rel="noopener">NRCS interactive map</a>. Bogus Basin is 978:ID.</p>
-      </section>
-      <section class="box" aria-labelledby="h-set">
-        <h2 id="h-set">Chart settings</h2>
-        <div class="row">
-          <div><label for="chg">Change window (hr)</label><input id="chg" type="number" min="1" max="720" step="6" value="24" inputmode="numeric"></div>
-          <div><label for="mind">Min. depth for density</label><input id="mind" type="number" min="0" step="1" value="2" inputmode="decimal"></div>
-        </div>
-        <label>Units</label>
-        <div class="seg" id="units"><button type="button" data-v="imp" aria-pressed="true">in, °F</button><button type="button" data-v="met" aria-pressed="false">cm, °C</button></div>
-        <label>Panels</label>
+      <button class="star" id="star" type="button" aria-pressed="false" aria-label="Add to favorites" title="Add to favorites">☆</button>
+    </div>
+    <div class="favs" id="favs"></div>
+    <div class="when">
+      <div class="resw"><span class="lbl">Data</span><div class="seg" id="res"><button type="button" data-v="hourly" aria-pressed="true">Hourly</button><button type="button" data-v="daily" aria-pressed="false">Daily</button></div></div>
+      <div><label for="d0">Start</label><input id="d0" type="date"></div>
+      <div><label for="d1">End</label><input id="d1" type="date"></div>
+    </div>
+    <div class="quick" id="quick"><button type="button" data-d="3">3 d</button><button type="button" data-d="7">7 d</button><button type="button" data-d="14">14 d</button><button type="button" data-d="30">30 d</button><button type="button" data-d="wy">Water year</button></div>
+    <div class="bar">
+      <button class="btn" type="button" id="shareBtn">Share this view</button>
+      <button class="btn ghost" type="button" id="reload">Reload</button>
+      <div class="msg" id="liveMsg" aria-live="polite"></div>
+    </div>
+    <div class="share" id="sharebox"><input id="shareUrl" readonly aria-label="Link to this view"><button class="btn ghost" type="button" id="shareCopy">Copy</button></div>
+  </section>
+
+  <div class="chart">
+    <div class="ctitle" id="ctitle"></div>
+    <div class="cmeta" id="cmeta"></div>
+    <div class="read" id="read" aria-live="polite"></div>
+    <div class="fig" id="fig"><svg id="svg" role="img" aria-label="Stacked time series of snow depth, SWE, snow density and air temperature"></svg></div>
+    <div class="sample" id="sampleNote">Showing sample data until a site loads.</div>
+  </div>
+
+  <details class="box" id="settings" open>
+    <summary>Chart settings</summary>
+    <div class="set">
+      <div><label for="chg">Change window (hours)</label><input id="chg" type="number" min="1" max="720" step="6" value="24" inputmode="numeric"></div>
+      <div><label for="mind">Min. depth for density</label><input id="mind" type="number" min="0" step="1" value="2" inputmode="decimal"></div>
+      <div><span class="lbl">Units</span><div class="seg" id="units"><button type="button" data-v="imp" aria-pressed="true">in, °F</button><button type="button" data-v="met" aria-pressed="false">cm, °C</button></div></div>
+      <div><span class="lbl">Panels</span>
         <div class="checks" id="panels">
           <label><input type="checkbox" value="SNWD" checked> Depth</label>
           <label><input type="checkbox" value="WTEQ" checked> SWE</label>
           <label><input type="checkbox" value="DEN" checked> Density</label>
           <label><input type="checkbox" value="TEMP" checked> Air temp</label>
         </div>
-        <button class="btn ghost" type="button" id="copy">Copy data as CSV</button>
-        <div class="msg" id="copyMsg"></div>
-      </section>
-    </aside>
-  </div>
+      </div>
+    </div>
+    <div class="bar"><button class="btn ghost" type="button" id="copy">Copy data as CSV</button><div class="msg" id="copyMsg"></div></div>
+  </details>
+
+  <details class="box" id="manual">
+    <summary>Can't load? Paste the data instead</summary>
+    <ol class="steps">
+      <li>Tap <b>Open NRCS data</b> for the site and dates above.</li>
+      <li>On that page, select all text and copy it (or save the file).</li>
+      <li>Paste it below, or choose the saved file.</li>
+    </ol>
+    <a class="btn ghost" id="open" href="#" target="_blank" rel="noopener">Open NRCS data ↗</a>
+    <div class="link" id="linkText"></div>
+    <label for="paste">Paste data</label>
+    <textarea id="paste" placeholder="Paste the NRCS CSV text here"></textarea>
+    <div class="bar">
+      <button class="btn" type="button" id="plotBtn">Plot pasted data</button>
+      <label class="btn ghost" for="file" style="margin:0;color:var(--accent);font-size:15px">Choose file<input id="file" type="file" accept=".csv,.txt,.json,text/csv,text/plain,application/json" hidden></label>
+    </div>
+    <div class="msg" id="msg"></div>
+  </details>
+
+  <p class="foot">Data: USDA NRCS National Water and Climate Center, provisional and subject to revision. Times are station local standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. The dashed line marks the start of the change window. Tap or drag across the chart to read values. Favorites are saved in this browser.</p>
 </div>
 <script>
 {
@@ -141,11 +158,11 @@ const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const pad = n => String(n).padStart(2,'0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DEFAULT_SITE='978:ID:SNTL';
+const ALL_PANELS=['SNWD','WTEQ','DEN','TEMP'];
 
-const state = {res:store.get('res','hourly'), units:store.get('units','imp'), site:'', name:'', rows:[], sample:true,
-  panels:store.get('panels',['SNWD','WTEQ','DEN','TEMP']), hover:null};
+const state = {res:'hourly', units:'imp', site:'', name:'', rows:[], sample:true, panels:[...ALL_PANELS], hover:null, live:false};
 
-// ---------- sample data (synthetic) ----------
 function makeSample(){
   const rows=[], t0=Date.UTC(2026,3,1,0,0);
   for(let h=0;h<320;h++){
@@ -213,93 +230,155 @@ function parseJSON(text){
   return {name:'', rows:[...map.values()]};
 }
 
-function ingest(text, label, trip){
-  const msg=$('msg');
+
+function normSite(v){
+  const m=String(v||'').trim().toUpperCase().match(/^(\d+)\s*[:\s-]\s*([A-Z]{2})(?:[:-](SNTL|SNTLT|MSNT))?$/);
+  return m?`${m[1]}:${m[2]}:${m[3]||'SNTL'}`:null;
+}
+function currentSite(){ return state.live ? $('site').value : normSite($('manualSite').value) }
+
+function ingest(text, label, trip, msgEl){
+  const msg=msgEl||$('msg');
   try{
     const s=text.trim(); if(!s) throw new Error('Nothing to plot yet. Paste the NRCS text first.');
     const p=s.startsWith('[')||s.startsWith('{')?parseJSON(s):parseCSV(s);
     p.rows.sort((a,b)=>a.t-b.t);
-    if(!p.rows.length) throw new Error('No data rows found.');
-    if(p.rows.every(r=>r.SNWD==null&&r.WTEQ==null&&r.TEMP==null)) throw new Error('The rows have no values. Check the site and dates.');
+    if(!p.rows.length) throw new Error('No data for this site and period.');
+    if(p.rows.every(r=>r.SNWD==null&&r.WTEQ==null&&r.TEMP==null)) throw new Error('No values for this site and period. Some sites do not measure every element.');
     state.rows=p.rows; state.sample=false; state.hover=null;
-    state.site=trip||normSite($('site').value)||'';
-    state.name=p.name||label||'';
-    msg.className='msg ok'; msg.textContent=`Loaded ${p.rows.length.toLocaleString()} rows.`;
-    rememberSite(state.site, state.name);
+    state.site=trip||currentSite()||'';
+    state.name=label||p.name||siteName(state.site)||state.site;
+    msg.className='msg ok'; msg.textContent=`Loaded ${p.rows.length.toLocaleString()} readings.`;
     render(); return true;
   }catch(e){msg.className='msg err'; msg.textContent=e.message; return false}
 }
 
-// ---------- link builder ----------
-function normSite(v){
-  const inLabel=String(v).match(/\((\d+:[A-Z]{2}:[A-Z]+)\)/); if(inLabel) return inLabel[1];
-  const m=String(v).trim().toUpperCase().match(/^(\d+)\s*[:\s-]\s*([A-Z]{2})(?::(SNTL|SNTLT|MSNT))?$/);
-  return m?`${m[1]}:${m[2]}:${m[3]||'SNTL'}`:null;
+// ---------- stations + dropdowns ----------
+const API='https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1';
+const stations=new Map();
+async function getText(url){
+  const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),45000);
+  try{const r=await fetch(url,{signal:ctl.signal}); if(!r.ok) throw new Error('NRCS returned '+r.status); return await r.text()}
+  finally{clearTimeout(timer)}
+}
+async function loadStations(){
+  let list=null; const cached=store.get('stations',null);
+  if(cached&&cached.list&&Date.now()-cached.at<7*864e5) list=cached.list;
+  else{
+    const raw=JSON.parse(await getText(`${API}/stations?networkCodes=SNTL&activeOnly=true`));
+    list=raw.filter(s=>s.stationTriplet).map(s=>({t:s.stationTriplet,n:s.name,s:s.stateCode,e:s.elevation}));
+    store.set('stations',{at:Date.now(),list});
+  }
+  for(const st of list) stations.set(st.t,st);
+  if(!stations.size) throw new Error('empty station list');
+}
+function siteName(t){const st=stations.get(t);return st?`${st.n}, ${st.s}`:''}
+function fillStates(sel){
+  const states=[...new Set([...stations.values()].map(s=>s.s))].sort();
+  $('state').innerHTML=states.map(s=>`<option value="${esc(s)}"${s===sel?' selected':''}>${esc(s)}</option>`).join('');
+}
+function fillSites(stateCode, sel){
+  const list=[...stations.values()].filter(s=>s.s===stateCode).sort((a,b)=>a.n.localeCompare(b.n));
+  $('site').innerHTML=list.map(s=>`<option value="${esc(s.t)}"${s.t===sel?' selected':''}>${esc(s.n)}${s.e?` · ${Math.round(s.e).toLocaleString()} ft`:''}</option>`).join('');
+}
+function selectSite(t){
+  if(state.live){
+    const st=stations.get(t); if(!st) return false;
+    fillStates(st.s); fillSites(st.s,t);
+  } else $('manualSite').value=t.replace(/:SNTL$/,'');
+  updateStar(); return true;
+}
+
+// ---------- favorites ----------
+const favs=()=>store.get('favs',[]);
+function updateStar(){
+  const t=currentSite(), on=!!t&&favs().some(f=>f.t===t), b=$('star');
+  b.setAttribute('aria-pressed',String(on)); b.textContent=on?'★':'☆';
+  b.title=b.ariaLabel=on?'Remove from favorites':'Add to favorites';
+  drawFavs();
+}
+function toggleFav(){
+  const t=currentSite(); if(!t) return;
+  let f=favs();
+  if(f.some(x=>x.t===t)) f=f.filter(x=>x.t!==t); else f.push({t,n:siteName(t)||t});
+  store.set('favs',f); updateStar();
+}
+function drawFavs(){
+  const f=favs(), cur=currentSite();
+  $('favs').innerHTML=`<span class="lbl">Favorites</span>`+(f.length
+    ? f.map(x=>`<span class="chip${x.t===cur?' on':''}"><button type="button" data-go="${esc(x.t)}">${esc(x.n)}</button><button type="button" class="x" data-rm="${esc(x.t)}" aria-label="Remove ${esc(x.n)} from favorites">×</button></span>`).join('')
+    : `<span class="empty">Tap ☆ to save the current site here.</span>`);
+}
+
+// ---------- share link: the URL carries the whole view ----------
+function viewParams(){
+  const p=new URLSearchParams();
+  const t=currentSite(); if(t) p.set('site',t);
+  p.set('res',state.res); p.set('start',$('d0').value); p.set('end',$('d1').value);
+  p.set('chg',$('chg').value||'24'); p.set('min',$('mind').value||'2'); p.set('units',state.units);
+  p.set('panels',state.panels.join(','));
+  return p;
+}
+function shareUrl(){ return location.href.split(/[?#]/)[0]+'?'+viewParams().toString() }
+function syncUrl(){ try{history.replaceState(null,'',shareUrl())}catch(e){} store.set('last',viewParams().toString()) }
+function applyParams(p){
+  const okDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'');
+  if(p.get('res')==='daily'||p.get('res')==='hourly') state.res=p.get('res');
+  if(p.get('units')==='met'||p.get('units')==='imp') state.units=p.get('units');
+  if(okDate(p.get('start'))) $('d0').value=p.get('start');
+  if(okDate(p.get('end'))) $('d1').value=p.get('end');
+  if(+p.get('chg')>0) $('chg').value=+p.get('chg');
+  if(p.get('min')!=null&&+p.get('min')>=0) $('mind').value=+p.get('min');
+  if(p.get('panels')!=null){const v=p.get('panels').split(',').filter(x=>ALL_PANELS.includes(x)); state.panels=v}
+  return normSite(p.get('site'));
+}
+async function share(){
+  syncUrl();
+  const url=shareUrl(), title=`SNOTEL: ${state.name||currentSite()||'snow plot'}`;
+  $('shareUrl').value=url; $('sharebox').classList.add('show');
+  if(navigator.share){try{await navigator.share({title,url});return}catch(e){if(e.name==='AbortError')return}}
+  copyShare();
+}
+async function copyShare(){
+  try{await navigator.clipboard.writeText($('shareUrl').value);setMsg('liveMsg','ok','Link copied. Anyone who opens it sees this exact view.')}
+  catch(e){$('shareUrl').select();setMsg('liveMsg','','Copy the link below.')}
+}
+function setMsg(id,cls,text){const m=$(id);m.className='msg '+cls;m.textContent=text}
+
+// ---------- loading ----------
+let loadSeq=0, loadTimer=null;
+function scheduleLoad(){clearTimeout(loadTimer);loadTimer=setTimeout(liveLoad,250)}
+async function liveLoad(){
+  updateLink(); syncUrl(); updateStar();
+  if(!state.live) return;
+  const trip=currentSite(), d0=$('d0').value, d1=$('d1').value;
+  if(!trip){setMsg('liveMsg','err','Pick a site.');return}
+  if(!d0||!d1||d0>d1){setMsg('liveMsg','err','Check the start and end dates.');return}
+  const hourly=state.res==='hourly';
+  if(hourly&&(new Date(d1)-new Date(d0))/864e5>366){setMsg('liveMsg','err','Hourly data is limited to one year. Choose Daily for longer periods.');return}
+  const seq=++loadSeq; setMsg('liveMsg','','Loading from NRCS…');
+  try{
+    const url=`${API}/data?stationTriplets=${encodeURIComponent(trip)}&elements=SNWD,WTEQ,${hourly?'TOBS':'TAVG'}&duration=${hourly?'HOURLY':'DAILY'}&beginDate=${encodeURIComponent(d0+' 00:00')}&endDate=${encodeURIComponent(d1+' 23:59')}`;
+    const text=await getText(url);
+    if(seq!==loadSeq) return;
+    ingest(text, siteName(trip)||trip, trip, $('liveMsg'));
+  }catch(e){
+    if(seq!==loadSeq) return;
+    setMsg('liveMsg','err', e.name==='TypeError'||e.name==='AbortError'
+      ?'Could not reach NRCS. Try Reload, or use the paste option below.':'Could not load: '+e.message);
+    $('manual').open=true;
+  }
 }
 function nrcsLink(){
-  const s=normSite($('site').value), d0=$('d0').value, d1=$('d1').value;
+  const s=currentSite(), d0=$('d0').value, d1=$('d1').value;
   if(!s||!d0||!d1) return null;
   const temp=state.res==='hourly'?'TOBS':'TAVG';
   return `https://wcc.sc.egov.usda.gov/reportGenerator/view_csv/customSingleStationReport/${state.res}/start_of_period/${s}%7Cid=%22%22%7Cname/${d0},${d1}/SNWD::value,WTEQ::value,${temp}::value`;
 }
 function updateLink(){
   const a=$('open'), url=nrcsLink();
-  if(url){a.href=url;a.removeAttribute('aria-disabled');a.style.opacity=1;$('linkText').textContent=url}
-  else{a.href='#';a.setAttribute('aria-disabled','true');a.style.opacity=.5;$('linkText').textContent='Enter a site ID like 978:ID and both dates.'}
-}
-function rememberSite(site,name){
-  if(!site) return;
-  let r=store.get('recent',[]).filter(x=>x.site!==site);
-  r.unshift({site,name:name||site}); r=r.slice(0,6); store.set('recent',r); drawRecent();
-}
-function drawRecent(){
-  const r=store.get('recent',[]);
-  $('recent').innerHTML=r.map(x=>`<button type="button" data-site="${esc(x.site)}">${esc(x.name)}</button>`).join('');
-}
-
-// ---------- live data from the NRCS AWDB API (works where the browser may reach it) ----------
-const API='https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1';
-const stations=new Map();
-async function getJSON(url){
-  const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),45000);
-  try{const r=await fetch(url,{signal:ctl.signal}); if(!r.ok) throw new Error('NRCS returned '+r.status); return await r.text()}
-  finally{clearTimeout(timer)}
-}
-function fillStations(list){
-  for(const st of list){ if(st.stationTriplet) stations.set(st.stationTriplet,st) }
-  const opts=[...stations.values()].sort((a,b)=>(a.stateCode+a.name).localeCompare(b.stateCode+b.name))
-    .map(st=>`<option value="${esc(`${st.name}, ${st.stateCode} (${st.stationTriplet})`)}"></option>`).join('');
-  $('stations').innerHTML=opts;
-}
-async function loadStations(){
-  const cached=store.get('stations',null);
-  if(cached&&Date.now()-cached.at<7*864e5){fillStations(cached.list);return true}
-  const list=JSON.parse(await getJSON(`${API}/stations?networkCodes=SNTL&activeOnly=true`));
-  const slim=list.map(s=>({stationTriplet:s.stationTriplet,name:s.name,stateCode:s.stateCode,elevation:s.elevation}));
-  store.set('stations',{at:Date.now(),list:slim}); fillStations(slim); return true;
-}
-function siteName(trip){const st=stations.get(trip);return st?`${st.name}, ${st.stateCode}`:''}
-async function liveLoad(){
-  const m=$('liveMsg'), trip=normSite($('site').value), d0=$('d0').value, d1=$('d1').value;
-  if(!trip){m.className='msg err';m.textContent='Pick a site from the list, or enter an ID like 978:ID.';return}
-  if(!d0||!d1||d0>d1){m.className='msg err';m.textContent='Check the start and end dates.';return}
-  const hourly=state.res==='hourly';
-  if(hourly&&(new Date(d1)-new Date(d0))/864e5>366){m.className='msg err';m.textContent='Hourly data is limited to one year. Choose Daily for longer periods.';return}
-  m.className='msg';m.textContent='Loading from NRCS…'; $('liveBtn').disabled=true;
-  try{
-    const url=`${API}/data?stationTriplets=${encodeURIComponent(trip)}&elements=SNWD,WTEQ,${hourly?'TOBS':'TAVG'}&duration=${hourly?'HOURLY':'DAILY'}&beginDate=${encodeURIComponent(d0+' 00:00')}&endDate=${encodeURIComponent(d1+' 23:59')}`;
-    const text=await getJSON(url);
-    $('site').value=siteName(trip)?`${siteName(trip)} (${trip})`:trip;
-    const ok=ingest(text, siteName(trip)||trip, trip);
-    if(ok){m.className='msg ok';m.textContent=`Loaded ${state.rows.length.toLocaleString()} readings.`}
-    else{m.className='msg err';m.textContent=$('msg').textContent;}
-    if(ok) try{history.replaceState(null,'','#'+trip.replace(/:/g,'-'))}catch(e){}
-  }catch(e){
-    m.className='msg err';
-    m.textContent=e.name==='TypeError'||e.name==='AbortError'
-      ?'This page could not reach NRCS directly. Use the paste option below.':'Could not load: '+e.message;
-    $('manual').open=true;
-  }finally{$('liveBtn').disabled=false}
+  if(url){a.href=url;a.style.opacity=1;$('linkText').textContent=url}
+  else{a.href='#';a.style.opacity=.5;$('linkText').textContent='Choose a site and both dates first.'}
 }
 
 // ---------- derived data ----------
@@ -420,60 +499,81 @@ function pick(ev){
   state.hover=Math.abs(rows[lo].t-t)<Math.abs(rows[hi].t-t)?lo:hi; drawHover();
 }
 
-// ---------- copy ----------
+
+// ---------- copy CSV ----------
+function fmtISO(t){const d=new Date(t);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`}
 async function copyCSV(){
   const rows=derived(), met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F', f=v=>v==null?'':(+v.toFixed(2));
   const csv=[`time_local_standard,snow_depth_${lu},swe_${lu},density_pct,air_temp_${tu}`]
     .concat(rows.map(r=>[fmtISO(r.t),f(r.SNWD),f(r.WTEQ),f(r.DEN),f(r.TEMP)].join(','))).join('\n');
-  try{await navigator.clipboard.writeText(csv);$('copyMsg').className='msg ok';$('copyMsg').textContent=`Copied ${rows.length.toLocaleString()} rows.`}
-  catch(e){$('copyMsg').className='msg err';$('copyMsg').textContent='Copy was blocked by the browser.'}
+  try{await navigator.clipboard.writeText(csv);setMsg('copyMsg','ok',`Copied ${rows.length.toLocaleString()} rows.`)}
+  catch(e){setMsg('copyMsg','err','Copy was blocked by the browser.')}
 }
-function fmtISO(t){const d=new Date(t);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`}
 
 // ---------- controls ----------
 function setSeg(id,v){for(const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.v===v))}
 function setDays(n){
   const end=new Date(); let start;
-  if(n==='wy'){start=new Date(end.getMonth()>=9?end.getFullYear():end.getFullYear()-1,9,1); state.res='daily'; setSeg('res','daily'); store.set('res','daily')}
+  if(n==='wy'){start=new Date(end.getMonth()>=9?end.getFullYear():end.getFullYear()-1,9,1); state.res='daily'; setSeg('res','daily')}
   else start=new Date(end.getTime()-n*864e5);
-  $('d0').value=ymd(start); $('d1').value=ymd(end); updateLink();
+  $('d0').value=ymd(start); $('d1').value=ymd(end);
 }
-$('res').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.res=b.dataset.v;setSeg('res',state.res);store.set('res',state.res);updateLink()});
-$('units').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.units=b.dataset.v;setSeg('units',state.units);store.set('units',state.units);render()});
-$('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(b) setDays(b.dataset.d==='wy'?'wy':+b.dataset.d)});
-for(const id of ['site','d0','d1']) $(id).addEventListener('input',()=>{updateLink(); if(id==='site') store.set('site',$('site').value)});
-$('open').addEventListener('click',e=>{if(!nrcsLink()) e.preventDefault()});
-$('liveBtn').addEventListener('click',liveLoad);
-$('site').addEventListener('keydown',e=>{if(e.key==='Enter') liveLoad()});
+function syncControls(){
+  setSeg('res',state.res); setSeg('units',state.units);
+  for(const i of $('panels').querySelectorAll('input')) i.checked=state.panels.includes(i.value);
+}
+$('state').addEventListener('change',()=>{fillSites($('state').value);scheduleLoad()});
+$('site').addEventListener('change',scheduleLoad);
+$('manualSite').addEventListener('input',()=>{updateLink();updateStar();syncUrl()});
+$('star').addEventListener('click',toggleFav);
+$('favs').addEventListener('click',e=>{
+  const go=e.target.closest('[data-go]'), rm=e.target.closest('[data-rm]');
+  if(rm){store.set('favs',favs().filter(f=>f.t!==rm.dataset.rm));updateStar();return}
+  if(go&&selectSite(go.dataset.go)) scheduleLoad();
+});
+$('res').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.res=b.dataset.v;setSeg('res',state.res);scheduleLoad()});
+$('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setDays(b.dataset.d==='wy'?'wy':+b.dataset.d);scheduleLoad()});
+for(const id of ['d0','d1']) $(id).addEventListener('change',scheduleLoad);
+$('reload').addEventListener('click',liveLoad);
+$('units').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.units=b.dataset.v;setSeg('units',state.units);render();syncUrl()});
+for(const id of ['chg','mind']) $(id).addEventListener('input',()=>{render();syncUrl()});
+$('panels').addEventListener('change',()=>{state.panels=[...$('panels').querySelectorAll('input:checked')].map(i=>i.value);render();syncUrl()});
+$('shareBtn').addEventListener('click',share);
+$('shareCopy').addEventListener('click',copyShare);
+$('copy').addEventListener('click',copyCSV);
 $('plotBtn').addEventListener('click',()=>ingest($('paste').value));
 $('paste').addEventListener('paste',()=>setTimeout(()=>ingest($('paste').value),0));
-$('file').addEventListener('change',async e=>{const f=e.target.files[0]; if(f) ingest(await f.text(), ''); e.target.value=''});
-$('recent').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.site;$('site').value=siteName(t)?`${siteName(t)} (${t})`:t.replace(/:SNTL$/,'');store.set('site',$('site').value);updateLink();liveLoad()});
-for(const id of ['chg','mind']) $(id).addEventListener('input',render);
-$('panels').addEventListener('change',()=>{state.panels=[...$('panels').querySelectorAll('input:checked')].map(i=>i.value);store.set('panels',state.panels);render()});
-$('copy').addEventListener('click',copyCSV);
+$('file').addEventListener('change',async e=>{const f=e.target.files[0]; if(f) ingest(await f.text()); e.target.value=''});
 const svgEl=$('svg');
 svgEl.addEventListener('pointerdown',pick); svgEl.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons) pick(e)});
 svgEl.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){state.hover=null;drawHover()}});
 
-// ---------- init ----------
-$('site').value=store.get('site','978:ID');
-setSeg('res',state.res); setSeg('units',state.units);
-for(const i of $('panels').querySelectorAll('input')) i.checked=state.panels.includes(i.value);
-setDays(14); setSeg('res',state.res);
-drawRecent();
+// ---------- init: shared link > last view > defaults ----------
+setDays(7);
+const urlP=new URLSearchParams(location.search);
+const legacy=location.hash.slice(1).match(/^(\d+-[A-Za-z]{2}(?:-[A-Za-z]+)?)$/);
+let startSite=null;
+if(urlP.has('site')||urlP.has('start')) startSite=applyParams(urlP);
+else if(legacy) startSite=normSite(legacy[1]);
+else if(store.get('last',null)) startSite=applyParams(new URLSearchParams(store.get('last','')));
+startSite=startSite||DEFAULT_SITE;
+syncControls();
 state.rows=makeSample();
 const figRO=new ResizeObserver(()=>render()); figRO.observe($('fig'));
-render();
-// #978-ID-SNTL in the URL picks a site
-const hashSite=(location.hash.slice(1).match(/^(\d+)-([A-Za-z]{2})(?:-([A-Za-z]+))?$/));
-if(hashSite) $('site').value=`${hashSite[1]}:${hashSite[2].toUpperCase()}:${(hashSite[3]||'SNTL').toUpperCase()}`;
+render(); drawFavs();
+if(innerWidth<600) $('settings').open=false;
+
 loadStations().then(()=>{
-  const t=normSite($('site').value); if(t&&siteName(t)) $('site').value=`${siteName(t)} (${t})`;
+  state.live=true;
+  if(!selectSite(startSite)) selectSite(DEFAULT_SITE);
   liveLoad();
 }).catch(()=>{
-  $('liveMsg').className='msg';
-  $('liveMsg').textContent='Live loading is unavailable here, so use the paste option below.';
+  state.live=false;
+  $('state').disabled=true; $('state').innerHTML='<option>—</option>';
+  $('site').style.display='none'; $('manualSite').style.display='block';
+  $('manualSite').value=startSite.replace(/:SNTL$/,'');
+  updateStar(); updateLink(); syncUrl();
+  setMsg('liveMsg','','The site list could not be loaded from NRCS here. Enter a site ID and use the paste option below.');
   $('manual').open=true;
 });
 }

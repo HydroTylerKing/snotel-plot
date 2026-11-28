@@ -6,7 +6,8 @@ from the NRCS AWDB REST API in the browser. If the API can't be reached, it fall
 back to pasting the NRCS report text.
 
 - Density (%) = SWE ÷ snow depth × 100, shown only where depth ≥ the minimum (default 2 in)
-- Link to a site with `#978-ID-SNTL` at the end of the URL
+- Pick a site by state and name; star sites to keep them in Favorites (saved in your browser)
+- **Share this view** gives a link that opens the same site, dates, units, change window and panels
 - Times are station local standard time; data are provisional
 
 ## Hosting
