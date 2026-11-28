@@ -30,8 +30,6 @@ h1{font-size:clamp(22px,4vw,30px);line-height:1.05;margin:0 0 12px;text-wrap:bal
 label,.lbl{display:block;font-size:13px;font-weight:600;margin:0 0 4px;color:var(--mute)}
 input,select{font:16px "Public Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;width:100%;min-height:38px}
 input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.ctrl{display:grid;grid-template-columns:90px minmax(0,1fr) 120px auto;gap:10px;align-items:end}
-@media(max-width:700px){.ctrl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ctrl .quickw{grid-column:1/-1;order:-1}}
 .quick{display:flex;flex-wrap:wrap;gap:6px}
 .quick button,.seg button{min-height:32px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;font:13px "Public Sans",system-ui,sans-serif;padding:0 10px;cursor:pointer;flex:0 1 auto}
 .quick button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -40,8 +38,20 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .chk{display:flex;align-items:center;gap:6px;font-size:14px;min-height:32px;color:var(--ink);font-weight:400;margin:0}
 .chk input{width:18px;min-height:18px;height:18px}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);font:600 15px "Public Sans",system-ui,sans-serif;cursor:pointer}
-.msg{font-size:14px;color:var(--mute)}.msg.ok{color:var(--accent)}.msg.err{color:#c0392b}
-#map{height:min(68vh,640px);min-height:380px;border-radius:10px;border:1px solid var(--line);margin-bottom:8px;background:var(--card)}
+.msg{font-size:14px;color:var(--mute);margin:0 0 4px}.msg.ok{color:var(--accent)}.msg.err{color:#c0392b}
+.mapwrap{position:relative;margin-bottom:6px}
+#map{height:min(76vh,760px);min-height:420px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.mapctl{position:absolute;top:10px;right:10px;z-index:1000;display:flex;flex-direction:column;gap:6px}
+.tool{position:relative}
+.tb{width:40px;height:40px;border-radius:8px;border:1px solid rgba(0,0,0,.25);background:var(--card);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2);padding:0;position:relative}
+.tb.txt{font:600 13px "Public Sans",system-ui,sans-serif}
+.tb[aria-expanded=true],.tb.done{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tb .dot{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:#d6422d}
+.pop{position:absolute;right:48px;top:0;width:min(250px,calc(100vw - 90px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 4px 16px rgba(0,0,0,.22)}
+.pop label{margin-top:2px}
+.pop .quick{margin-top:8px}
+.pop .chk{margin-top:8px}
+.btn.sm{min-height:36px;margin-top:8px;width:100%}
 .summary{font-size:15px;margin:0 0 14px;color:var(--mute)}
 .summary b{color:var(--ink)}
 .legend{background:var(--card);color:var(--ink);padding:8px 10px;border-radius:8px;border:1px solid var(--line);font:12px/1.35 "Public Sans",system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.15)}
@@ -69,24 +79,35 @@ td a{color:var(--accent);text-decoration:none}
   <nav><a href="./" aria-current="page">Map</a><a href="plot.html">Site plots</a></nav>
   <h1>Snow depth change</h1>
 
-  <section class="box" aria-label="Map settings">
-    <div class="ctrl">
-      <div><label for="hours">Hours</label><input id="hours" type="number" min="1" max="168" step="1" value="24" inputmode="numeric"></div>
-      <div class="quickw"><span class="lbl">Quick pick</span><div class="quick" id="quick">
-        <button type="button" data-h="6">6</button><button type="button" data-h="12">12</button><button type="button" data-h="24">24</button><button type="button" data-h="48">48</button><button type="button" data-h="72">72</button><button type="button" data-h="168">7 d</button></div></div>
-      <div><label for="stateSel">State</label><select id="stateSel"><option value="">All</option></select></div>
-      <div><span class="lbl">Units</span><div class="seg" id="units"><button type="button" data-v="in" aria-pressed="true">in</button><button type="button" data-v="cm" aria-pressed="false">cm</button></div></div>
+  <div class="mapwrap">
+    <div id="map" role="region" aria-label="Map of snow depth change at SNOTEL sites"></div>
+    <div class="mapctl" id="mapctl">
+      <div class="tool">
+        <button class="tb txt" type="button" data-pop="pHours" aria-expanded="false" aria-label="Change window" title="Change window"><span id="hoursLbl">24h</span></button>
+        <div class="pop" id="pHours" hidden>
+          <label for="hours">Change over the last (hours)</label>
+          <input id="hours" type="number" min="1" max="168" step="1" value="24" inputmode="numeric">
+          <div class="quick" id="quick"><button type="button" data-h="6">6</button><button type="button" data-h="12">12</button><button type="button" data-h="24">24</button><button type="button" data-h="48">48</button><button type="button" data-h="72">72</button><button type="button" data-h="168">7 d</button></div>
+        </div>
+      </div>
+      <div class="tool">
+        <button class="tb" type="button" data-pop="pFilter" aria-expanded="false" aria-label="Filters" title="Filters"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg><span class="dot" id="filterDot" hidden></span></button>
+        <div class="pop" id="pFilter" hidden>
+          <label for="stateSel">State</label>
+          <select id="stateSel"><option value="">All states</option></select>
+          <label class="chk"><input type="checkbox" id="hideZero"> Hide sites with no snow</label>
+          <label class="chk"><input type="checkbox" id="smooth" checked> Smooth sensor noise (3-hr median)</label>
+        </div>
+      </div>
+      <div class="tool"><button class="tb txt" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Switch units">in</button></div>
+      <div class="tool"><button class="tb" type="button" id="baseBtn" aria-label="Switch to dark map" title="Switch light/dark map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button></div>
+      <div class="tool">
+        <button class="tb" type="button" id="shareBtn" aria-label="Copy link to this map" title="Copy link to this map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
+        <div class="pop" id="sharebox" hidden><label for="shareUrl">Copy this link</label><input id="shareUrl" readonly><button class="btn sm" type="button" id="shareCopy">Copy</button></div>
+      </div>
     </div>
-    <div class="bar">
-      <label class="chk"><input type="checkbox" id="smooth" checked> Smooth sensor noise (3-hr median)</label>
-      <label class="chk"><input type="checkbox" id="hideZero"> Hide sites with no snow</label>
-      <button class="clip" type="button" id="shareBtn" aria-label="Copy link to this map" title="Copy link to this map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
-      <span class="msg" id="msg" aria-live="polite">Loading…</span>
-    </div>
-    <div class="share" id="sharebox"><input id="shareUrl" readonly aria-label="Link to this map"><button class="btn" type="button" id="shareCopy">Copy</button></div>
-  </section>
-
-  <div id="map" role="region" aria-label="Map of snow depth change at SNOTEL sites"></div>
+  </div>
+  <p class="msg" id="msg" aria-live="polite">Loading…</p>
   <p class="summary" id="summary"></p>
 
   <div class="lists">
@@ -180,6 +201,7 @@ function draw(){
   const thr=opt.units==='cm'?'5 cm':'2 in', sites=n=>`<b>${n}</b> site${n===1?'':'s'}`;
   $('summary').innerHTML=`Last <b>${opt.hours} hour${opt.hours===1?'':'s'}</b>${opt.state?` in <b>${esc(opt.state)}</b>`:''}: ${sites(up)} gained ${thr} or more and ${sites(down)} lost ${thr} or more, out of ${rows.length} with readings${noData?` (${noData} without a recent reading)`:''}.`;
   drawLegend();
+  $('filterDot').hidden=!(opt.state||opt.hideZero||!opt.smooth);
   syncUrl();
 }
 function drawLegend(){
@@ -208,8 +230,8 @@ async function share(){
   syncUrl(); const url=shareUrl(), b=$('shareBtn');
   try{await navigator.clipboard.writeText(url);
     b.classList.add('done'); setTimeout(()=>b.classList.remove('done'),1500);
-    $('msg').className='msg ok'; $('msg').textContent='Link copied.'; $('sharebox').classList.remove('show');
-  }catch(e){$('shareUrl').value=url; $('sharebox').classList.add('show'); $('shareUrl').select()}
+    $('msg').className='msg ok'; $('msg').textContent='Link copied.'; $('sharebox').hidden=true;
+  }catch(e){closePops(); $('shareUrl').value=url; $('sharebox').hidden=false; $('shareUrl').select()}
 }
 async function copyShare(){try{await navigator.clipboard.writeText($('shareUrl').value);$('msg').className='msg ok';$('msg').textContent='Link copied.'}catch(e){$('shareUrl').select()}}
 
@@ -217,12 +239,14 @@ async function copyShare(){try{await navigator.clipboard.writeText($('shareUrl')
 function setHours(h){
   h=Math.max(1,Math.min(168,Math.round(+h||24))); opt.hours=h; $('hours').value=h;
   for(const b of $('quick').querySelectorAll('button')) b.setAttribute('aria-pressed',String(+b.dataset.h===h));
+  $('hoursLbl').textContent=h>=48&&h%24===0?(h/24)+'d':h+'h';
 }
 let t=null;
 $('hours').addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{if($('hours').value!==''){setHours($('hours').value);draw()}},300)});
 $('hours').addEventListener('change',()=>{setHours($('hours').value);draw()});
 $('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setHours(b.dataset.h);draw()});
-$('units').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;opt.units=b.dataset.v;for(const x of $('units').querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===b));draw()});
+function showUnits(){$('unitsBtn').textContent=opt.units;$('unitsBtn').ariaLabel=opt.units==='in'?'Units: inches. Switch to centimeters':'Units: centimeters. Switch to inches'}
+$('unitsBtn').addEventListener('click',()=>{opt.units=opt.units==='in'?'cm':'in';showUnits();draw()});
 $('stateSel').addEventListener('change',()=>{opt.state=$('stateSel').value;draw();fitState()});
 $('smooth').addEventListener('change',()=>{opt.smooth=$('smooth').checked;draw()});
 $('hideZero').addEventListener('change',()=>{opt.hideZero=$('hideZero').checked;draw()});
@@ -234,26 +258,45 @@ function fitState(){
   if(pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.08),{maxZoom:8});
 }
 
+// ---------- pop-up control buttons ----------
+function closePops(except){
+  for(const b of document.querySelectorAll('.tb[data-pop]')) if(b.dataset.pop!==except){b.setAttribute('aria-expanded','false');$(b.dataset.pop).hidden=true}
+  if(except!=='sharebox') $('sharebox').hidden=true;
+}
+for(const b of document.querySelectorAll('.tb[data-pop]')){
+  b.addEventListener('click',()=>{const open=b.getAttribute('aria-expanded')==='true'; closePops(b.dataset.pop);
+    b.setAttribute('aria-expanded',String(!open)); $(b.dataset.pop).hidden=open;
+    if(!open){const f=$(b.dataset.pop).querySelector('input,select'); if(f&&matchMedia('(pointer:fine)').matches) f.focus()}});
+}
+document.addEventListener('click',e=>{if(!e.target.closest('.mapctl')) closePops()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape') closePops()});
+for(const el of [$('mapctl')]){ el.addEventListener('wheel',e=>e.stopPropagation()); }
+
 // ---------- init ----------
 const q=new URLSearchParams(location.search.length>1?location.search:store.get('last',''));
 setHours(q.get('hours')||24);
-if(q.get('units')==='cm'){opt.units='cm';for(const x of $('units').querySelectorAll('button'))x.setAttribute('aria-pressed',String(x.dataset.v==='cm'))}
+if(q.get('units')==='cm') opt.units='cm'; showUnits();
 opt.smooth=q.get('smooth')!=='0'; $('smooth').checked=opt.smooth;
 opt.hideZero=q.get('hidezero')==='1'; $('hideZero').checked=opt.hideZero;
 const view=q.has('lat')&&q.has('lon')&&q.has('z')?{c:[+q.get('lat'),+q.get('lon')],z:+q.get('z')}:null;
 
 map=L.map('map',{zoomControl:true,worldCopyJump:true}).setView(view?view.c:[42.5,-112],view?view.z:4);
-// Basemaps: CARTO light and dark only; default follows the device's light/dark setting
-const CARTO_ATTR='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
+// Basemaps: Esri light and dark gray canvas (no token needed); default follows the device setting
+const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+const ESRI_ATTR='Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
 const BASES={
-  'Light':L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:16,subdomains:'abcd',attribution:CARTO_ATTR}),
-  'Dark':L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{maxZoom:16,subdomains:'abcd',attribution:CARTO_ATTR})
+  light:L.tileLayer(ESRI+'World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,attribution:ESRI_ATTR}),
+  dark:L.tileLayer(ESRI+'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,attribution:ESRI_ATTR})
 };
-const prefersDark=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches;
-const baseName=BASES[store.get('base','')]?store.get('base',''):(prefersDark?'Dark':'Light');
-BASES[baseName].addTo(map);
-L.control.layers(BASES,null,{position:'topright',collapsed:true}).addTo(map);
-map.on('baselayerchange',e=>store.set('base',e.name));
+const ICON={light:`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,dark:`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12H4M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>`};
+let base=['light','dark'].includes(store.get('base2',''))?store.get('base2',''):((window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light');
+function setBase(b){
+  for(const k in BASES) if(map.hasLayer(BASES[k])) map.removeLayer(BASES[k]);
+  base=b; BASES[b].addTo(map); store.set('base2',b);
+  $('baseBtn').innerHTML=ICON[b]; $('baseBtn').ariaLabel=b==='light'?'Switch to dark map':'Switch to light map';
+}
+setBase(base);
+$('baseBtn').addEventListener('click',()=>setBase(base==='light'?'dark':'light'));
 map.on('moveend',()=>{if(DATA) syncUrl()});
 
 fetch('data/snow_depth.json',{cache:'no-cache'}).then(r=>{if(!r.ok) throw new Error('HTTP '+r.status);return r.json()}).then(j=>{
