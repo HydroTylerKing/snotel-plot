@@ -1,14 +1,31 @@
 # SNOTEL Snow Plotter
 
-Interactive plots of snow depth, SWE, snow density and air temperature for any
-NRCS SNOTEL site. A single static page (`index.html`) that loads data straight
-from the NRCS AWDB REST API in the browser. If the API can't be reached, it falls
-back to pasting the NRCS report text.
+Two pages for NRCS SNOTEL snow data:
 
-- Density (%) = SWE ÷ snow depth × 100, shown only where depth ≥ the minimum (default 2 in)
-- Pick a site by state and name; star sites to keep them in Favorites (saved in your browser)
-- **Share this view** gives a link that opens the same site, dates, units, change window and panels
-- Times are station local standard time; data are provisional
+- **Site plots** (`index.html`): snow depth, SWE, snow density and air temperature for any site.
+  Pick a site by state and name, star favorites, and use **Share this view** for a link that
+  reproduces the exact view. Data loads from the NRCS AWDB REST API in the browser, with a
+  paste fallback.
+- **Change map** (`map.html`): every SNOTEL site colored by snow depth change over the last
+  X hours (default 24, up to 168), with the biggest gains and losses listed.
 
-## Hosting
-Settings → Pages → Build and deployment → Deploy from a branch → `main` / `(root)`.
+Density (%) = SWE ÷ snow depth × 100, shown only where depth ≥ the minimum (default 2 in).
+Times are station local standard time; data are provisional.
+
+## Hourly data job
+`.github/workflows/update-and-deploy.yml` runs every hour (and on every push). It runs
+`scripts/update_snow_depth.py`, which pulls the last 7 days of hourly snow depth for all active
+SNOTEL sites into `data/snow_depth.json` (on a shared UTC grid), then publishes the site and data
+to GitHub Pages. The data file is not committed, so the repo stays small.
+
+Run it by hand from **Actions → Update snow depth and deploy site → Run workflow**.
+
+## Setup
+Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+
+Note: GitHub pauses scheduled workflows in public repos after 60 days with no repository activity.
+If the map's "Data updated" time goes stale, re-enable the workflow from the Actions tab.
+
+## Run locally
+    python scripts/update_snow_depth.py data/snow_depth.json
+    python -m http.server

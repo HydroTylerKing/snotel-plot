@@ -1,0 +1,62 @@
+name: Update snow depth and deploy site
+
+# Runs every hour, on every push to main, and on demand (Actions tab -> Run workflow).
+# The data file is built fresh and published straight to GitHub Pages; it is never
+# committed, so the repo does not grow every hour.
+on:
+  schedule:
+    - cron: "23 * * * *"   # minute 23 of every hour (UTC); GitHub may start it a few minutes late
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Assemble site
+        run: |
+          mkdir -p _site/data
+          cp index.html map.html _site/
+          touch _site/.nojekyll
+
+      - name: Fetch hourly snow depth from NRCS
+        id: fetch
+        continue-on-error: true
+        run: python scripts/update_snow_depth.py _site/data/snow_depth.json
+
+      # If NRCS is down, keep the map working with the last published data.
+      - name: Fall back to previously published data
+        if: steps.fetch.outcome != 'success'
+        run: |
+          url="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/snow_depth.json"
+          echo "NRCS fetch failed; reusing $url"
+          curl -fsSL "$url" -o _site/data/snow_depth.json || echo "No previous data available"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
