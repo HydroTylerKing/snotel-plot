@@ -64,6 +64,9 @@ td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
 th{font-size:12px;color:var(--mute);font-weight:600}
 td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 td a{color:var(--accent);text-decoration:none}
+button.go{border:0;background:none;padding:4px 0;color:var(--accent);font:inherit;text-align:left;cursor:pointer;min-height:32px}
+button.go:hover{text-decoration:underline}
+tbody tr{cursor:pointer}
 .leaflet-popup-content{font:14px/1.45 "Public Sans",system-ui,sans-serif;margin:10px 12px}
 .leaflet-popup-content b{font-size:15px}
 .leaflet-popup-content a{color:#1b4f7a;font-weight:600}
@@ -137,6 +140,7 @@ const binOf=chIn=>BINS.find(b=>chIn<=b.max);
 
 const opt={hours:24,units:'in',state:'',smooth:true,hideZero:false};
 let DATA=null, layer=null, map=null, legend=null;
+const markers=new Map();
 
 function median3(a,i){const v=[a[i-1],a[i],a[i+1]].filter(x=>x!=null); if(!v.length) return null; v.sort((x,y)=>x-y); return v[Math.floor((v.length-1)/2)]}
 function valAt(d,i){return opt.smooth?median3(d,i):d[i]}
@@ -167,7 +171,7 @@ function plotLink(st){
 function draw(){
   if(!DATA||!map) return;
   if(layer) layer.remove();
-  layer=L.layerGroup();
+  layer=L.layerGroup(); markers.clear();
   const rows=[];
   let shown=0,noData=0;
   for(const st of DATA.stations){
@@ -189,11 +193,11 @@ function draw(){
       :`<span style="color:#5b6670">No recent reading for this window.</span>`;
     m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${esc(st.t)}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br>${body}<br><a href="${esc(plotLink(st))}">Plot this site →</a>`);
     m.bindTooltip(`${st.n}${c?': '+fmtCh(c.ch):''}`,{direction:'top',offset:[0,-6]});
-    m.addTo(layer);
+    m.addTo(layer); markers.set(st.t,m);
   }
   layer.addTo(map);
   rows.sort((a,b)=>b.c.ch-a.c.ch);
-  const rowHtml=r=>`<tr><td><a href="${esc(plotLink(r.st))}">${esc(r.st.n)}</a>, ${esc(r.st.s)}</td><td class="n">${fmtCh(r.c.ch)}</td><td class="n">${fmtD(r.c.now)}</td></tr>`;
+  const rowHtml=r=>`<tr data-t="${esc(r.st.t)}"><td><button type="button" class="go" data-t="${esc(r.st.t)}">${esc(r.st.n)}, ${esc(r.st.s)}</button></td><td class="n">${fmtCh(r.c.ch)}</td><td class="n">${fmtD(r.c.now)}</td></tr>`;
   const gains=rows.filter(r=>r.c.ch>0).slice(0,10), losses=rows.filter(r=>r.c.ch<0).reverse().slice(0,10);
   $('gains').innerHTML=gains.length?gains.map(rowHtml).join(''):'<tr><td colspan="3" style="color:var(--mute)">No gains in this window.</td></tr>';
   $('losses').innerHTML=losses.length?losses.map(rowHtml).join(''):'<tr><td colspan="3" style="color:var(--mute)">No losses in this window.</td></tr>';
@@ -257,6 +261,20 @@ function fitState(){
   const pts=DATA.stations.filter(s=>!opt.state||s.s===opt.state).map(s=>[s.lat,s.lon]);
   if(pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.08),{maxZoom:8});
 }
+
+// ---------- table: fly to the site and open its pop-up ----------
+function flyToSite(t){
+  const m=markers.get(t); if(!m) return;
+  closePops();
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('map').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});
+  const ll=m.getLatLng(), z=Math.max(map.getZoom(),9);
+  const open=()=>{map.off('moveend',open); m.openPopup()};
+  if(map.getBounds().pad(-0.1).contains(ll)&&map.getZoom()>=9){m.openPopup();return}
+  map.on('moveend',open);
+  if(reduce) map.setView(ll,z); else map.flyTo(ll,z,{duration:1.2});
+}
+for(const id of ['gains','losses']) $(id).addEventListener('click',e=>{const r=e.target.closest('[data-t]'); if(r) flyToSite(r.dataset.t)});
 
 // ---------- pop-up control buttons ----------
 function closePops(except){
