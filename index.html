@@ -24,7 +24,7 @@ LAYOUT: controls on top, map, legend on the map, then biggest gains and losses l
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
 html,body{height:100%}
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
-.top{flex:none;display:flex;align-items:center;gap:12px;padding:5px max(10px,env(safe-area-inset-left));min-height:42px;border-bottom:1px solid var(--line);background:var(--card);position:relative;z-index:1200}
+.top{flex:none;display:flex;align-items:center;gap:12px;padding:6px max(12px,env(safe-area-inset-left));min-height:44px;border-bottom:1px solid var(--line);background:var(--card);position:relative;z-index:1200}
 .mapmain{flex:1;position:relative;min-height:0}
 #map{position:absolute;inset:0}
 .toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:1000;background:var(--card);color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.2);white-space:nowrap;max-width:calc(100% - 140px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
@@ -47,7 +47,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 #tbl th.n{text-align:right}
 #tbl tbody tr:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 #tbl td .st{color:var(--mute);font-size:12px}
-nav{display:flex;gap:12px;font-size:15px}
+nav{display:flex;gap:14px;font-size:16px;line-height:20px;-webkit-font-smoothing:antialiased}
 nav a{color:var(--accent);text-decoration:none;font-weight:600;min-height:32px;display:inline-flex;align-items:center}
 nav a[aria-current]{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 .box{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--card);margin-bottom:14px}
@@ -108,9 +108,12 @@ tbody tr{cursor:pointer}
 
 .clip{width:44px;height:44px;flex:none;border:1px solid var(--accent);border-radius:8px;background:transparent;color:var(--accent);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .clip.done{background:var(--accent);color:var(--accent-ink)}
-@media(max-width:380px){nav{gap:8px;font-size:14px}.status{font-size:11px}}
-.status{flex:1;min-width:0;font-size:12px;line-height:1.3;color:var(--mute);text-align:right}
+@media(max-width:380px){nav{gap:10px;font-size:15px}.status{font-size:12px;line-height:16px}}
+.status{flex:1;min-width:0;font-size:13px;line-height:17px;color:light-dark(#3f4950,#b9c3cb);text-align:right;-webkit-font-smoothing:antialiased;font-weight:500}
 .status b{color:var(--ink);font-weight:600}
+#refreshBtn.busy svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#refreshBtn.busy svg{animation:none}}
 </style>
 </head>
 <body>
@@ -140,6 +143,7 @@ tbody tr{cursor:pointer}
       </div>
       <div class="tool"><button class="tb" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Units: inches (tap for cm)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="8" width="21" height="8" rx="1.5"/><path d="M5.5 8v3M9.5 8v4.5M13.5 8v3M17.5 8v4.5"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="baseBtn" aria-label="Switch to dark map" title="Switch light/dark map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button></div>
+      <div class="tool"><button class="tb" type="button" id="refreshBtn" aria-label="Refresh data from NRCS" title="Get the latest readings from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button></div>
       <div class="tool">
         <button class="tb" type="button" id="shareBtn" aria-label="Copy link to this map" title="Copy link to this map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
         <div class="pop" id="sharebox" hidden><label for="shareUrl">Copy this link</label><input id="shareUrl" readonly><button class="btn sm" type="button" id="shareCopy">Copy</button></div>
@@ -311,11 +315,15 @@ function headerHeight(){document.documentElement.style.setProperty('--hdr',docum
 new ResizeObserver(()=>{headerHeight(); if(map) map.invalidateSize()}).observe(document.querySelector('.top'));
 
 function drawStatus(){
+  // Small print: the change being mapped, plus only the settings that differ from the defaults
   const bits=[`<b>${opt.hours}-hr change in snow depth (${opt.units==='cm'?'cm':'in'})</b>`];
-  bits.push(opt.state?esc(opt.state):'all states');
+  if(opt.state) bits.push(esc(opt.state));
   if(opt.hideZero) bits.push('snow sites only');
-  bits.push(opt.smooth?'smoothed':'unsmoothed');
-  if(DATA&&DATA.generated) bits.push('updated '+esc(fmtLocal(new Date(DATA.generated))));
+  if(!opt.smooth) bits.push('unsmoothed');
+  if(DATA&&DATA.generated){
+    const g=new Date(DATA.generated), today=g.toDateString()===new Date().toDateString();
+    bits.push('updated '+esc(today?g.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):fmtLocal(g)));
+  }
   $('status').innerHTML=bits.join(' · ');
 }
 function drawLegend(){
@@ -453,20 +461,77 @@ setBase(base);
 $('baseBtn').addEventListener('click',()=>setBase(base==='light'?'dark':'light'));
 map.on('moveend',()=>{if(DATA) syncUrl()});
 
-fetch('data/snow_depth.json',{cache:'no-cache'}).then(r=>{if(!r.ok) throw new Error('HTTP '+r.status);return r.json()}).then(j=>{
+function applyData(j, first, liveNote){
   DATA=j;
   const states=[...new Set(j.stations.map(s=>s.s))].sort();
-  $('stateSel').innerHTML='<option value="">All</option>'+states.map(s=>`<option>${esc(s)}</option>`).join('');
-  if(q.get('state')&&states.includes(q.get('state'))){opt.state=q.get('state');$('stateSel').value=opt.state}
-  const gen=new Date(j.generated), ageH=(Date.now()-gen)/3600e3;
-  const upd=`Data updated ${fmtLocal(gen)}`+(ageH>3?` (${Math.round(ageH)} hours ago; the hourly job may be delayed)`:'');
-  baseMsg={text:'',cls:''}; $('msg').hidden=true; if(ageH>3) toast(upd,'err',true); $('updated').textContent=upd;
+  $('stateSel').innerHTML='<option value="">All states</option>'+states.map(s=>`<option>${esc(s)}</option>`).join('');
   $('tState').innerHTML='<option value="">All states</option>'+states.map(s=>`<option>${esc(s)}</option>`).join('');
+  if(first&&q.get('state')&&states.includes(q.get('state'))) opt.state=q.get('state');
+  $('stateSel').value=opt.state||'';
+  const gen=new Date(j.generated), ageH=(Date.now()-gen)/3600e3;
+  const upd=(liveNote?'Refreshed from NRCS ':'Data updated ')+fmtLocal(gen)+(ageH>3?` (${Math.round(ageH)} hours ago; the hourly job may be delayed)`:'');
+  baseMsg={text:'',cls:''}; $('msg').hidden=true; if(ageH>3) toast(upd,'err',true); $('updated').textContent=upd;
   draw();
-  if(!view){ if(opt.state) fitState(); else map.fitBounds(L.latLngBounds(j.stations.filter(s=>s.s!=='AK').map(s=>[s.lat,s.lon])).pad(0.05)) }
-}).catch(e=>{
+  if(first&&!view){ if(opt.state) fitState(); else map.fitBounds(L.latLngBounds(j.stations.filter(s=>s.s!=='AK').map(s=>[s.lat,s.lon])).pad(0.05)) }
+}
+function loadFile(first){
+  return fetch('data/snow_depth.json',{cache:'no-cache'}).then(r=>{if(!r.ok) throw new Error('HTTP '+r.status);return r.json()}).then(j=>applyData(j,first));
+}
+loadFile(true).catch(e=>{
   toast('The snow depth data file is not available yet. It is created by the hourly GitHub job.','err',true);
 });
+
+// ---------- refresh: pull the last 7 days of hourly snow depth for every site straight from NRCS ----------
+const API='https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1';
+const isoMin=t=>{const d=new Date(t);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:00`};
+function clockMs(str){const m=String(str).match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);return m?Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5]):NaN}
+let refreshing=false;
+async function refreshLive(){
+  if(refreshing) return; refreshing=true;
+  const btn=$('refreshBtn'); btn.classList.add('busy'); btn.disabled=true;
+  try{
+    if(!DATA||!DATA.stations.length||DATA.stations.some(s=>typeof s.tz!=='number')){
+      // Older data file without station time zones: just reload the latest published copy
+      await loadFile(false); toast('Loaded the latest published data.','ok'); return;
+    }
+    const now=Math.floor(Date.now()/3600e3)*3600e3, n=169, start=now-(n-1)*3600e3;
+    const oldStart=Date.parse(DATA.start), shift=Math.round((start-oldStart)/3600e3);
+    const sts=DATA.stations.map(s=>{const d=new Array(n).fill(null); for(let i=0;i<n;i++){const j=i+shift; if(j>=0&&j<s.d.length) d[i]=s.d[j]} return {...s,d}});
+    const byT=new Map(sts.map(s=>[s.t,s]));
+    const BATCH=40, chunks=[]; for(let i=0;i<sts.length;i+=BATCH) chunks.push(sts.slice(i,i+BATCH));
+    const begin=isoMin(start-12*3600e3), end=isoMin(now+3600e3);
+    let done=0, failed=0;
+    const one=async chunk=>{
+      try{
+        const url=`${API}/data?stationTriplets=${encodeURIComponent(chunk.map(s=>s.t).join(','))}&elements=SNWD&duration=HOURLY&beginDate=${encodeURIComponent(begin)}&endDate=${encodeURIComponent(end)}`;
+        const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),60000);
+        const r=await fetch(url,{signal:ctl.signal}); clearTimeout(timer);
+        if(!r.ok) throw new Error(r.status);
+        for(const st of await r.json()){
+          const s=byT.get(st.stationTriplet); if(!s) continue;
+          for(const el of st.data||[]){
+            const m=el.stationElement||{}; if(m.elementCode!=='SNWD'||(m.ordinal??1)!==1) continue;
+            for(const v of el.values||[]){
+              if(v.value==null) continue;
+              const k=Math.round((clockMs(v.date)-s.tz*3600e3-start)/3600e3);
+              if(k>=0&&k<n) s.d[k]=Math.round(v.value*10)/10;
+            }
+          }
+        }
+      }catch(e){failed++}
+      done++; toast(`Refreshing from NRCS… ${done} of ${chunks.length}`,'',false);
+    };
+    toast(`Refreshing from NRCS… 0 of ${chunks.length}`);
+    const queue=[...chunks]; await Promise.all(Array.from({length:4},async()=>{while(queue.length) await one(queue.shift())}));
+    if(failed>chunks.length/2) throw new Error('NRCS unavailable');
+    applyData({...DATA,stations:sts,start:new Date(start).toISOString().replace('.000',''),generated:new Date().toISOString()},false,true);
+    toast(failed?`Refreshed from NRCS (${failed} of ${chunks.length} requests failed; those sites keep earlier data).`:'Refreshed from NRCS.','ok');
+  }catch(e){
+    try{await loadFile(false); toast('NRCS could not be reached, so this is the latest published data.','err')}
+    catch(e2){toast('Refresh failed. Try again in a few minutes.','err')}
+  }finally{refreshing=false; btn.classList.remove('busy'); btn.disabled=false}
+}
+$('refreshBtn').addEventListener('click',refreshLive);
 }
 </script>
 </body>

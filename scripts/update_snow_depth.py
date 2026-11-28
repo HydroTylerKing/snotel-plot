@@ -185,7 +185,7 @@ def main(out_dir: str) -> int:
             if 0 <= k < map_n:
                 md[k] = compact(v)
         if any(v is not None for v in md):
-            map_rows.append({k: s[k] for k in ("t", "n", "s", "lat", "lon", "e")} | {"d": md})
+            map_rows.append({k: s[k] for k in ("t", "n", "s", "lat", "lon", "e", "tz")} | {"d": md})
 
     (out / "stations.json").write_text(json.dumps(
         {"generated": generated,
