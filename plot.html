@@ -59,7 +59,12 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 6px 4px;margin-bottom:14px}
 .ctitle{padding:0 8px;font-weight:600;font-size:16px;line-height:1.3}
 .cmeta{padding:0 8px;color:var(--mute);font-size:14px}
-.read{padding:4px 8px 0;font-size:14px;min-height:26px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.read{padding:6px 8px 2px;font-size:14px;min-height:26px;font-variant-numeric:tabular-nums}
+.read .rh{font-weight:600}
+.read .rt{color:var(--mute);font-size:13px}
+.read .rg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 14px;margin-top:2px}
+.read .rg span{white-space:nowrap}
+.read .up{color:#2a6fb0}.read .dn{color:#c0392b}
 .fig{position:relative;width:100%}
 .fig svg{display:block;width:100%;touch-action:pan-y}
 /* Invisible copy of the chart on top: long-press (or right-click) it to copy or save the figure */
@@ -130,13 +135,14 @@ nav a[aria-current]{color:var(--ink);text-decoration:underline;text-underline-of
     <div class="cmeta" id="cmeta"></div>
     <div class="read" id="read" aria-live="polite"></div>
     <div class="fig" id="fig"><svg id="svg" aria-hidden="true"></svg><img id="figImg" alt="Stacked time series of snow depth, SWE, snow density and air temperature" draggable="true"></div>
+    <div class="sample">Drag across the chart to move the dashed line · long-press to copy the figure</div>
     <div class="sample" id="sampleNote">Showing sample data until a site loads.</div>
   </div>
 
+  <input type="hidden" id="chg" value="24">
   <details class="box" id="settings" open>
     <summary>Chart settings</summary>
     <div class="set">
-      <div><label for="chg">Change window (hours)</label><input id="chg" type="number" min="1" max="720" step="6" value="24" inputmode="numeric"></div>
       <div><label for="mind">Min. depth for density</label><input id="mind" type="number" min="0" step="1" value="2" inputmode="decimal"></div>
       <div><span class="lbl">Units</span><div class="seg" id="units"><button type="button" data-v="imp" aria-pressed="true">in, °F</button><button type="button" data-v="met" aria-pressed="false">cm, °C</button></div></div>
       <div><span class="lbl">Panels</span>
@@ -169,7 +175,7 @@ nav a[aria-current]{color:var(--ink);text-decoration:underline;text-underline-of
     <div class="msg" id="msg"></div>
   </details>
 
-  <p class="foot">Data: USDA NRCS National Water and Climate Center, provisional and subject to revision. Data on this site are refreshed hourly; it keeps 31 days of hourly and 400 days of daily data. Times are station local standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. The dashed line marks the start of the change window. Tap or drag across the chart to read values. Favorites are saved in this browser.</p>
+  <p class="foot">Data: USDA NRCS National Water and Climate Center, provisional and subject to revision. Data on this site are refreshed hourly; it keeps 31 days of hourly and 400 days of daily data. Times are station local standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. The dashed line marks the start of the change window. Move the mouse, or tap or drag, across the chart to move the dashed line; the readout gives the hours back, the values then and now, and the change. Long-press the chart to copy the figure. Favorites are saved in this browser.</p>
 </div>
 <script>
 {
@@ -462,12 +468,6 @@ function derived(){
             TEMP:r.TEMP==null?null:met?(r.TEMP-32)*5/9:r.TEMP};
   });
 }
-function changeInfo(rows,hours){
-  const pts=rows.filter(r=>r.SNWD!=null); if(!pts.length) return null;
-  const last=pts[pts.length-1], ref=last.t-hours*3600e3;
-  let before=null; for(const p of pts){if(p.t<=ref) before=p; else break}
-  return {last:last.t, ref, change:before?last.SNWD-before.SNWD:null};
-}
 
 // ---------- chart ----------
 function niceTicks(lo,hi,n){
@@ -497,14 +497,12 @@ let geo=null;
 function render(){
   const svg=$('svg'), W=Math.max(300,$('fig').clientWidth), narrow=W<520;
   const rows=derived(), met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F';
-  const hours=Math.max(1,parseFloat($('chg').value)||24), ci=changeInfo(rows,hours);
   const keys=['SNWD','WTEQ','DEN','TEMP'].filter(k=>state.panels.includes(k));
   const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${lu}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`};
   const site=state.sample?'Sample site':(state.name||state.site||'SNOTEL site');
   $('ctitle').textContent=`Site: ${site}${state.site&&state.name&&!state.sample?` (${state.site})`:''}`;
-  $('cmeta').textContent=ci?`${hours} hr depth change: ${ci.change==null?'NA':(ci.change>=0?'+':'')+(Math.round(ci.change*10)/10)} [${lu}] · Updated: ${fmtTime(ci.last)}`:'';
   $('sampleNote').hidden=!state.sample;
-  if(!rows.length||!keys.length){svg.setAttribute('viewBox',`0 0 ${W} 60`);svg.style.height='60px';svg.innerHTML=`<text x="${W/2}" y="34" text-anchor="middle" fill="currentColor" font-size="14">${keys.length?'No data':'Choose at least one panel'}</text>`;geo=null;return}
+  if(!rows.length||!keys.length){$('cmeta').textContent='';svg.setAttribute('viewBox',`0 0 ${W} 60`);svg.style.height='60px';svg.innerHTML=`<text x="${W/2}" y="34" text-anchor="middle" fill="currentColor" font-size="14">${keys.length?'No data':'Choose at least one panel'}</text>`;geo=null;return}
 
   const mL=narrow?46:56, mR=10, ph=narrow?118:140, gap=narrow?40:44, top=6;
   const H=top+keys.length*(ph+gap);
@@ -541,7 +539,6 @@ function render(){
       if(v!=null){d+=(pen?'L':'M')+X(r.t).toFixed(1)+' '+Y(v).toFixed(1);pen=true;prev=r.t}
     }
     s+=`<path d="${d}" fill="none" stroke="var(--trace)" stroke-width="1.5" stroke-linejoin="round"/>`;
-    if(ci&&ci.ref>=xa){const x=X(ci.ref);s+=`<line x1="${x}" x2="${x}" y1="${y0}" y2="${y1}" stroke="var(--trace)" stroke-width="1.6" stroke-dasharray="6 4"/>`}
     s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${ph}" fill="none" stroke="var(--mute)" stroke-width="1"/>`;
     s+=`<text transform="translate(14 ${(y0+y1)/2}) rotate(-90)" text-anchor="middle" font-size="13" fill="var(--ink)">${esc(label[k])}</text>`;
   });
@@ -550,25 +547,69 @@ function render(){
   geo={rows,X,xa,xb,mL,pw,panels,H,lu,tu};
   drawHover(); scheduleFigure(); if(typeof updateSummary==='function') updateSummary();
 }
+// ---------- reference (dashed) line: follows the mouse or finger ----------
+// It sits a number of hours before the latest reading; the readout gives the
+// values then and now and the change between them.
+function lastIndex(rows){
+  for(let i=rows.length-1;i>=0;i--) if(rows[i].SNWD!=null) return i;
+  for(let i=rows.length-1;i>=0;i--) if(rows[i].WTEQ!=null||rows[i].TEMP!=null) return i;
+  return rows.length-1;
+}
+function nearestIndex(rows,t,maxI){
+  let lo=0,hi=Math.max(0,maxI); if(t<=rows[0].t) return 0; if(t>=rows[hi].t) return hi;
+  while(hi-lo>1){const m=(lo+hi)>>1; if(rows[m].t<t) lo=m; else hi=m}
+  return Math.abs(rows[lo].t-t)<=Math.abs(rows[hi].t-t)?lo:hi;
+}
+function valNear(rows,i,k,dir){ // value at i, or the closest reading within 3 steps
+  for(let d=0;d<=3;d++){
+    for(const j of dir<0?[i-d,i+d]:[i+d,i-d]){ if(j>=0&&j<rows.length&&rows[j][k]!=null) return {v:rows[j][k],i:j} }
+  }
+  return null;
+}
+function hoursText(h){h=Math.round(h);return h>=48?`${h} hr (${+(h/24).toFixed(1)} d)`:`${h} hr`}
 function drawHover(){
   const g=document.getElementById('hov'), rd=$('read');
-  if(!geo||!g){rd.textContent='';return}
-  const i=state.hover;
-  if(i==null||!geo.rows[i]){g.innerHTML='';rd.textContent='Tap to read values · long-press to copy the figure';return}
-  const r=geo.rows[i], x=geo.X(r.t), f=(v,dg)=>v==null?'–':v.toFixed(dg);
-  let s=`<line x1="${x}" x2="${x}" y1="${geo.panels[0].y0}" y2="${geo.panels[geo.panels.length-1].y1}" stroke="var(--accent)" stroke-width="1.2"/>`;
-  for(const p of geo.panels){const v=r[p.k]; if(v!=null) s+=`<circle cx="${x}" cy="${p.Y(v)}" r="3.5" fill="var(--accent)"/>`}
+  if(!geo||!g||!geo.rows.length){if(rd) rd.textContent='';return}
+  const rows=geo.rows, iEnd=lastIndex(rows), tEnd=rows[iEnd].t;
+  const want=Math.max(0,parseFloat($('chg').value)||24);
+  const iRef=Math.min(nearestIndex(rows,tEnd-want*3600e3,iEnd),Math.max(0,iEnd-1));
+  const tRef=rows[iRef].t, hrs=(tEnd-tRef)/3600e3, x0=geo.X(tRef), x1=geo.X(tEnd);
+  const top=geo.panels[0].y0, bot=geo.panels[geo.panels.length-1].y1;
+  let s=`<rect x="${x0}" y="${top}" width="${Math.max(0,x1-x0)}" height="${bot-top}" fill="var(--accent)" opacity=".07"/>`;
+  for(const p of geo.panels){
+    s+=`<line x1="${x0}" x2="${x0}" y1="${p.y0}" y2="${p.y1}" stroke="var(--trace)" stroke-width="1.6" stroke-dasharray="6 4"/>`;
+    const a=valNear(rows,iRef,p.k,-1), b=valNear(rows,iEnd,p.k,-1);
+    if(a) s+=`<circle cx="${geo.X(rows[a.i].t)}" cy="${p.Y(a.v)}" r="4" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/>`;
+    if(b) s+=`<circle cx="${geo.X(rows[b.i].t)}" cy="${p.Y(b.v)}" r="4" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/>`;
+  }
   g.innerHTML=s;
-  rd.textContent=`${fmtTime(r.t)} · ${f(r.SNWD,0)} ${geo.lu} depth · ${f(r.WTEQ,1)} ${geo.lu} SWE · ${f(r.DEN,0)}% · ${f(r.TEMP,1)}°${geo.tu}`;
+  // readout
+  const lu=geo.lu, tu=geo.tu;
+  const spec={SNWD:['Depth',0,' '+lu],WTEQ:['SWE',1,' '+lu],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+tu]};
+  const keys=['SNWD','WTEQ','DEN','TEMP'].filter(k=>state.panels.includes(k));
+  const parts=keys.map(k=>{
+    const [name,dg,u]=spec[k], a=valNear(rows,iRef,k,-1), b=valNear(rows,iEnd,k,-1);
+    if(!a||!b) return `<span>${name}: –</span>`;
+    const ch=b.v-a.v, r=v=>(+v.toFixed(dg)).toLocaleString(undefined,{minimumFractionDigits:dg,maximumFractionDigits:dg});
+    const cls=ch>0?'up':ch<0?'dn':'';
+    return `<span>${name}: ${r(a.v)} → ${r(b.v)}${u} <b class="${cls}">(${ch>0?'+':ch<0?'−':'±'}${r(Math.abs(ch))})</b></span>`;
+  });
+  rd.innerHTML=`<div><span class="rh">${hoursText(hrs)} back</span> <span class="rt">${esc(fmtTime(tRef))} → ${esc(fmtTime(tEnd))}</span></div><div class="rg">${parts.join('')}</div>`;
+  const dA=valNear(rows,iRef,'SNWD',-1), dB=valNear(rows,iEnd,'SNWD',-1);
+  $('cmeta').textContent=dA&&dB
+    ?`${hoursText(hrs)} depth change: ${(dB.v-dA.v>=0?'+':'−')+Math.abs(Math.round((dB.v-dA.v)*10)/10)} ${lu} (${Math.round(dA.v)} → ${Math.round(dB.v)} ${lu}) · Updated ${fmtTime(tEnd)}`
+    :`Updated ${fmtTime(tEnd)}`;
 }
 function pick(ev){
-  if(!geo) return;
-  const b=$('svg').getBoundingClientRect(), px=(ev.clientX-b.left)*(geo.H?($('svg').viewBox.baseVal.width/b.width):1);
-  const t=geo.xa+(px-geo.mL)/geo.pw*(geo.xb-geo.xa), rows=geo.rows;
-  let lo=0,hi=rows.length-1; while(hi-lo>1){const m=(lo+hi)>>1; if(rows[m].t<t) lo=m; else hi=m}
-  state.hover=Math.abs(rows[lo].t-t)<Math.abs(rows[hi].t-t)?lo:hi; drawHover();
+  if(!geo||!geo.rows.length) return;
+  const b=$('svg').getBoundingClientRect(), px=(ev.clientX-b.left)*($('svg').viewBox.baseVal.width/b.width);
+  const t=geo.xa+(px-geo.mL)/geo.pw*(geo.xb-geo.xa), rows=geo.rows, iEnd=lastIndex(rows);
+  const i=Math.min(nearestIndex(rows,t,iEnd),Math.max(0,iEnd-1));
+  const h=Math.round((rows[iEnd].t-rows[i].t)/3600e3);
+  if(String(h)===$('chg').value) return;
+  $('chg').value=String(h); drawHover(); scheduleFigure(); clearTimeout(urlTimer); urlTimer=setTimeout(syncUrl,400);
 }
-
+let urlTimer=null;
 
 // ---------- copy CSV ----------
 function fmtISO(t){const d=new Date(t);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`}
@@ -606,7 +647,7 @@ $('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 for(const id of ['d0','d1']) $(id).addEventListener('change',scheduleLoad);
 $('reload').addEventListener('click',()=>{siteFiles.clear();liveLoad()});
 $('units').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.units=b.dataset.v;setSeg('units',state.units);render();syncUrl()});
-for(const id of ['chg','mind']) $(id).addEventListener('input',()=>{render();syncUrl()});
+$('mind').addEventListener('input',()=>{render();syncUrl()});
 $('panels').addEventListener('change',()=>{state.panels=[...$('panels').querySelectorAll('input:checked')].map(i=>i.value);render();syncUrl()});
 $('shareBtn').addEventListener('click',share);
 $('shareCopy').addEventListener('click',copyShare);
@@ -616,7 +657,7 @@ $('paste').addEventListener('paste',()=>setTimeout(()=>ingest($('paste').value),
 $('file').addEventListener('change',async e=>{const f=e.target.files[0]; if(f) ingest(await f.text()); e.target.value=''});
 const svgEl=$('figImg');   // the invisible figure image sits on top of the chart and takes the taps
 svgEl.addEventListener('pointerdown',pick); svgEl.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons) pick(e)});
-svgEl.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){state.hover=null;drawHover()}});
+
 
 // ---------- collapse / expand all controls ----------
 function setCompact(on){
