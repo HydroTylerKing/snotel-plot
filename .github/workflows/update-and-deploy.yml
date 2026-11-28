@@ -36,7 +36,7 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site/data
-          cp index.html map.html _site/
+          cp index.html plot.html map.html _site/
           touch _site/.nojekyll
 
       - name: Fetch SNOTEL data from NRCS

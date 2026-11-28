@@ -3,629 +3,287 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SNOTEL Snow Plotter</title>
+<title>SNOTEL Snow Map</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
 /*
 VOICE: field instrument for a snow hydrologist — plain, exact, fast on a phone.
-IDEA: the stacked strip-chart printout from a SNOTEL station logger.
-PICTURE: the four-panel chart, full width directly under the site selector.
-COLOUR and TYPE: white paper, black traces, grey panel fill, tan/cyan/lavender temperature bands, one glacier blue for controls; Public Sans.
-LAYOUT: site + period selection on top, favorites under it, plots below, settings and paste fallback last.
+IDEA: a forecaster's station-plot map: every SNOTEL site as a dot coloured by new snow or loss.
+PICTURE: the map itself, large, directly under the hours control.
+COLOUR and TYPE: diverging scale, deep blue for gain through grey to red for loss; glacier blue controls; Public Sans.
+LAYOUT: controls on top, map, legend on the map, then biggest gains and losses lists.
 */
 :root{color-scheme:light dark;
 --bg:light-dark(#ffffff,#111417);--ink:light-dark(#15191d,#e8ecef);--mute:light-dark(#5b6670,#9aa6b0);
---panel:light-dark(#f6f7f8,#1b2025);--line:light-dark(#d5dade,#30373e);--grid:light-dark(#e3e6e9,#2a3036);
---trace:light-dark(#111,#f2f4f6);--accent:light-dark(#1b4f7a,#7fb8e6);--accent-ink:light-dark(#fff,#0c1a26);
---warm:light-dark(#fbf0dc,#3a3020);--cool:light-dark(#9ffcfc,#13484c);--cold:light-dark(#e3e3fb,#262645);--freeze:#e0312b;
---card:light-dark(#fff,#161a1e);--star:#e0a100}
+--line:light-dark(#d5dade,#30373e);--accent:light-dark(#1b4f7a,#7fb8e6);--accent-ink:light-dark(#fff,#0c1a26);--card:light-dark(#fff,#161a1e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
 .wrap{max-width:1100px;margin:0 auto;padding:clamp(14px,3vw,28px) max(4vw,12px)}
-h1{font-size:clamp(22px,4vw,30px);line-height:1.05;margin:0 0 12px;text-wrap:balance}
-.box{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--card);margin-bottom:14px}
-label,.lbl{display:block;font-size:13px;font-weight:600;margin:0 0 4px;color:var(--mute)}
-input,select,textarea{font:16px "Public Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-height:44px}
-textarea{min-height:100px;font-size:13px;font-family:ui-monospace,Menlo,monospace;resize:vertical}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.pick{display:grid;grid-template-columns:110px minmax(0,1fr) 48px;gap:8px;align-items:end}
-.when{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end;margin-top:12px}
-.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-@media(max-width:600px){.pick{grid-template-columns:84px minmax(0,1fr) 48px}.when{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.when .resw{grid-column:1/-1}}
-.star{min-height:44px;width:48px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:22px;line-height:1;cursor:pointer;color:var(--mute)}
-.star[aria-pressed=true]{color:var(--star);border-color:var(--star)}
-.seg{display:flex;gap:6px}
-.seg button,.quick button{min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font:14px "Public Sans",system-ui,sans-serif;padding:0 12px;cursor:pointer}
-.quick button{min-height:36px;flex:1 1 auto}
-.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.favs{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;align-items:center}
-.favs .lbl{margin:0 4px 0 0}
-.chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--bg);overflow:hidden}
-.chip button{border:0;background:none;color:var(--ink);font:13px "Public Sans",system-ui,sans-serif;min-height:34px;padding:0 4px 0 12px;cursor:pointer}
-.chip button.x{padding:0 10px 0 6px;color:var(--mute);font-size:15px}
-.chip.on{border-color:var(--accent)}.chip.on button:first-child{color:var(--accent);font-weight:600}
-.empty{font-size:13px;color:var(--mute)}
-.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);font:600 15px "Public Sans",system-ui,sans-serif;text-decoration:none;cursor:pointer}
-.btn.ghost{background:transparent;color:var(--accent)}
-.btn[disabled]{opacity:.55;cursor:default}
-.msg{font-size:14px;min-height:20px}
-.msg.err{color:#c0392b}.msg.ok{color:var(--accent)}
-.share{display:none;margin-top:10px;gap:8px}
-.share.show{display:flex}
-.share input{font-size:13px;min-height:40px}
-.chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 6px 4px;margin-bottom:14px}
-.ctitle{padding:0 8px;font-weight:600;font-size:16px;line-height:1.3}
-.cmeta{padding:0 8px;color:var(--mute);font-size:14px}
-.read{padding:4px 8px 0;font-size:14px;min-height:26px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fig{position:relative;width:100%}
-.fig svg{display:block;width:100%;touch-action:pan-y}
-.sample{font-size:13px;color:var(--mute);padding:2px 8px 6px}
-details.box>summary{font-weight:600;cursor:pointer;min-height:28px}
-.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:12px}
-.checks{display:flex;flex-wrap:wrap;gap:2px 14px}
-.checks label{display:flex;align-items:center;gap:6px;font-weight:400;margin:0;min-height:36px;color:var(--ink);font-size:15px}
-.checks input{width:20px;min-height:20px;height:20px}
-.steps{margin:8px 0;padding-left:20px;font-size:14px;color:var(--mute)}
-.link{word-break:break-all;font-size:12px;color:var(--mute);margin:6px 0 10px}
-.foot{color:var(--mute);font-size:13px}
 nav{display:flex;gap:16px;font-size:15px;margin-bottom:6px}
 nav a{color:var(--accent);text-decoration:none;font-weight:600;min-height:32px;display:inline-flex;align-items:center}
 nav a[aria-current]{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
-#manualSite{display:none}
+h1{font-size:clamp(22px,4vw,30px);line-height:1.05;margin:0 0 12px;text-wrap:balance}
+.box{border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--card);margin-bottom:14px}
+label,.lbl{display:block;font-size:13px;font-weight:600;margin:0 0 4px;color:var(--mute)}
+input,select{font:16px "Public Sans",system-ui,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 10px;width:100%;min-height:38px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.ctrl{display:grid;grid-template-columns:90px minmax(0,1fr) 120px auto;gap:10px;align-items:end}
+@media(max-width:700px){.ctrl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ctrl .quickw{grid-column:1/-1;order:-1}}
+.quick{display:flex;flex-wrap:wrap;gap:6px}
+.quick button,.seg button{min-height:32px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:6px;font:13px "Public Sans",system-ui,sans-serif;padding:0 10px;cursor:pointer;flex:0 1 auto}
+.quick button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.seg{display:flex;gap:6px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:12px;align-items:center}
+.chk{display:flex;align-items:center;gap:6px;font-size:14px;min-height:32px;color:var(--ink);font-weight:400;margin:0}
+.chk input{width:18px;min-height:18px;height:18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);font:600 15px "Public Sans",system-ui,sans-serif;cursor:pointer}
+.msg{font-size:14px;color:var(--mute)}.msg.ok{color:var(--accent)}.msg.err{color:#c0392b}
+#map{height:min(68vh,640px);min-height:380px;border-radius:10px;border:1px solid var(--line);margin-bottom:8px;background:var(--card)}
+.summary{font-size:15px;margin:0 0 14px;color:var(--mute)}
+.summary b{color:var(--ink)}
+.legend{background:var(--card);color:var(--ink);padding:8px 10px;border-radius:8px;border:1px solid var(--line);font:12px/1.35 "Public Sans",system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.legend div{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.legend i{width:13px;height:13px;border-radius:50%;display:inline-block;border:1px solid rgba(0,0,0,.35)}
+.lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.lists h2{font-size:17px;margin:0 0 8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:12px;color:var(--mute);font-weight:600}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td a{color:var(--accent);text-decoration:none}
+.leaflet-popup-content{font:14px/1.45 "Public Sans",system-ui,sans-serif;margin:10px 12px}
+.leaflet-popup-content b{font-size:15px}
+.leaflet-popup-content a{color:#1b4f7a;font-weight:600}
+.foot{color:var(--mute);font-size:13px}
+.share{display:none;margin-top:10px;gap:8px}.share.show{display:flex}.share input{font-size:13px;min-height:40px}
+
+.clip{width:44px;height:44px;flex:none;border:1px solid var(--accent);border-radius:8px;background:transparent;color:var(--accent);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.clip.done{background:var(--accent);color:var(--accent-ink)}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <nav><a href="./" aria-current="page">Site plots</a><a href="map.html">Change map</a></nav>
-  <h1>SNOTEL snow plotter</h1>
+  <nav><a href="./" aria-current="page">Map</a><a href="plot.html">Site plots</a></nav>
+  <h1>Snow depth change</h1>
 
-  <section class="box" aria-label="Site and period">
-    <div class="pick">
-      <div><label for="state">State</label><select id="state"></select></div>
-      <div>
-        <label for="site">Site</label>
-        <select id="site"><option>Loading sites…</option></select>
-        <input id="manualSite" placeholder="Site ID, e.g. 978:ID" autocomplete="off" spellcheck="false">
-      </div>
-      <button class="star" id="star" type="button" aria-pressed="false" aria-label="Add to favorites" title="Add to favorites">☆</button>
+  <section class="box" aria-label="Map settings">
+    <div class="ctrl">
+      <div><label for="hours">Hours</label><input id="hours" type="number" min="1" max="168" step="1" value="24" inputmode="numeric"></div>
+      <div class="quickw"><span class="lbl">Quick pick</span><div class="quick" id="quick">
+        <button type="button" data-h="6">6</button><button type="button" data-h="12">12</button><button type="button" data-h="24">24</button><button type="button" data-h="48">48</button><button type="button" data-h="72">72</button><button type="button" data-h="168">7 d</button></div></div>
+      <div><label for="stateSel">State</label><select id="stateSel"><option value="">All</option></select></div>
+      <div><span class="lbl">Units</span><div class="seg" id="units"><button type="button" data-v="in" aria-pressed="true">in</button><button type="button" data-v="cm" aria-pressed="false">cm</button></div></div>
     </div>
-    <div class="favs" id="favs"></div>
-    <div class="when">
-      <div class="resw"><span class="lbl">Data</span><div class="seg" id="res"><button type="button" data-v="hourly" aria-pressed="true">Hourly</button><button type="button" data-v="daily" aria-pressed="false">Daily</button></div></div>
-      <div><label for="d0">Start</label><input id="d0" type="date"></div>
-      <div><label for="d1">End</label><input id="d1" type="date"></div>
-    </div>
-    <div class="quick" id="quick"><button type="button" data-d="3">3 d</button><button type="button" data-d="7">7 d</button><button type="button" data-d="14">14 d</button><button type="button" data-d="30">30 d</button><button type="button" data-d="wy">Water year</button></div>
     <div class="bar">
-      <button class="btn" type="button" id="shareBtn">Share this view</button>
-      <button class="btn ghost" type="button" id="reload">Reload</button>
-      <div class="msg" id="liveMsg" aria-live="polite"></div>
+      <label class="chk"><input type="checkbox" id="smooth" checked> Smooth sensor noise (3-hr median)</label>
+      <label class="chk"><input type="checkbox" id="hideZero"> Hide sites with no snow</label>
+      <button class="clip" type="button" id="shareBtn" aria-label="Copy link to this map" title="Copy link to this map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
+      <span class="msg" id="msg" aria-live="polite">Loading…</span>
     </div>
-    <div class="share" id="sharebox"><input id="shareUrl" readonly aria-label="Link to this view"><button class="btn ghost" type="button" id="shareCopy">Copy</button></div>
+    <div class="share" id="sharebox"><input id="shareUrl" readonly aria-label="Link to this map"><button class="btn" type="button" id="shareCopy">Copy</button></div>
   </section>
 
-  <div class="chart">
-    <div class="ctitle" id="ctitle"></div>
-    <div class="cmeta" id="cmeta"></div>
-    <div class="read" id="read" aria-live="polite"></div>
-    <div class="fig" id="fig"><svg id="svg" role="img" aria-label="Stacked time series of snow depth, SWE, snow density and air temperature"></svg></div>
-    <div class="sample" id="sampleNote">Showing sample data until a site loads.</div>
+  <div id="map" role="region" aria-label="Map of snow depth change at SNOTEL sites"></div>
+  <p class="summary" id="summary"></p>
+
+  <div class="lists">
+    <section class="box"><h2>Biggest gains</h2><table><thead><tr><th>Site</th><th style="text-align:right">Change</th><th style="text-align:right">Depth</th></tr></thead><tbody id="gains"></tbody></table></section>
+    <section class="box"><h2>Biggest losses</h2><table><thead><tr><th>Site</th><th style="text-align:right">Change</th><th style="text-align:right">Depth</th></tr></thead><tbody id="losses"></tbody></table></section>
   </div>
 
-  <details class="box" id="settings" open>
-    <summary>Chart settings</summary>
-    <div class="set">
-      <div><label for="chg">Change window (hours)</label><input id="chg" type="number" min="1" max="720" step="6" value="24" inputmode="numeric"></div>
-      <div><label for="mind">Min. depth for density</label><input id="mind" type="number" min="0" step="1" value="2" inputmode="decimal"></div>
-      <div><span class="lbl">Units</span><div class="seg" id="units"><button type="button" data-v="imp" aria-pressed="true">in, °F</button><button type="button" data-v="met" aria-pressed="false">cm, °C</button></div></div>
-      <div><span class="lbl">Panels</span>
-        <div class="checks" id="panels">
-          <label><input type="checkbox" value="SNWD" checked> Depth</label>
-          <label><input type="checkbox" value="WTEQ" checked> SWE</label>
-          <label><input type="checkbox" value="DEN" checked> Density</label>
-          <label><input type="checkbox" value="TEMP" checked> Air temp</label>
-        </div>
-      </div>
-    </div>
-    <div class="bar"><button class="btn ghost" type="button" id="copy">Copy data as CSV</button><div class="msg" id="copyMsg"></div></div>
-  </details>
-
-  <details class="box" id="manual">
-    <summary>Can't load? Paste the data instead</summary>
-    <ol class="steps">
-      <li>Tap <b>Open NRCS data</b> for the site and dates above.</li>
-      <li>On that page, select all text and copy it (or save the file).</li>
-      <li>Paste it below, or choose the saved file.</li>
-    </ol>
-    <a class="btn ghost" id="open" href="#" target="_blank" rel="noopener">Open NRCS data ↗</a>
-    <div class="link" id="linkText"></div>
-    <label for="paste">Paste data</label>
-    <textarea id="paste" placeholder="Paste the NRCS CSV text here"></textarea>
-    <div class="bar">
-      <button class="btn" type="button" id="plotBtn">Plot pasted data</button>
-      <label class="btn ghost" for="file" style="margin:0;color:var(--accent);font-size:15px">Choose file<input id="file" type="file" accept=".csv,.txt,.json,text/csv,text/plain,application/json" hidden></label>
-    </div>
-    <div class="msg" id="msg"></div>
-  </details>
-
-  <p class="foot">Data: USDA NRCS National Water and Climate Center, provisional and subject to revision. Data on this site are refreshed hourly; it keeps 31 days of hourly and 400 days of daily data. Times are station local standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. The dashed line marks the start of the change window. Tap or drag across the chart to read values. Favorites are saved in this browser.</p>
+  <p class="foot">Data: USDA NRCS SNOTEL hourly snow depth, provisional. Updated about every hour by a GitHub job. Change = latest reading minus the reading the chosen number of hours earlier. Hourly depth sensors are noisy by an inch or two, so small changes may not be real; smoothing helps. Sites without a reading in the last 3 hours, or at the start of the window, show as hollow grey.</p>
 </div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+if(new URLSearchParams(location.search).has('site')) location.replace('plot.html'+location.search+location.hash);
+else if(/^#\d+-[A-Za-z]{2}/.test(location.hash)) location.replace('plot.html'+location.hash);
+</script>
 <script>
 {
-const $ = id => document.getElementById(id);
-const store = {get(k,d){try{const v=localStorage.getItem('snotel:'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
-               set(k,v){try{localStorage.setItem('snotel:'+k,JSON.stringify(v))}catch(e){}}};
-const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pad = n => String(n).padStart(2,'0');
-const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const DEFAULT_SITE='978:ID:SNTL';
-const ALL_PANELS=['SNWD','WTEQ','DEN','TEMP'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const store={get(k,d){try{const v=localStorage.getItem('snotelmap:'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('snotelmap:'+k,JSON.stringify(v))}catch(e){}}};
 
-const state = {res:'hourly', units:'imp', site:'', name:'', rows:[], sample:true, panels:[...ALL_PANELS], hover:null, live:false};
+// Diverging bins in inches: losses red, gains blue
+const BINS=[
+  {max:-12,c:'#8e1b1b',l:'≤ −12'},{max:-6,c:'#d6422d',l:'−12 to −6'},{max:-2,c:'#f4a582',l:'−6 to −2'},
+  {max:2,c:'#d9d9d9',l:'−2 to +2'},{max:6,c:'#92c5de',l:'+2 to +6'},{max:12,c:'#3b8bc2',l:'+6 to +12'},{max:Infinity,c:'#123f7a',l:'> +12'}];
+const binOf=chIn=>BINS.find(b=>chIn<=b.max);
 
-function makeSample(){
-  const rows=[], t0=Date.UTC(2026,3,1,0,0);
-  for(let h=0;h<320;h++){
-    const sg=x=>1/(1+Math.exp(-x));
-    const depth=Math.round(Math.max(8,14+15*sg((h-30)/3)-h*0.07+20*sg((h-300)/4)));
-    const swe=Math.round((7.2+1.3*sg((h-30)/3)-Math.max(0,h-120)*0.015+2.5*sg((h-300)/4))*10)/10;
-    const temp=Math.round((33+12*Math.sin(h/24*2*Math.PI)+(h<80?-8:4)+Math.sin(h*1.7)*1.2)*10)/10;
-    rows.push({t:t0+h*3600e3,SNWD:depth,WTEQ:swe,TEMP:temp});
-  }
-  return rows;
+const opt={hours:24,units:'in',state:'',smooth:true,hideZero:false};
+let DATA=null, layer=null, map=null, legend=null;
+
+function median3(a,i){const v=[a[i-1],a[i],a[i+1]].filter(x=>x!=null); if(!v.length) return null; v.sort((x,y)=>x-y); return v[Math.floor((v.length-1)/2)]}
+function valAt(d,i){return opt.smooth?median3(d,i):d[i]}
+// Latest index with data in the last 3 hours, and the reading ~hours earlier (±1 hr)
+function change(st){
+  const d=st.d, n=d.length;
+  let iEnd=-1; for(let i=n-1;i>=Math.max(0,n-4);i--){if(d[i]!=null){iEnd=i;break}}
+  if(iEnd<0) return null;
+  const target=iEnd-opt.hours; if(target<0) return null;
+  let iStart=-1; for(const o of [0,-1,1]){const j=target+o; if(j>=0&&j<iEnd&&d[j]!=null){iStart=j;break}}
+  if(iStart<0) return null;
+  const a=valAt(d,iEnd), b=valAt(d,iStart);
+  if(a==null||b==null) return null;
+  return {now:a, then:b, ch:a-b, iEnd};
+}
+const conv=v=>opt.units==='cm'?v*2.54:v;
+const fmtCh=v=>{const x=Math.round(conv(v)*10)/10;return (x>0?'+':x<0?'−':'')+Math.abs(x)+' '+opt.units};
+const fmtD=v=>Math.round(conv(v))+' '+opt.units;
+function timeAt(i){return new Date(Date.parse(DATA.start)+i*3600e3)}
+function fmtLocal(d){return d.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+function plotLink(st){
+  const end=new Date(), start=new Date(end.getTime()-Math.max(3,Math.ceil(opt.hours/24)+2)*864e5);
+  const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const p=new URLSearchParams({site:st.t,res:'hourly',start:ymd(start),end:ymd(end),chg:String(opt.hours),units:opt.units==='cm'?'met':'imp'});
+  return 'plot.html?'+p.toString();
 }
 
-// ---------- parsing ----------
-function parseTime(s){
-  const m=String(s).trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
-  return m?Date.UTC(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0)):NaN;
-}
-const num = v => {if(v==null)return null;const x=parseFloat(v);return Number.isFinite(x)?x:null};
-
-function parseCSV(text){
-  const lines=text.split(/\r?\n/);
-  let name='', header=null; const rows=[];
-  for(const raw of lines){
-    const line=raw.trim();
-    if(!line) continue;
-    if(line.startsWith('#')){
-      const m=line.match(/^#\s*(?:SNOTEL\s+)?(\d+)\s*[:-]\s*([^,(]+?)(?:,\s*([A-Z]{2}))?\s*(?:\(|$)/) || line.match(/^#\s*([A-Za-z][^#]*?)\s*\((\d+)\)\s*$/);
-      if(m && !name && !/data|values|report|revision|quality/i.test(line)) name=(isNaN(m[1])?m[1]:m[2]).trim();
-      continue;
-    }
-    const cells=line.split(',').map(c=>c.replace(/^"|"$/g,'').trim());
-    if(!header){header=cells;continue}
-    rows.push(cells);
-  }
-  if(!header) throw new Error('No header row found.');
-  const find=re=>header.findIndex(h=>re.test(h));
-  const iT=find(/^date|time/i), iD=find(/snow depth/i), iW=find(/water equivalent/i), iA=find(/air temp/i);
-  if(iT<0||(iD<0&&iW<0&&iA<0)) throw new Error('Could not find Date, Snow Depth, SWE or Air Temperature columns.');
-  const units={depthCm:iD>=0&&/\(cm\)/i.test(header[iD]), sweCm:iW>=0&&/\(cm\)|\(mm\)/i.test(header[iW]), mm:iW>=0&&/\(mm\)/i.test(header[iW]), tempC:iA>=0&&/degC|°C|\(C\)/i.test(header[iA])};
-  const out=rows.map(c=>{
-    let d=iD>=0?num(c[iD]):null, w=iW>=0?num(c[iW]):null, a=iA>=0?num(c[iA]):null;
-    if(d!=null&&units.depthCm) d/=2.54;
-    if(w!=null&&units.sweCm) w/=units.mm?25.4:2.54;
-    if(a!=null&&units.tempC) a=a*9/5+32;
-    return {t:parseTime(c[iT]),SNWD:d,WTEQ:w,TEMP:a};
-  }).filter(r=>Number.isFinite(r.t));
-  return {name, rows:out};
-}
-
-function parseJSON(text){
-  const j=JSON.parse(text);
-  const st=Array.isArray(j)?j[0]:j;
-  if(!st||!Array.isArray(st.data)) throw new Error('Unrecognised JSON.');
-  const map=new Map();
-  for(const el of st.data){
-    const code=el.stationElement&&el.stationElement.elementCode;
-    const key=code==='SNWD'?'SNWD':code==='WTEQ'?'WTEQ':/^T(OBS|AVG)$/.test(code)?'TEMP':null;
-    if(!key) continue;
-    for(const v of el.values||[]){
-      const t=parseTime(v.date); if(!Number.isFinite(t)) continue;
-      if(!map.has(t)) map.set(t,{t,SNWD:null,WTEQ:null,TEMP:null});
-      const r=map.get(t); if(r[key]==null) r[key]=num(v.value);
-    }
-  }
-  return {name:'', rows:[...map.values()]};
-}
-
-
-function normSite(v){
-  const m=String(v||'').trim().toUpperCase().match(/^(\d+)\s*[:\s-]\s*([A-Z]{2})(?:[:-](SNTL|SNTLT|MSNT))?$/);
-  return m?`${m[1]}:${m[2]}:${m[3]||'SNTL'}`:null;
-}
-function currentSite(){ return state.live ? $('site').value : normSite($('manualSite').value) }
-
-function ingestRows(rows, label, trip, msg, note){
-  rows.sort((a,b)=>a.t-b.t);
-  if(!rows.length) throw new Error('No data for this site and period.');
-  if(rows.every(r=>r.SNWD==null&&r.WTEQ==null&&r.TEMP==null)) throw new Error('No values for this site and period. Some sites do not measure every element.');
-  state.rows=rows; state.sample=false; state.hover=null;
-  state.site=trip||currentSite()||'';
-  state.name=label||siteName(state.site)||state.site;
-  msg.className='msg ok'; msg.textContent=`Loaded ${rows.length.toLocaleString()} readings.`+(note?' '+note:'');
-  render(); return true;
-}
-function ingest(text, label, trip, msgEl){
-  const msg=msgEl||$('msg');
-  try{
-    const s=text.trim(); if(!s) throw new Error('Nothing to plot yet. Paste the NRCS text first.');
-    const p=s.startsWith('[')||s.startsWith('{')?parseJSON(s):parseCSV(s);
-    return ingestRows(p.rows, label||p.name, trip, msg);
-  }catch(e){msg.className='msg err'; msg.textContent=e.message; return false}
-}
-
-// ---------- per-site files published by the hourly GitHub job ----------
-const siteFiles=new Map();
-function siteFile(trip){
-  if(!siteFiles.has(trip)){
-    const [num,st]=trip.split(':');
-    siteFiles.set(trip, fetch(`data/sites/${num}_${st}.json`,{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null));
-  }
-  return siteFiles.get(trip);
-}
-function fromSiteFile(f, hourly, d0, d1){
-  const b=f&&(hourly?f.hourly:f.daily); if(!b) return null;
-  const t0=parseTime(b.start), step=hourly?3600e3:864e5, lo=parseTime(d0), hi=parseTime(d1)+864e5-1;
+function draw(){
+  if(!DATA||!map) return;
+  if(layer) layer.remove();
+  layer=L.layerGroup();
   const rows=[];
-  for(let i=0;i<b.d.length;i++){
-    const t=t0+i*step; if(t<lo||t>hi) continue;
-    rows.push({t,SNWD:b.d[i],WTEQ:b.w[i],TEMP:b.a[i]});
-  }
-  while(rows.length&&rows[rows.length-1].SNWD==null&&rows[rows.length-1].WTEQ==null&&rows[rows.length-1].TEMP==null) rows.pop();
-  return {rows, covered:lo>=t0, first:t0, generated:f.generated};
-}
-
-// ---------- stations + dropdowns ----------
-const API='https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1';
-const stations=new Map();
-async function getText(url){
-  const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),45000);
-  try{const r=await fetch(url,{signal:ctl.signal}); if(!r.ok) throw new Error('NRCS returned '+r.status); return await r.text()}
-  finally{clearTimeout(timer)}
-}
-async function loadStations(){
-  let list=null;
-  try{ // published hourly by the GitHub job, same origin, always readable
-    const r=await fetch('data/stations.json',{cache:'no-cache'});
-    if(r.ok){const j=await r.json(); list=(j.stations||[]).map(s=>({t:s.t,n:s.n,s:s.s,e:s.e}))}
-  }catch(e){}
-  if(!list||!list.length){
-    const cached=store.get('stations2',null);
-    if(cached&&cached.list&&Date.now()-cached.at<7*864e5) list=cached.list;
-    else{
-      const raw=JSON.parse(await getText(`${API}/stations?stationTriplets=${encodeURIComponent('*:*:SNTL')}&activeOnly=true`));
-      list=raw.filter(s=>/:SNTL$/.test(s.stationTriplet||'')).map(s=>({t:s.stationTriplet,n:s.name,s:s.stateCode,e:s.elevation}));
-      store.set('stations2',{at:Date.now(),list});
+  let shown=0,noData=0;
+  for(const st of DATA.stations){
+    if(opt.state&&st.s!==opt.state) continue;
+    const c=change(st);
+    if(opt.hideZero&&(!c||(c.now<=0&&c.then<=0))) continue;
+    shown++;
+    let m;
+    if(!c){
+      noData++;
+      m=L.circleMarker([st.lat,st.lon],{radius:4,color:'#8a8f94',weight:1.2,fillOpacity:0,opacity:.8});
+    }else{
+      const b=binOf(c.ch), big=Math.abs(c.ch)>=6;
+      m=L.circleMarker([st.lat,st.lon],{radius:big?8:6.5,color:'#222',weight:.7,fillColor:b.c,fillOpacity:.92});
+      rows.push({st,c});
     }
+    const body=c
+      ?`${opt.hours}-hr change: <b>${fmtCh(c.ch)}</b><br>Depth now: ${fmtD(c.now)} (was ${fmtD(c.then)})<br><span style="color:#5b6670">As of ${esc(fmtLocal(timeAt(c.iEnd)))}</span>`
+      :`<span style="color:#5b6670">No recent reading for this window.</span>`;
+    m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${esc(st.t)}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br>${body}<br><a href="${esc(plotLink(st))}">Plot this site →</a>`);
+    m.bindTooltip(`${st.n}${c?': '+fmtCh(c.ch):''}`,{direction:'top',offset:[0,-6]});
+    m.addTo(layer);
   }
-  for(const st of list) stations.set(st.t,st);
-  if(!stations.size) throw new Error('empty station list');
+  layer.addTo(map);
+  rows.sort((a,b)=>b.c.ch-a.c.ch);
+  const rowHtml=r=>`<tr><td><a href="${esc(plotLink(r.st))}">${esc(r.st.n)}</a>, ${esc(r.st.s)}</td><td class="n">${fmtCh(r.c.ch)}</td><td class="n">${fmtD(r.c.now)}</td></tr>`;
+  const gains=rows.filter(r=>r.c.ch>0).slice(0,10), losses=rows.filter(r=>r.c.ch<0).reverse().slice(0,10);
+  $('gains').innerHTML=gains.length?gains.map(rowHtml).join(''):'<tr><td colspan="3" style="color:var(--mute)">No gains in this window.</td></tr>';
+  $('losses').innerHTML=losses.length?losses.map(rowHtml).join(''):'<tr><td colspan="3" style="color:var(--mute)">No losses in this window.</td></tr>';
+  const up=rows.filter(r=>r.c.ch>=2).length, down=rows.filter(r=>r.c.ch<=-2).length;
+  const thr=opt.units==='cm'?'5 cm':'2 in', sites=n=>`<b>${n}</b> site${n===1?'':'s'}`;
+  $('summary').innerHTML=`Last <b>${opt.hours} hour${opt.hours===1?'':'s'}</b>${opt.state?` in <b>${esc(opt.state)}</b>`:''}: ${sites(up)} gained ${thr} or more and ${sites(down)} lost ${thr} or more, out of ${rows.length} with readings${noData?` (${noData} without a recent reading)`:''}.`;
+  drawLegend();
+  syncUrl();
 }
-function siteName(t){const st=stations.get(t);return st?`${st.n}, ${st.s}`:''}
-function fillStates(sel){
-  const states=[...new Set([...stations.values()].map(s=>s.s))].sort();
-  $('state').innerHTML=states.map(s=>`<option value="${esc(s)}"${s===sel?' selected':''}>${esc(s)}</option>`).join('');
-}
-function fillSites(stateCode, sel){
-  const list=[...stations.values()].filter(s=>s.s===stateCode).sort((a,b)=>a.n.localeCompare(b.n));
-  $('site').innerHTML=list.map(s=>`<option value="${esc(s.t)}"${s.t===sel?' selected':''}>${esc(s.n)}${s.e?` · ${Math.round(s.e).toLocaleString()} ft`:''}</option>`).join('');
-}
-function selectSite(t){
-  if(state.live){
-    const st=stations.get(t); if(!st) return false;
-    fillStates(st.s); fillSites(st.s,t);
-  } else $('manualSite').value=t.replace(/:SNTL$/,'');
-  updateStar(); return true;
-}
-
-// ---------- favorites ----------
-const favs=()=>store.get('favs',[]);
-function updateStar(){
-  const t=currentSite(), on=!!t&&favs().some(f=>f.t===t), b=$('star');
-  b.setAttribute('aria-pressed',String(on)); b.textContent=on?'★':'☆';
-  b.title=b.ariaLabel=on?'Remove from favorites':'Add to favorites';
-  drawFavs();
-}
-function toggleFav(){
-  const t=currentSite(); if(!t) return;
-  let f=favs();
-  if(f.some(x=>x.t===t)) f=f.filter(x=>x.t!==t); else f.push({t,n:siteName(t)||t});
-  store.set('favs',f); updateStar();
-}
-function drawFavs(){
-  const f=favs(), cur=currentSite();
-  $('favs').innerHTML=`<span class="lbl">Favorites</span>`+(f.length
-    ? f.map(x=>`<span class="chip${x.t===cur?' on':''}"><button type="button" data-go="${esc(x.t)}">${esc(x.n)}</button><button type="button" class="x" data-rm="${esc(x.t)}" aria-label="Remove ${esc(x.n)} from favorites">×</button></span>`).join('')
-    : `<span class="empty">Tap ☆ to save the current site here.</span>`);
+function drawLegend(){
+  if(legend) legend.remove();
+  legend=L.control({position:'bottomleft'});
+  legend.onAdd=()=>{const d=L.DomUtil.create('div','legend');
+    const lab=l=>opt.units==='cm'?l.replace(/\d+/g,m=>String(Math.round(m*2.54))):l;
+    d.innerHTML=`<b>${opt.hours}-hr change (${opt.units})</b>`+BINS.slice().reverse().map(b=>`<div><i style="background:${b.c}"></i>${lab(b.l)}</div>`).join('')+`<div><i style="background:none;border-color:#8a8f94"></i>no recent data</div>`;
+    return d};
+  legend.addTo(map);
 }
 
-// ---------- share link: the URL carries the whole view ----------
-function viewParams(){
-  const p=new URLSearchParams();
-  const t=currentSite(); if(t) p.set('site',t);
-  p.set('res',state.res); p.set('start',$('d0').value); p.set('end',$('d1').value);
-  p.set('chg',$('chg').value||'24'); p.set('min',$('mind').value||'2'); p.set('units',state.units);
-  p.set('panels',state.panels.join(','));
+// ---------- URL / share ----------
+function params(){
+  const p=new URLSearchParams({hours:String(opt.hours),units:opt.units});
+  if(opt.state) p.set('state',opt.state);
+  if(!opt.smooth) p.set('smooth','0');
+  if(opt.hideZero) p.set('hidezero','1');
+  if(map){const c=map.getCenter();p.set('lat',c.lat.toFixed(3));p.set('lon',c.lng.toFixed(3));p.set('z',String(map.getZoom()))}
   return p;
 }
-function shareUrl(){ return location.href.split(/[?#]/)[0]+'?'+viewParams().toString() }
-function syncUrl(){ try{history.replaceState(null,'',shareUrl())}catch(e){} store.set('last',viewParams().toString()) }
-function applyParams(p){
-  const okDate=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'');
-  if(p.get('res')==='daily'||p.get('res')==='hourly') state.res=p.get('res');
-  if(p.get('units')==='met'||p.get('units')==='imp') state.units=p.get('units');
-  if(okDate(p.get('start'))) $('d0').value=p.get('start');
-  if(okDate(p.get('end'))) $('d1').value=p.get('end');
-  if(+p.get('chg')>0) $('chg').value=+p.get('chg');
-  if(p.get('min')!=null&&+p.get('min')>=0) $('mind').value=+p.get('min');
-  if(p.get('panels')!=null){const v=p.get('panels').split(',').filter(x=>ALL_PANELS.includes(x)); state.panels=v}
-  return normSite(p.get('site'));
-}
+function shareUrl(){return location.href.split(/[?#]/)[0]+'?'+params().toString()}
+function syncUrl(){try{history.replaceState(null,'',shareUrl())}catch(e){} store.set('last',params().toString())}
+// Paperclip: copy a link that reopens this exact map
 async function share(){
-  syncUrl();
-  const url=shareUrl(), title=`SNOTEL: ${state.name||currentSite()||'snow plot'}`;
-  $('shareUrl').value=url; $('sharebox').classList.add('show');
-  if(navigator.share){try{await navigator.share({title,url});return}catch(e){if(e.name==='AbortError')return}}
-  copyShare();
+  syncUrl(); const url=shareUrl(), b=$('shareBtn');
+  try{await navigator.clipboard.writeText(url);
+    b.classList.add('done'); setTimeout(()=>b.classList.remove('done'),1500);
+    $('msg').className='msg ok'; $('msg').textContent='Link copied.'; $('sharebox').classList.remove('show');
+  }catch(e){$('shareUrl').value=url; $('sharebox').classList.add('show'); $('shareUrl').select()}
 }
-async function copyShare(){
-  try{await navigator.clipboard.writeText($('shareUrl').value);setMsg('liveMsg','ok','Link copied. Anyone who opens it sees this exact view.')}
-  catch(e){$('shareUrl').select();setMsg('liveMsg','','Copy the link below.')}
-}
-function setMsg(id,cls,text){const m=$(id);m.className='msg '+cls;m.textContent=text}
-
-// ---------- loading ----------
-let loadSeq=0, loadTimer=null;
-function scheduleLoad(){clearTimeout(loadTimer);loadTimer=setTimeout(liveLoad,250)}
-async function liveLoad(){
-  updateLink(); syncUrl(); updateStar();
-  if(!state.live) return;
-  const trip=currentSite(), d0=$('d0').value, d1=$('d1').value;
-  if(!trip){setMsg('liveMsg','err','Pick a site.');return}
-  if(!d0||!d1||d0>d1){setMsg('liveMsg','err','Check the start and end dates.');return}
-  const hourly=state.res==='hourly';
-  if(hourly&&(new Date(d1)-new Date(d0))/864e5>366){setMsg('liveMsg','err','Hourly data is limited to one year. Choose Daily for longer periods.');return}
-  const seq=++loadSeq; setMsg('liveMsg','','Loading…');
-  const label=siteName(trip)||trip;
-  const fmtDay=t=>{const d=new Date(t);return `${MON[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`};
-  let local=null;
-  try{ local=fromSiteFile(await siteFile(trip), hourly, d0, d1) }catch(e){}
-  if(seq!==loadSeq) return;
-  if(local&&local.covered&&local.rows.length){
-    try{ingestRows(local.rows,label,trip,$('liveMsg'),local.generated?`Data updated ${new Date(local.generated).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}.`:'')}
-    catch(e){setMsg('liveMsg','err',e.message)}
-    return;
-  }
-  // Older than this site keeps: ask NRCS directly (works only if NRCS allows browser requests)
-  try{
-    const url=`${API}/data?stationTriplets=${encodeURIComponent(trip)}&elements=SNWD,WTEQ,${hourly?'TOBS':'TAVG'}&duration=${hourly?'HOURLY':'DAILY'}&beginDate=${encodeURIComponent(d0+' 00:00')}&endDate=${encodeURIComponent(d1+' 23:59')}`;
-    const text=await getText(url);
-    if(seq!==loadSeq) return;
-    if(ingest(text, label, trip, $('liveMsg'))) return;
-  }catch(e){ if(seq!==loadSeq) return; }
-  const keep=hourly?'31 days of hourly':'400 days of daily';
-  if(local&&local.rows.length){
-    try{ingestRows(local.rows,label,trip,$('liveMsg'),`This site keeps the last ${keep} data, so the plot starts ${fmtDay(local.first)}. For older data use the paste option below.`)}
-    catch(e){setMsg('liveMsg','err',e.message)}
-    return;
-  }
-  setMsg('liveMsg','err', local===null
-    ?`No stored data for this site and NRCS could not be reached. Use the paste option below.`
-    :`No data for this site in that period. This site keeps the last ${keep} data; for older periods use the paste option below.`);
-  $('manual').open=true;
-}
-function nrcsLink(){
-  const s=currentSite(), d0=$('d0').value, d1=$('d1').value;
-  if(!s||!d0||!d1) return null;
-  const temp=state.res==='hourly'?'TOBS':'TAVG';
-  return `https://wcc.sc.egov.usda.gov/reportGenerator/view_csv/customSingleStationReport/${state.res}/start_of_period/${s}%7Cid=%22%22%7Cname/${d0},${d1}/SNWD::value,WTEQ::value,${temp}::value`;
-}
-function updateLink(){
-  const a=$('open'), url=nrcsLink();
-  if(url){a.href=url;a.style.opacity=1;$('linkText').textContent=url}
-  else{a.href='#';a.style.opacity=.5;$('linkText').textContent='Choose a site and both dates first.'}
-}
-
-// ---------- derived data ----------
-function derived(){
-  const met=state.units==='met', minD=Math.max(0,parseFloat($('mind').value)||0);
-  const minIn=met?minD/2.54:minD;
-  return state.rows.map(r=>{
-    const d=r.SNWD!=null&&r.SNWD>=0?r.SNWD:null, w=r.WTEQ!=null&&r.WTEQ>=0?r.WTEQ:null;
-    let den=(d!=null&&w!=null&&d>=minIn&&w>0)?100*w/d:null; if(den!=null&&den>100) den=null;
-    return {t:r.t, SNWD:d==null?null:met?d*2.54:d, WTEQ:w==null?null:met?w*2.54:w, DEN:den,
-            TEMP:r.TEMP==null?null:met?(r.TEMP-32)*5/9:r.TEMP};
-  });
-}
-function changeInfo(rows,hours){
-  const pts=rows.filter(r=>r.SNWD!=null); if(!pts.length) return null;
-  const last=pts[pts.length-1], ref=last.t-hours*3600e3;
-  let before=null; for(const p of pts){if(p.t<=ref) before=p; else break}
-  return {last:last.t, ref, change:before?last.SNWD-before.SNWD:null};
-}
-
-// ---------- chart ----------
-function niceTicks(lo,hi,n){
-  if(!(hi>lo)){hi=lo+1;lo=lo-1}
-  const step0=(hi-lo)/n, mag=10**Math.floor(Math.log10(step0)), f=step0/mag;
-  const step=(f<1.5?1:f<3?2:f<7?5:10)*mag, out=[];
-  for(let v=Math.ceil(lo/step)*step;v<=hi+1e-9;v+=step) out.push(+v.toFixed(10));
-  return out;
-}
-function timeTicks(t0,t1,maxN){
-  const H=3600e3, D=24*H, span=t1-t0;
-  const steps=[H,3*H,6*H,12*H,D,2*D,3*D,7*D,14*D,30*D,61*D,91*D,182*D,365*D];
-  const step=steps.find(s=>span/s<=maxN)||365*D, out=[];
-  if(step>=30*D){
-    const a=new Date(t0); let y=a.getUTCFullYear(), m=a.getUTCMonth()+1, k=Math.round(step/(30*D));
-    for(;;){const t=Date.UTC(y,m,1); if(t>t1) break; if(t>=t0&&(m%k===0)) out.push(t); m++; if(m>11){m=0;y++}}
-    return {ticks:out, fmt:t=>{const d=new Date(t);return `${MON[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}`}};
-  }
-  for(let t=Math.ceil(t0/step)*step;t<=t1;t+=step) out.push(t);
-  const fmt=step<D?(t=>{const d=new Date(t);return d.getUTCHours()===0?`${MON[d.getUTCMonth()]} ${pad(d.getUTCDate())}`:`${pad(d.getUTCHours())}:00`})
-                  :(t=>{const d=new Date(t);return `${MON[d.getUTCMonth()]} ${pad(d.getUTCDate())}`});
-  return {ticks:out, fmt};
-}
-function fmtTime(t){const d=new Date(t);return `${MON[d.getUTCMonth()]} ${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`}
-
-let geo=null;
-function render(){
-  const svg=$('svg'), W=Math.max(300,$('fig').clientWidth), narrow=W<520;
-  const rows=derived(), met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F';
-  const hours=Math.max(1,parseFloat($('chg').value)||24), ci=changeInfo(rows,hours);
-  const keys=['SNWD','WTEQ','DEN','TEMP'].filter(k=>state.panels.includes(k));
-  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${lu}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`};
-  const site=state.sample?'Sample site':(state.name||state.site||'SNOTEL site');
-  $('ctitle').textContent=`Site: ${site}${state.site&&state.name&&!state.sample?` (${state.site})`:''}`;
-  $('cmeta').textContent=ci?`${hours} hr depth change: ${ci.change==null?'NA':(ci.change>=0?'+':'')+(Math.round(ci.change*10)/10)} [${lu}] · Updated: ${fmtTime(ci.last)}`:'';
-  $('sampleNote').hidden=!state.sample;
-  if(!rows.length||!keys.length){svg.setAttribute('viewBox',`0 0 ${W} 60`);svg.style.height='60px';svg.innerHTML=`<text x="${W/2}" y="34" text-anchor="middle" fill="currentColor" font-size="14">${keys.length?'No data':'Choose at least one panel'}</text>`;geo=null;return}
-
-  const mL=narrow?46:56, mR=10, ph=narrow?118:140, gap=narrow?40:44, top=6;
-  const H=top+keys.length*(ph+gap);
-  const t0=rows[0].t, t1=rows[rows.length-1].t, tpad=(t1-t0)*0.01||3600e3;
-  const xa=t0-tpad, xb=t1+tpad, pw=W-mL-mR;
-  const X=t=>mL+(t-xa)/(xb-xa)*pw;
-  const steps=[]; for(let i=1;i<rows.length;i++) steps.push(rows[i].t-rows[i-1].t);
-  steps.sort((a,b)=>a-b); const med=steps[Math.floor(steps.length/2)]||3600e3;
-  const tt=timeTicks(xa,xb,narrow?4:6);
-  const freeze=met?0:32, cold=met?-6.7:20;
-  let s='';
-  const panels=[];
-  keys.forEach((k,i)=>{
-    const y0=top+i*(ph+gap), y1=y0+ph;
-    const vals=rows.map(r=>r[k]).filter(v=>v!=null);
-    let lo=vals.length?Math.min(...vals):0, hi=vals.length?Math.max(...vals):1;
-    if(k==='TEMP'){lo=Math.min(lo,cold);hi=Math.max(hi,freeze)}
-    const pd=(hi-lo)*0.08||1; lo-=pd; hi+=pd;
-    if((k==='SNWD'||k==='WTEQ'||k==='DEN')&&lo<0&&Math.min(...vals,0)>=0) lo=0;
-    const Y=v=>y1-(v-lo)/(hi-lo)*ph;
-    panels.push({k,y0,y1,Y});
-    s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${ph}" fill="var(--panel)"/>`;
-    if(k==='TEMP'){
-      const yf=Math.max(y0,Math.min(y1,Y(freeze))), yc=Math.max(y0,Math.min(y1,Y(cold)));
-      s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${yf-y0}" fill="var(--warm)"/><rect x="${mL}" y="${yf}" width="${pw}" height="${yc-yf}" fill="var(--cool)"/><rect x="${mL}" y="${yc}" width="${pw}" height="${y1-yc}" fill="var(--cold)"/>`;
-    }
-    for(const v of niceTicks(lo,hi,narrow?3:4)){const y=Y(v);s+=`<line x1="${mL}" x2="${mL+pw}" y1="${y}" y2="${y}" stroke="var(--grid)" opacity="${k==='TEMP'?.6:1}"/><text x="${mL-6}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--mute)">${+v.toFixed(2)}</text>`}
-    for(const t of tt.ticks){const x=X(t);s+=`<line x1="${x}" x2="${x}" y1="${y0}" y2="${y1}" stroke="var(--grid)" opacity="${k==='TEMP'?.6:1}"/><text x="${x}" y="${y1+16}" text-anchor="middle" font-size="12" fill="var(--mute)">${esc(tt.fmt(t))}</text>`}
-    if(k==='TEMP'){const y=Y(freeze);if(y>=y0&&y<=y1)s+=`<line x1="${mL}" x2="${mL+pw}" y1="${y}" y2="${y}" stroke="var(--freeze)" stroke-width="2"/>`}
-    let d='',pen=false,prev=null;
-    for(const r of rows){
-      const v=r[k];
-      if(v==null||(prev!=null&&r.t-prev>3*med)){pen=false}
-      if(v!=null){d+=(pen?'L':'M')+X(r.t).toFixed(1)+' '+Y(v).toFixed(1);pen=true;prev=r.t}
-    }
-    s+=`<path d="${d}" fill="none" stroke="var(--trace)" stroke-width="1.5" stroke-linejoin="round"/>`;
-    if(ci&&ci.ref>=xa){const x=X(ci.ref);s+=`<line x1="${x}" x2="${x}" y1="${y0}" y2="${y1}" stroke="var(--trace)" stroke-width="1.6" stroke-dasharray="6 4"/>`}
-    s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${ph}" fill="none" stroke="var(--mute)" stroke-width="1"/>`;
-    s+=`<text transform="translate(14 ${(y0+y1)/2}) rotate(-90)" text-anchor="middle" font-size="13" fill="var(--ink)">${esc(label[k])}</text>`;
-  });
-  s+=`<g id="hov"></g>`;
-  svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.style.height=H+'px'; svg.innerHTML=s;
-  geo={rows,X,xa,xb,mL,pw,panels,H,lu,tu};
-  drawHover();
-}
-function drawHover(){
-  const g=document.getElementById('hov'), rd=$('read');
-  if(!geo||!g){rd.textContent='';return}
-  const i=state.hover;
-  if(i==null||!geo.rows[i]){g.innerHTML='';rd.textContent='Tap the chart to read values';return}
-  const r=geo.rows[i], x=geo.X(r.t), f=(v,dg)=>v==null?'–':v.toFixed(dg);
-  let s=`<line x1="${x}" x2="${x}" y1="${geo.panels[0].y0}" y2="${geo.panels[geo.panels.length-1].y1}" stroke="var(--accent)" stroke-width="1.2"/>`;
-  for(const p of geo.panels){const v=r[p.k]; if(v!=null) s+=`<circle cx="${x}" cy="${p.Y(v)}" r="3.5" fill="var(--accent)"/>`}
-  g.innerHTML=s;
-  rd.textContent=`${fmtTime(r.t)} · ${f(r.SNWD,0)} ${geo.lu} depth · ${f(r.WTEQ,1)} ${geo.lu} SWE · ${f(r.DEN,0)}% · ${f(r.TEMP,1)}°${geo.tu}`;
-}
-function pick(ev){
-  if(!geo) return;
-  const b=$('svg').getBoundingClientRect(), px=(ev.clientX-b.left)*(geo.H?($('svg').viewBox.baseVal.width/b.width):1);
-  const t=geo.xa+(px-geo.mL)/geo.pw*(geo.xb-geo.xa), rows=geo.rows;
-  let lo=0,hi=rows.length-1; while(hi-lo>1){const m=(lo+hi)>>1; if(rows[m].t<t) lo=m; else hi=m}
-  state.hover=Math.abs(rows[lo].t-t)<Math.abs(rows[hi].t-t)?lo:hi; drawHover();
-}
-
-
-// ---------- copy CSV ----------
-function fmtISO(t){const d=new Date(t);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`}
-async function copyCSV(){
-  const rows=derived(), met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F', f=v=>v==null?'':(+v.toFixed(2));
-  const csv=[`time_local_standard,snow_depth_${lu},swe_${lu},density_pct,air_temp_${tu}`]
-    .concat(rows.map(r=>[fmtISO(r.t),f(r.SNWD),f(r.WTEQ),f(r.DEN),f(r.TEMP)].join(','))).join('\n');
-  try{await navigator.clipboard.writeText(csv);setMsg('copyMsg','ok',`Copied ${rows.length.toLocaleString()} rows.`)}
-  catch(e){setMsg('copyMsg','err','Copy was blocked by the browser.')}
-}
+async function copyShare(){try{await navigator.clipboard.writeText($('shareUrl').value);$('msg').className='msg ok';$('msg').textContent='Link copied.'}catch(e){$('shareUrl').select()}}
 
 // ---------- controls ----------
-function setSeg(id,v){for(const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed',String(b.dataset.v===v))}
-function setDays(n){
-  const end=new Date(); let start;
-  if(n==='wy'){start=new Date(end.getMonth()>=9?end.getFullYear():end.getFullYear()-1,9,1); state.res='daily'; setSeg('res','daily')}
-  else start=new Date(end.getTime()-n*864e5);
-  $('d0').value=ymd(start); $('d1').value=ymd(end);
+function setHours(h){
+  h=Math.max(1,Math.min(168,Math.round(+h||24))); opt.hours=h; $('hours').value=h;
+  for(const b of $('quick').querySelectorAll('button')) b.setAttribute('aria-pressed',String(+b.dataset.h===h));
 }
-function syncControls(){
-  setSeg('res',state.res); setSeg('units',state.units);
-  for(const i of $('panels').querySelectorAll('input')) i.checked=state.panels.includes(i.value);
-}
-$('state').addEventListener('change',()=>{fillSites($('state').value);scheduleLoad()});
-$('site').addEventListener('change',scheduleLoad);
-$('manualSite').addEventListener('input',()=>{updateLink();updateStar();syncUrl()});
-$('star').addEventListener('click',toggleFav);
-$('favs').addEventListener('click',e=>{
-  const go=e.target.closest('[data-go]'), rm=e.target.closest('[data-rm]');
-  if(rm){store.set('favs',favs().filter(f=>f.t!==rm.dataset.rm));updateStar();return}
-  if(go&&selectSite(go.dataset.go)) scheduleLoad();
-});
-$('res').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.res=b.dataset.v;setSeg('res',state.res);scheduleLoad()});
-$('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setDays(b.dataset.d==='wy'?'wy':+b.dataset.d);scheduleLoad()});
-for(const id of ['d0','d1']) $(id).addEventListener('change',scheduleLoad);
-$('reload').addEventListener('click',()=>{siteFiles.clear();liveLoad()});
-$('units').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.units=b.dataset.v;setSeg('units',state.units);render();syncUrl()});
-for(const id of ['chg','mind']) $(id).addEventListener('input',()=>{render();syncUrl()});
-$('panels').addEventListener('change',()=>{state.panels=[...$('panels').querySelectorAll('input:checked')].map(i=>i.value);render();syncUrl()});
+let t=null;
+$('hours').addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{if($('hours').value!==''){setHours($('hours').value);draw()}},300)});
+$('hours').addEventListener('change',()=>{setHours($('hours').value);draw()});
+$('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setHours(b.dataset.h);draw()});
+$('units').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;opt.units=b.dataset.v;for(const x of $('units').querySelectorAll('button'))x.setAttribute('aria-pressed',String(x===b));draw()});
+$('stateSel').addEventListener('change',()=>{opt.state=$('stateSel').value;draw();fitState()});
+$('smooth').addEventListener('change',()=>{opt.smooth=$('smooth').checked;draw()});
+$('hideZero').addEventListener('change',()=>{opt.hideZero=$('hideZero').checked;draw()});
 $('shareBtn').addEventListener('click',share);
 $('shareCopy').addEventListener('click',copyShare);
-$('copy').addEventListener('click',copyCSV);
-$('plotBtn').addEventListener('click',()=>ingest($('paste').value));
-$('paste').addEventListener('paste',()=>setTimeout(()=>ingest($('paste').value),0));
-$('file').addEventListener('change',async e=>{const f=e.target.files[0]; if(f) ingest(await f.text()); e.target.value=''});
-const svgEl=$('svg');
-svgEl.addEventListener('pointerdown',pick); svgEl.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons) pick(e)});
-svgEl.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){state.hover=null;drawHover()}});
 
-// ---------- init: shared link > last view > defaults ----------
-setDays(7);
-const urlP=new URLSearchParams(location.search);
-const legacy=location.hash.slice(1).match(/^(\d+-[A-Za-z]{2}(?:-[A-Za-z]+)?)$/);
-let startSite=null;
-if(urlP.has('site')||urlP.has('start')) startSite=applyParams(urlP);
-else if(legacy) startSite=normSite(legacy[1]);
-else if(store.get('last',null)) startSite=applyParams(new URLSearchParams(store.get('last','')));
-startSite=startSite||DEFAULT_SITE;
-syncControls();
-state.rows=makeSample();
-const figRO=new ResizeObserver(()=>render()); figRO.observe($('fig'));
-render(); drawFavs();
-if(innerWidth<600) $('settings').open=false;
+function fitState(){
+  const pts=DATA.stations.filter(s=>!opt.state||s.s===opt.state).map(s=>[s.lat,s.lon]);
+  if(pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.08),{maxZoom:8});
+}
 
-loadStations().then(()=>{
-  state.live=true;
-  if(!selectSite(startSite)) selectSite(DEFAULT_SITE);
-  liveLoad();
-}).catch(()=>{
-  state.live=false;
-  $('state').disabled=true; $('state').innerHTML='<option>—</option>';
-  $('site').style.display='none'; $('manualSite').style.display='block';
-  $('manualSite').value=startSite.replace(/:SNTL$/,'');
-  updateStar(); updateLink(); syncUrl();
-  setMsg('liveMsg','','The site list could not be loaded. Enter a site ID and use the paste option below.');
-  $('manual').open=true;
+// ---------- init ----------
+const q=new URLSearchParams(location.search.length>1?location.search:store.get('last',''));
+setHours(q.get('hours')||24);
+if(q.get('units')==='cm'){opt.units='cm';for(const x of $('units').querySelectorAll('button'))x.setAttribute('aria-pressed',String(x.dataset.v==='cm'))}
+opt.smooth=q.get('smooth')!=='0'; $('smooth').checked=opt.smooth;
+opt.hideZero=q.get('hidezero')==='1'; $('hideZero').checked=opt.hideZero;
+const view=q.has('lat')&&q.has('lon')&&q.has('z')?{c:[+q.get('lat'),+q.get('lon')],z:+q.get('z')}:null;
+
+map=L.map('map',{zoomControl:true,worldCopyJump:true}).setView(view?view.c:[42.5,-112],view?view.z:4);
+// Basemaps: Esri topo by default; switch automatically if a provider's tiles fail
+const BASES={
+  'Topo (Esri)':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',{
+    maxZoom:16,attribution:'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, USGS, NGA, EPA, USDA, NPS'}),
+  'Streets (OSM)':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    maxZoom:16,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}),
+  'Light (CARTO)':L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{
+    maxZoom:16,subdomains:'abcd',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'})
+};
+const baseNames=Object.keys(BASES);
+let baseName=baseNames.includes(store.get('base',''))?store.get('base',''):baseNames[0];
+BASES[baseName].addTo(map);
+L.control.layers(BASES,null,{position:'topright',collapsed:true}).addTo(map);
+map.on('baselayerchange',e=>{baseName=e.name;store.set('base',e.name)});
+for(const [name,layer] of Object.entries(BASES)){
+  let ok=0,bad=0;
+  layer.on('tileload',()=>{ok++});
+  layer.on('tileerror',()=>{
+    bad++;
+    if(ok===0&&bad>=4&&name===baseName){           // nothing loaded from this provider: try the next
+      const next=baseNames[(baseNames.indexOf(name)+1)%baseNames.length];
+      if(next!==name&&map.hasLayer(layer)){map.removeLayer(layer);BASES[next].addTo(map);baseName=next;
+        $('msg').textContent+=` · Basemap switched to ${next}.`}
+    }
+  });
+}
+map.on('moveend',()=>{if(DATA) syncUrl()});
+
+fetch('data/snow_depth.json',{cache:'no-cache'}).then(r=>{if(!r.ok) throw new Error('HTTP '+r.status);return r.json()}).then(j=>{
+  DATA=j;
+  const states=[...new Set(j.stations.map(s=>s.s))].sort();
+  $('stateSel').innerHTML='<option value="">All</option>'+states.map(s=>`<option>${esc(s)}</option>`).join('');
+  if(q.get('state')&&states.includes(q.get('state'))){opt.state=q.get('state');$('stateSel').value=opt.state}
+  const gen=new Date(j.generated), ageH=(Date.now()-gen)/3600e3;
+  $('msg').className='msg'+(ageH>3?' err':'');
+  $('msg').textContent=`Data updated ${fmtLocal(gen)}`+(ageH>3?` (${Math.round(ageH)} hours ago; the hourly job may be delayed)`:'');
+  draw();
+  if(!view){ if(opt.state) fitState(); else map.fitBounds(L.latLngBounds(j.stations.filter(s=>s.s!=='AK').map(s=>[s.lat,s.lon])).pad(0.05)) }
+}).catch(e=>{
+  $('msg').className='msg err';
+  $('msg').textContent='The snow depth data file is not available yet. It is created by the hourly GitHub job.';
 });
 }
 </script>

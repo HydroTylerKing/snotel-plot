@@ -2,12 +2,12 @@
 
 Two pages for NRCS SNOTEL snow data:
 
-- **Site plots** (`index.html`): snow depth, SWE, snow density and air temperature for any site.
-  Pick a site by state and name, star favorites, and use **Share this view** for a link that
+- **Map** (`index.html`, the home page): every SNOTEL site colored by snow depth change over the last
+  X hours (default 24, up to 168), with the biggest gains and losses listed.
+- **Site plots** (`plot.html`): snow depth, SWE, snow density and air temperature for any site.
+  Pick a site by state and name, star favorites, and tap the paperclip to copy a link that
   reproduces the exact view. Data comes from files the hourly job publishes; older periods
   are requested from NRCS directly, with a paste fallback.
-- **Change map** (`map.html`): every SNOTEL site colored by snow depth change over the last
-  X hours (default 24, up to 168), with the biggest gains and losses listed.
 
 Density (%) = SWE ÷ snow depth × 100, shown only where depth ≥ the minimum (default 2 in).
 Times are station local standard time; data are provisional.
