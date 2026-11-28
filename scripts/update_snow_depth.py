@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Fetch the last 7 days of hourly snow depth for every active SNOTEL site.
+"""Build the site's SNOTEL data files from the NRCS AWDB REST API.
 
-Writes a compact JSON file used by map.html. Station times (local standard
-time) are shifted to UTC with each station's dataTimeZone, so every series
-sits on one shared hourly UTC grid.
+Writes, under the output folder (default: data/):
+  stations.json         every active SNOTEL site (name, state, location, elevation)
+  snow_depth.json       last 7 days of hourly snow depth for all sites on one UTC grid (map.html)
+  sites/<num>_<ST>.json per-site hourly (last 31 days) and daily (last 400 days) snow depth,
+                        SWE and air temperature, in station local standard time (index.html)
 
-Usage: python scripts/update_snow_depth.py [output_path]
+Usage: python scripts/update_snow_depth.py [output_folder]
 Only the Python standard library is needed.
 """
 
@@ -17,13 +19,17 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 API = os.environ.get("AWDB_API", "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1")
-HOURS = 168          # history kept (7 days)
-BATCH = 60           # stations per data request
-UA = "snotel-plot-map (github.com/HydroTylerKing/snotel-plot)"
+MAP_HOURS = 168       # map history (7 days)
+HOURLY_DAYS = 31      # per-site hourly history
+DAILY_DAYS = 400      # per-site daily history
+BATCH = 40            # stations per data request
+WORKERS = 4           # parallel requests (kept small to be polite to NRCS)
+UA = "snotel-plot (github.com/HydroTylerKing/snotel-plot)"
 
 
 def get_json(endpoint: str, params: dict, tries: int = 4):
@@ -31,7 +37,7 @@ def get_json(endpoint: str, params: dict, tries: int = 4):
     for attempt in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-            with urllib.request.urlopen(req, timeout=120) as r:
+            with urllib.request.urlopen(req, timeout=180) as r:
                 return json.load(r)
         except Exception as e:  # noqa: BLE001
             if attempt == tries - 1:
@@ -41,7 +47,7 @@ def get_json(endpoint: str, params: dict, tries: int = 4):
             time.sleep(wait)
 
 
-def parse_local(s: str) -> datetime | None:
+def parse_local(s):
     for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
         try:
             return datetime.strptime(s, fmt)
@@ -50,10 +56,57 @@ def parse_local(s: str) -> datetime | None:
     return None
 
 
-def main(out_path: str) -> int:
-    now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0, tzinfo=None)
-    start = now - timedelta(hours=HOURS)
-    n = HOURS + 1
+def compact(v):
+    if v is None:
+        return None
+    v = round(float(v), 1)
+    return int(v) if v.is_integer() else v
+
+
+def fetch_elements(stations, elements, duration, begin, end, label):
+    """Return {triplet: {element: {local_datetime: value}}}."""
+    chunks = [stations[i:i + BATCH] for i in range(0, len(stations), BATCH)]
+    out, failed = {}, 0
+
+    def one(chunk):
+        return get_json("data", {
+            "stationTriplets": ",".join(s["t"] for s in chunk),
+            "elements": ",".join(elements),
+            "duration": duration,
+            "beginDate": begin,
+            "endDate": end,
+        })
+
+    with ThreadPoolExecutor(WORKERS) as pool:
+        futures = [(c, pool.submit(one, c)) for c in chunks]
+        for n, (chunk, fut) in enumerate(futures, 1):
+            try:
+                data = fut.result()
+            except Exception as e:  # noqa: BLE001
+                failed += len(chunk)
+                print(f"  {label} batch {n} failed: {e}", flush=True)
+                continue
+            for st in data or []:
+                trip = st.get("stationTriplet")
+                for el in st.get("data") or []:
+                    meta = el.get("stationElement") or {}
+                    code = meta.get("elementCode")
+                    if code not in elements or meta.get("ordinal", 1) != 1:
+                        continue
+                    series = out.setdefault(trip, {}).setdefault(code, {})
+                    for v in el.get("values") or []:
+                        t = parse_local(v.get("date"))
+                        if t is not None and v.get("value") is not None and t not in series:
+                            series[t] = v["value"]
+    print(f"  {label}: {len(chunks)} requests, {len(out)} sites with data, {failed} sites in failed requests", flush=True)
+    return out
+
+
+def main(out_dir: str) -> int:
+    out = Path(out_dir)
+    (out / "sites").mkdir(parents=True, exist_ok=True)
+    utc_now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0, tzinfo=None)
+    generated = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     print("Loading station list…", flush=True)
     raw = get_json("stations", {"stationTriplets": "*:*:SNTL", "activeOnly": "true"})
@@ -61,81 +114,93 @@ def main(out_path: str) -> int:
     stations = []
     for s in raw:
         trip = s.get("stationTriplet") or ""
-        # Keep SNOTEL only, even if the service ignores the filter
         if not trip.endswith(":SNTL") or s.get("latitude") is None or s.get("longitude") is None:
-            continue
+            continue  # SNOTEL only, even if the service ignores the filter
         stations.append({
-            "t": s["stationTriplet"],
-            "n": s.get("name") or s["stationTriplet"],
+            "t": trip,
+            "n": s.get("name") or trip,
             "s": s.get("stateCode") or "",
             "lat": round(float(s["latitude"]), 5),
             "lon": round(float(s["longitude"]), 5),
             "e": round(float(s["elevation"])) if s.get("elevation") is not None else None,
-            "tz": float(s.get("dataTimeZone") if s.get("dataTimeZone") is not None else -8.0),
-            "d": [None] * n,
+            "tz": float(s["dataTimeZone"]) if s.get("dataTimeZone") is not None else -8.0,
         })
-    by_trip = {s["t"]: s for s in stations}
+    stations.sort(key=lambda s: (s["s"], s["n"]))
     print(f"  {len(stations)} SNOTEL stations", flush=True)
+    if not stations:
+        return 1
 
-    # Request a little extra on each side in local time; trimmed to the grid below.
-    begin_local = (start - timedelta(hours=12)).strftime("%Y-%m-%d %H:%M")
-    end_local = (now + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
+    # Ranges are interpreted in each station's local standard time; pad generously.
+    h_begin = (utc_now - timedelta(days=HOURLY_DAYS, hours=12)).strftime("%Y-%m-%d %H:%M")
+    h_end = (utc_now + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
+    today = utc_now.date()
+    d_begin = (today - timedelta(days=DAILY_DAYS)).strftime("%Y-%m-%d")
+    d_end = today.strftime("%Y-%m-%d")
 
-    failed = 0
-    for i in range(0, len(stations), BATCH):
-        chunk = stations[i:i + BATCH]
-        try:
-            data = get_json("data", {
-                "stationTriplets": ",".join(s["t"] for s in chunk),
-                "elements": "SNWD",
-                "duration": "HOURLY",
-                "beginDate": begin_local,
-                "endDate": end_local,
-            })
-        except Exception as e:  # noqa: BLE001
-            failed += len(chunk)
-            print(f"  batch {i // BATCH + 1} failed: {e}", flush=True)
-            continue
-        for st in data or []:
-            s = by_trip.get(st.get("stationTriplet"))
-            if not s:
-                continue
-            for el in st.get("data") or []:
-                meta = el.get("stationElement") or {}
-                if meta.get("elementCode") != "SNWD" or meta.get("ordinal", 1) != 1:
-                    continue
-                for v in el.get("values") or []:
-                    t = parse_local(v.get("date"))
-                    val = v.get("value")
-                    if t is None or val is None:
-                        continue
-                    utc = t - timedelta(hours=s["tz"])  # local standard time -> UTC
-                    k = int(round((utc - start).total_seconds() / 3600))
-                    if 0 <= k < n:
-                        s["d"][k] = round(float(val), 1)
-        print(f"  batch {i // BATCH + 1}/{-(-len(stations) // BATCH)} done", flush=True)
+    hourly = fetch_elements(stations, ["SNWD", "WTEQ", "TOBS"], "HOURLY", h_begin, h_end, "hourly")
+    daily = fetch_elements(stations, ["SNWD", "WTEQ", "TAVG"], "DAILY", d_begin, d_end, "daily")
 
-    with_data = [s for s in stations if any(v is not None for v in s["d"])]
-    for s in with_data:
-        del s["tz"]
-        s["d"] = [int(v) if v is not None and float(v).is_integer() else v for v in s["d"]]
+    map_start = utc_now - timedelta(hours=MAP_HOURS)
+    map_n = MAP_HOURS + 1
+    map_rows, n_sites = [], 0
+    h_len = HOURLY_DAYS * 24 + 1
 
-    out = {
-        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "start": start.strftime("%Y-%m-%dT%H:00:00Z"),
-        "step_hours": 1,
-        "hours": n,
-        "units": "in",
-        "stations": with_data,
-    }
-    path = Path(out_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(out, separators=(",", ":")))
-    print(f"Wrote {path} with {len(with_data)} stations ({path.stat().st_size / 1024:.0f} KB); "
-          f"{failed} stations in failed batches", flush=True)
-    # Fail the job only if nothing usable came back, so a partial outage still publishes.
-    return 0 if with_data else 1
+    for s in stations:
+        hv, dv = hourly.get(s["t"], {}), daily.get(s["t"], {})
+        site = {"t": s["t"], "n": s["n"], "s": s["s"], "tz": s["tz"], "generated": generated}
+
+        # Hourly, on the station's local standard-time grid ending at its current hour
+        local_end = utc_now + timedelta(hours=s["tz"])
+        h0 = local_end - timedelta(hours=h_len - 1)
+        grid = {k: [None] * h_len for k in ("d", "w", "a")}
+        for key, code in (("d", "SNWD"), ("w", "WTEQ"), ("a", "TOBS")):
+            for t, v in hv.get(code, {}).items():
+                k = int(round((t - h0).total_seconds() / 3600))
+                if 0 <= k < h_len:
+                    grid[key][k] = compact(v)
+        if any(v is not None for arr in grid.values() for v in arr):
+            site["hourly"] = {"start": h0.strftime("%Y-%m-%d %H:%M"), **grid}
+
+        # Daily
+        d0 = today - timedelta(days=DAILY_DAYS)
+        d_len = DAILY_DAYS + 1
+        dgrid = {k: [None] * d_len for k in ("d", "w", "a")}
+        for key, code in (("d", "SNWD"), ("w", "WTEQ"), ("a", "TAVG")):
+            for t, v in dv.get(code, {}).items():
+                k = (t.date() - d0).days
+                if 0 <= k < d_len:
+                    dgrid[key][k] = compact(v)
+        if any(v is not None for arr in dgrid.values() for v in arr):
+            site["daily"] = {"start": d0.strftime("%Y-%m-%d"), **dgrid}
+
+        if "hourly" in site or "daily" in site:
+            n_sites += 1
+            num, st = s["t"].split(":")[:2]
+            (out / "sites" / f"{num}_{st}.json").write_text(json.dumps(site, separators=(",", ":")))
+
+        # Map: hourly snow depth shifted to UTC
+        md = [None] * map_n
+        for t, v in hv.get("SNWD", {}).items():
+            k = int(round(((t - timedelta(hours=s["tz"])) - map_start).total_seconds() / 3600))
+            if 0 <= k < map_n:
+                md[k] = compact(v)
+        if any(v is not None for v in md):
+            map_rows.append({k: s[k] for k in ("t", "n", "s", "lat", "lon", "e")} | {"d": md})
+
+    (out / "stations.json").write_text(json.dumps(
+        {"generated": generated,
+         "stations": [{k: s[k] for k in ("t", "n", "s", "lat", "lon", "e")} for s in stations]},
+        separators=(",", ":")))
+    (out / "snow_depth.json").write_text(json.dumps(
+        {"generated": generated, "start": map_start.strftime("%Y-%m-%dT%H:00:00Z"), "step_hours": 1,
+         "hours": map_n, "units": "in", "stations": map_rows},
+        separators=(",", ":")))
+
+    size = sum(p.stat().st_size for p in (out / "sites").glob("*.json")) / 1e6
+    print(f"Wrote stations.json ({len(stations)}), snow_depth.json ({len(map_rows)} sites), "
+          f"{n_sites} site files ({size:.1f} MB)", flush=True)
+    return 0 if map_rows or n_sites else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "data/snow_depth.json"))
+    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "data"))

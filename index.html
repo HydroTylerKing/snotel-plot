@@ -151,7 +151,7 @@ nav a[aria-current]{color:var(--ink);text-decoration:underline;text-underline-of
     <div class="msg" id="msg"></div>
   </details>
 
-  <p class="foot">Data: USDA NRCS National Water and Climate Center, provisional and subject to revision. Times are station local standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. The dashed line marks the start of the change window. Tap or drag across the chart to read values. Favorites are saved in this browser.</p>
+  <p class="foot">Data: USDA NRCS National Water and Climate Center, provisional and subject to revision. Data on this site are refreshed hourly; it keeps 31 days of hourly and 400 days of daily data. Times are station local standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. The dashed line marks the start of the change window. Tap or drag across the chart to read values. Favorites are saved in this browser.</p>
 </div>
 <script>
 {
@@ -241,20 +241,44 @@ function normSite(v){
 }
 function currentSite(){ return state.live ? $('site').value : normSite($('manualSite').value) }
 
+function ingestRows(rows, label, trip, msg, note){
+  rows.sort((a,b)=>a.t-b.t);
+  if(!rows.length) throw new Error('No data for this site and period.');
+  if(rows.every(r=>r.SNWD==null&&r.WTEQ==null&&r.TEMP==null)) throw new Error('No values for this site and period. Some sites do not measure every element.');
+  state.rows=rows; state.sample=false; state.hover=null;
+  state.site=trip||currentSite()||'';
+  state.name=label||siteName(state.site)||state.site;
+  msg.className='msg ok'; msg.textContent=`Loaded ${rows.length.toLocaleString()} readings.`+(note?' '+note:'');
+  render(); return true;
+}
 function ingest(text, label, trip, msgEl){
   const msg=msgEl||$('msg');
   try{
     const s=text.trim(); if(!s) throw new Error('Nothing to plot yet. Paste the NRCS text first.');
     const p=s.startsWith('[')||s.startsWith('{')?parseJSON(s):parseCSV(s);
-    p.rows.sort((a,b)=>a.t-b.t);
-    if(!p.rows.length) throw new Error('No data for this site and period.');
-    if(p.rows.every(r=>r.SNWD==null&&r.WTEQ==null&&r.TEMP==null)) throw new Error('No values for this site and period. Some sites do not measure every element.');
-    state.rows=p.rows; state.sample=false; state.hover=null;
-    state.site=trip||currentSite()||'';
-    state.name=label||p.name||siteName(state.site)||state.site;
-    msg.className='msg ok'; msg.textContent=`Loaded ${p.rows.length.toLocaleString()} readings.`;
-    render(); return true;
+    return ingestRows(p.rows, label||p.name, trip, msg);
   }catch(e){msg.className='msg err'; msg.textContent=e.message; return false}
+}
+
+// ---------- per-site files published by the hourly GitHub job ----------
+const siteFiles=new Map();
+function siteFile(trip){
+  if(!siteFiles.has(trip)){
+    const [num,st]=trip.split(':');
+    siteFiles.set(trip, fetch(`data/sites/${num}_${st}.json`,{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null));
+  }
+  return siteFiles.get(trip);
+}
+function fromSiteFile(f, hourly, d0, d1){
+  const b=f&&(hourly?f.hourly:f.daily); if(!b) return null;
+  const t0=parseTime(b.start), step=hourly?3600e3:864e5, lo=parseTime(d0), hi=parseTime(d1)+864e5-1;
+  const rows=[];
+  for(let i=0;i<b.d.length;i++){
+    const t=t0+i*step; if(t<lo||t>hi) continue;
+    rows.push({t,SNWD:b.d[i],WTEQ:b.w[i],TEMP:b.a[i]});
+  }
+  while(rows.length&&rows[rows.length-1].SNWD==null&&rows[rows.length-1].WTEQ==null&&rows[rows.length-1].TEMP==null) rows.pop();
+  return {rows, covered:lo>=t0, first:t0, generated:f.generated};
 }
 
 // ---------- stations + dropdowns ----------
@@ -266,12 +290,19 @@ async function getText(url){
   finally{clearTimeout(timer)}
 }
 async function loadStations(){
-  let list=null; const cached=store.get('stations',null);
-  if(cached&&cached.list&&Date.now()-cached.at<7*864e5) list=cached.list;
-  else{
-    const raw=JSON.parse(await getText(`${API}/stations?networkCodes=SNTL&activeOnly=true`));
-    list=raw.filter(s=>s.stationTriplet).map(s=>({t:s.stationTriplet,n:s.name,s:s.stateCode,e:s.elevation}));
-    store.set('stations',{at:Date.now(),list});
+  let list=null;
+  try{ // published hourly by the GitHub job, same origin, always readable
+    const r=await fetch('data/stations.json',{cache:'no-cache'});
+    if(r.ok){const j=await r.json(); list=(j.stations||[]).map(s=>({t:s.t,n:s.n,s:s.s,e:s.e}))}
+  }catch(e){}
+  if(!list||!list.length){
+    const cached=store.get('stations2',null);
+    if(cached&&cached.list&&Date.now()-cached.at<7*864e5) list=cached.list;
+    else{
+      const raw=JSON.parse(await getText(`${API}/stations?stationTriplets=${encodeURIComponent('*:*:SNTL')}&activeOnly=true`));
+      list=raw.filter(s=>/:SNTL$/.test(s.stationTriplet||'')).map(s=>({t:s.stationTriplet,n:s.name,s:s.stateCode,e:s.elevation}));
+      store.set('stations2',{at:Date.now(),list});
+    }
   }
   for(const st of list) stations.set(st.t,st);
   if(!stations.size) throw new Error('empty station list');
@@ -360,18 +391,34 @@ async function liveLoad(){
   if(!d0||!d1||d0>d1){setMsg('liveMsg','err','Check the start and end dates.');return}
   const hourly=state.res==='hourly';
   if(hourly&&(new Date(d1)-new Date(d0))/864e5>366){setMsg('liveMsg','err','Hourly data is limited to one year. Choose Daily for longer periods.');return}
-  const seq=++loadSeq; setMsg('liveMsg','','Loading from NRCS…');
+  const seq=++loadSeq; setMsg('liveMsg','','Loading…');
+  const label=siteName(trip)||trip;
+  const fmtDay=t=>{const d=new Date(t);return `${MON[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`};
+  let local=null;
+  try{ local=fromSiteFile(await siteFile(trip), hourly, d0, d1) }catch(e){}
+  if(seq!==loadSeq) return;
+  if(local&&local.covered&&local.rows.length){
+    try{ingestRows(local.rows,label,trip,$('liveMsg'),local.generated?`Data updated ${new Date(local.generated).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}.`:'')}
+    catch(e){setMsg('liveMsg','err',e.message)}
+    return;
+  }
+  // Older than this site keeps: ask NRCS directly (works only if NRCS allows browser requests)
   try{
     const url=`${API}/data?stationTriplets=${encodeURIComponent(trip)}&elements=SNWD,WTEQ,${hourly?'TOBS':'TAVG'}&duration=${hourly?'HOURLY':'DAILY'}&beginDate=${encodeURIComponent(d0+' 00:00')}&endDate=${encodeURIComponent(d1+' 23:59')}`;
     const text=await getText(url);
     if(seq!==loadSeq) return;
-    ingest(text, siteName(trip)||trip, trip, $('liveMsg'));
-  }catch(e){
-    if(seq!==loadSeq) return;
-    setMsg('liveMsg','err', e.name==='TypeError'||e.name==='AbortError'
-      ?'Could not reach NRCS. Try Reload, or use the paste option below.':'Could not load: '+e.message);
-    $('manual').open=true;
+    if(ingest(text, label, trip, $('liveMsg'))) return;
+  }catch(e){ if(seq!==loadSeq) return; }
+  const keep=hourly?'31 days of hourly':'400 days of daily';
+  if(local&&local.rows.length){
+    try{ingestRows(local.rows,label,trip,$('liveMsg'),`This site keeps the last ${keep} data, so the plot starts ${fmtDay(local.first)}. For older data use the paste option below.`)}
+    catch(e){setMsg('liveMsg','err',e.message)}
+    return;
   }
+  setMsg('liveMsg','err', local===null
+    ?`No stored data for this site and NRCS could not be reached. Use the paste option below.`
+    :`No data for this site in that period. This site keeps the last ${keep} data; for older periods use the paste option below.`);
+  $('manual').open=true;
 }
 function nrcsLink(){
   const s=currentSite(), d0=$('d0').value, d1=$('d1').value;
@@ -538,7 +585,7 @@ $('favs').addEventListener('click',e=>{
 $('res').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.res=b.dataset.v;setSeg('res',state.res);scheduleLoad()});
 $('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setDays(b.dataset.d==='wy'?'wy':+b.dataset.d);scheduleLoad()});
 for(const id of ['d0','d1']) $(id).addEventListener('change',scheduleLoad);
-$('reload').addEventListener('click',liveLoad);
+$('reload').addEventListener('click',()=>{siteFiles.clear();liveLoad()});
 $('units').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.units=b.dataset.v;setSeg('units',state.units);render();syncUrl()});
 for(const id of ['chg','mind']) $(id).addEventListener('input',()=>{render();syncUrl()});
 $('panels').addEventListener('change',()=>{state.panels=[...$('panels').querySelectorAll('input:checked')].map(i=>i.value);render();syncUrl()});
@@ -577,7 +624,7 @@ loadStations().then(()=>{
   $('site').style.display='none'; $('manualSite').style.display='block';
   $('manualSite').value=startSite.replace(/:SNTL$/,'');
   updateStar(); updateLink(); syncUrl();
-  setMsg('liveMsg','','The site list could not be loaded from NRCS here. Enter a site ID and use the paste option below.');
+  setMsg('liveMsg','','The site list could not be loaded. Enter a site ID and use the paste option below.');
   $('manual').open=true;
 });
 }

@@ -4,8 +4,8 @@ Two pages for NRCS SNOTEL snow data:
 
 - **Site plots** (`index.html`): snow depth, SWE, snow density and air temperature for any site.
   Pick a site by state and name, star favorites, and use **Share this view** for a link that
-  reproduces the exact view. Data loads from the NRCS AWDB REST API in the browser, with a
-  paste fallback.
+  reproduces the exact view. Data comes from files the hourly job publishes; older periods
+  are requested from NRCS directly, with a paste fallback.
 - **Change map** (`map.html`): every SNOTEL site colored by snow depth change over the last
   X hours (default 24, up to 168), with the biggest gains and losses listed.
 
@@ -14,9 +14,11 @@ Times are station local standard time; data are provisional.
 
 ## Hourly data job
 `.github/workflows/update-and-deploy.yml` runs every hour (and on every push). It runs
-`scripts/update_snow_depth.py`, which pulls the last 7 days of hourly snow depth for all active
-SNOTEL sites into `data/snow_depth.json` (on a shared UTC grid), then publishes the site and data
-to GitHub Pages. The data file is not committed, so the repo stays small.
+`scripts/update_snow_depth.py`, which writes `data/stations.json` (all active SNOTEL sites),
+`data/snow_depth.json` (7 days of hourly depth for the map) and `data/sites/*.json` (31 days hourly
+and 400 days daily depth, SWE and air temperature per site), then publishes the site and data to
+GitHub Pages. The pages read these files from the site itself, so they don't depend on NRCS allowing
+browser requests. The data file is not committed, so the repo stays small.
 
 Run it by hand from **Actions → Update snow depth and deploy site → Run workflow**.
 

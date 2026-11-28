@@ -39,18 +39,28 @@ jobs:
           cp index.html map.html _site/
           touch _site/.nojekyll
 
-      - name: Fetch hourly snow depth from NRCS
+      - name: Fetch SNOTEL data from NRCS
         id: fetch
         continue-on-error: true
-        run: python scripts/update_snow_depth.py _site/data/snow_depth.json
+        run: python scripts/update_snow_depth.py _site/data
 
       # If NRCS is down, keep the map working with the last published data.
+      # If NRCS is down, keep the site working with the last published map data and station list.
+      # (Per-site files are only rebuilt on success; the plot page then falls back to NRCS or paste.)
       - name: Fall back to previously published data
         if: steps.fetch.outcome != 'success'
         run: |
-          url="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/snow_depth.json"
-          echo "NRCS fetch failed; reusing $url"
-          curl -fsSL "$url" -o _site/data/snow_depth.json || echo "No previous data available"
+          base="https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data"
+          for f in snow_depth.json stations.json; do
+            curl -fsSL "$base/$f" -o "_site/data/$f" || echo "No previous $f available"
+          done
+
+      - name: Check whether NRCS allows browser (cross-site) requests
+        continue-on-error: true
+        run: |
+          curl -s -o /dev/null -D - -H "Origin: https://${{ github.repository_owner }}.github.io" \
+            "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/stations?stationTriplets=978:ID:SNTL" \
+            | grep -i "access-control" || echo "No Access-Control-Allow-Origin header: browsers block direct NRCS requests"
 
       - uses: actions/configure-pages@v5
 
