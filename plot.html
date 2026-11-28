@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="build" content="dev">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SNOTEL Snow Plotter</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -90,6 +91,7 @@ nav a[aria-current]{color:var(--ink);text-decoration:underline;text-underline-of
 .clip.done{background:var(--accent);color:var(--accent-ink)}
 .chead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding-right:6px}
 .chead .clip{width:38px;height:38px}
+.cbtns{display:flex;gap:6px;flex:none}
 .chart #liveMsg{padding:0 8px}
 #settingsAll>summary{display:flex;align-items:baseline;gap:10px;min-height:32px;list-style:none;cursor:pointer}
 #settingsAll>summary::-webkit-details-marker{display:none}
@@ -105,15 +107,15 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
 </head>
 <body>
 <div class="wrap">
-  <nav><a href="./">Map</a><a href="plot.html" aria-current="page">Plots</a></nav>
+  <nav><a href="./" data-stamp>Map</a><a href="plot.html" aria-current="page" data-stamp>Plots</a></nav>
 
   <div class="chart">
-    <div class="chead"><div class="ctitle" id="ctitle"></div><button class="clip" type="button" id="shareBtn" aria-label="Copy link to this view" title="Copy link to this view"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button></div>
+    <div class="chead"><div class="ctitle" id="ctitle"></div><span class="cbtns"><button class="clip" type="button" id="copyFig" aria-label="Copy plot as an image" title="Copy plot (with dashed line and stats)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button class="clip" type="button" id="shareBtn" aria-label="Copy link to this view" title="Copy link to this view"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button></span></div>
     <div class="msg" id="liveMsg" aria-live="polite"></div>
     <div class="cmeta" id="cmeta"></div>
     <div class="read" id="read" aria-live="polite"></div>
     <div class="fig" id="fig"><svg id="svg" aria-hidden="true"></svg><img id="figImg" alt="Stacked time series of snow depth, SWE, snow density and air temperature" draggable="true"></div>
-    <div class="sample">Drag across the chart to move the dashed line · long-press to copy the figure</div>
+    <div class="sample">Drag across the chart to move the dashed line · copy button or long-press copies the plot with its stats</div>
     <div class="sample" id="sampleNote">Showing sample data until a site loads.</div>
   </div>
 
@@ -181,6 +183,8 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
 <script>
 {
 const $ = id => document.getElementById(id);
+const BUILD=(document.querySelector('meta[name=build]')||{}).content||'dev';
+if(BUILD!=='dev') for(const a of document.querySelectorAll('a[data-stamp]')){const h=a.getAttribute('href');a.href=(h==='./'?'./':h)+'?b='+BUILD}
 const store = {get(k,d){try{const v=localStorage.getItem('snotel:'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
                set(k,v){try{localStorage.setItem('snotel:'+k,JSON.stringify(v))}catch(e){}}};
 const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -576,8 +580,9 @@ function drawHover(){
   const iRef=Math.min(nearestIndex(rows,tEnd-want*3600e3,iEnd),Math.max(0,iEnd-1));
   const tRef=rows[iRef].t, hrs=(tEnd-tRef)/3600e3, x0=geo.X(tRef), x1=geo.X(tEnd);
   const top=geo.panels[0].y0, bot=geo.panels[geo.panels.length-1].y1;
-  let s=`<rect x="${x0}" y="${top}" width="${Math.max(0,x1-x0)}" height="${bot-top}" fill="var(--accent)" opacity=".07"/>`;
+  let s='';
   for(const p of geo.panels){
+    s+=`<rect x="${x0}" y="${p.y0}" width="${Math.max(0,x1-x0)}" height="${p.y1-p.y0}" fill="var(--accent)" opacity=".08"/>`;
     s+=`<line x1="${x0}" x2="${x0}" y1="${p.y0}" y2="${p.y1}" stroke="var(--trace)" stroke-width="1.6" stroke-dasharray="6 4"/>`;
     const a=valNear(rows,iRef,p.k,-1), b=valNear(rows,iEnd,p.k,-1);
     if(a) s+=`<circle cx="${geo.X(rows[a.i].t)}" cy="${p.Y(a.v)}" r="4" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/>`;
@@ -651,6 +656,7 @@ $('units').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 $('mind').addEventListener('input',()=>{render();syncUrl()});
 $('panels').addEventListener('change',()=>{state.panels=[...$('panels').querySelectorAll('input:checked')].map(i=>i.value);render();syncUrl()});
 $('shareBtn').addEventListener('click',share);
+$('copyFig').addEventListener('click',copyFigure);
 $('shareCopy').addEventListener('click',copyShare);
 $('copy').addEventListener('click',copyCSV);
 $('plotBtn').addEventListener('click',()=>ingest($('paste').value));
@@ -672,29 +678,71 @@ const probe=document.createElement('span'); probe.style.display='none'; document
 function cssColor(v){probe.style.color=v; return getComputedStyle(probe).color}
 let figTimer=null;
 function scheduleFigure(){clearTimeout(figTimer); figTimer=setTimeout(makeFigure,250)}
-function makeFigure(){
-  const svg=$('svg'); if(!geo||!svg.viewBox.baseVal) return;
-  const W=svg.viewBox.baseVal.width, H=svg.viewBox.baseVal.height; if(!W||!H) return;
-  const clone=svg.cloneNode(true); const hov=clone.querySelector('#hov'); if(hov) hov.remove();
-  clone.setAttribute('xmlns','http://www.w3.org/2000/svg'); clone.setAttribute('width',W); clone.setAttribute('height',H);
-  clone.removeAttribute('style');
-  const ink=cssColor('var(--ink)');
-  let xml=new XMLSerializer().serializeToString(clone)
-    .replace(/var\(--[a-z-]+\)/g,m=>cssColor(m)).replace(/currentColor/g,ink);
-  xml=xml.replace('<svg ','<svg font-family="Helvetica, Arial, sans-serif" ');
-  const img=new Image();
-  img.onload=()=>{
-    const k=2, head=58, foot=24, c=document.createElement('canvas');
-    c.width=W*k; c.height=(H+head+foot)*k;
-    const g=c.getContext('2d'); g.scale(k,k);
-    g.fillStyle=cssColor('var(--card)'); g.fillRect(0,0,W,H+head+foot);
-    g.fillStyle=ink; g.font='600 16px Helvetica, Arial, sans-serif'; g.fillText($('ctitle').textContent,10,22);
-    g.fillStyle=cssColor('var(--mute)'); g.font='13px Helvetica, Arial, sans-serif'; g.fillText($('cmeta').textContent,10,42);
-    g.drawImage(img,0,head,W,H);
-    g.font='11px Helvetica, Arial, sans-serif'; g.fillText('Data: USDA NRCS SNOTEL (provisional) · '+location.host+location.pathname,10,H+head+16);
-    try{ $('figImg').src=c.toDataURL('image/png') }catch(e){}
-  };
-  img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
+// Builds a PNG of the chart with the dashed line, shading and the stats readout.
+function figureCanvas(){
+  return new Promise((resolve,reject)=>{
+    const svg=$('svg'); if(!geo||!svg.viewBox.baseVal) return reject(new Error('no chart'));
+    const W=svg.viewBox.baseVal.width, H=svg.viewBox.baseVal.height; if(!W||!H) return reject(new Error('no chart'));
+    const clone=svg.cloneNode(true);
+    clone.setAttribute('xmlns','http://www.w3.org/2000/svg'); clone.setAttribute('width',W); clone.setAttribute('height',H);
+    clone.removeAttribute('style');
+    const ink=cssColor('var(--ink)'), mute=cssColor('var(--mute)');
+    let xml=new XMLSerializer().serializeToString(clone).replace(/var\(--[a-z-]+\)/g,m=>cssColor(m)).replace(/currentColor/g,ink);
+    xml=xml.replace('<svg ','<svg font-family="Helvetica, Arial, sans-serif" ');
+    // stats from the readout
+    const rd=$('read'), headLine=rd.querySelector('div')?rd.querySelector('div').textContent.trim():'';
+    const stats=[...rd.querySelectorAll('.rg>span')].map(sp=>({text:sp.textContent.trim(),cls:(sp.querySelector('b')||{}).className||''}));
+    const cols=Math.max(1,Math.min(4,stats.length||1,Math.floor((W-20)/200))), rows=Math.ceil(stats.length/cols);
+    const meas=document.createElement('canvas').getContext('2d');
+    const wrap=(text,font,maxW)=>{meas.font=font; const out=[]; let line='';
+      for(const w of text.split(' ')){const t=line?line+' '+w:w; if(meas.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t}
+      if(line) out.push(line); return out};
+    const F={t:'600 16px Helvetica, Arial, sans-serif',m:'13px Helvetica, Arial, sans-serif',h:'600 13px Helvetica, Arial, sans-serif'};
+    const tl=wrap($('ctitle').textContent,F.t,W-20), ml=wrap($('cmeta').textContent,F.m,W-20), hl=headLine?wrap(headLine,F.h,W-20):[];
+    const head=12+tl.length*20+ml.length*17+hl.length*17+rows*18+12, foot=24;
+    const img=new Image();
+    img.onload=()=>{
+      const k=2, c=document.createElement('canvas'); c.width=W*k; c.height=(H+head+foot)*k;
+      const g=c.getContext('2d'); g.scale(k,k);
+      g.fillStyle=cssColor('var(--card)'); g.fillRect(0,0,W,H+head+foot);
+      let y=10;
+      g.fillStyle=ink; g.font=F.t; for(const l of tl){y+=20; g.fillText(l,10,y)}
+      g.fillStyle=mute; g.font=F.m; for(const l of ml){y+=17; g.fillText(l,10,y)}
+      g.fillStyle=ink; g.font=F.h; for(const l of hl){y+=17; g.fillText(l,10,y)}
+      g.font=F.m;
+      stats.forEach((st,i)=>{
+        const col=i%cols, row=Math.floor(i/cols), x=10+col*((W-20)/cols), yy=y+18+row*18;
+        const cut=st.text.lastIndexOf(' ('), base=cut>0?st.text.slice(0,cut+1):st.text, chg=cut>0?st.text.slice(cut+1):'';
+        g.fillStyle=ink; g.fillText(base,x,yy);
+        if(chg){g.fillStyle=st.cls==='up'?'#2a6fb0':st.cls==='dn'?'#c0392b':mute; g.fillText(chg,x+g.measureText(base).width,yy)}
+      });
+      g.drawImage(img,0,head,W,H);
+      g.fillStyle=mute; g.font='11px Helvetica, Arial, sans-serif';
+      g.fillText('Data: USDA NRCS SNOTEL (provisional) · '+location.host+location.pathname,10,H+head+16);
+      resolve(c);
+    };
+    img.onerror=()=>reject(new Error('render failed'));
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
+  });
+}
+function makeFigure(){ figureCanvas().then(c=>{try{$('figImg').src=c.toDataURL('image/png')}catch(e){}}).catch(()=>{}) }
+async function copyFigure(){
+  const blob=()=>figureCanvas().then(c=>new Promise(r=>c.toBlob(r,'image/png')));
+  const b=$('copyFig');
+  try{
+    if(!(navigator.clipboard&&window.ClipboardItem)) throw new Error('no image clipboard');
+    await navigator.clipboard.write([new ClipboardItem({'image/png':blob()})]);  // the promise keeps the tap's permission
+    b.classList.add('done'); setTimeout(()=>b.classList.remove('done'),1500);
+    setMsg('liveMsg','ok','Plot copied as an image.');
+  }catch(e){
+    // Fallback: save the PNG instead
+    try{
+      const bl=await blob(), a=document.createElement('a'), site=(state.site||'snotel').replace(/:/g,'-');
+      a.href=URL.createObjectURL(bl); a.download=`snotel_${site}.png`; document.body.appendChild(a); a.click();
+      setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
+      setMsg('liveMsg','','This browser can\'t copy images, so the plot was saved as a PNG instead.');
+    }catch(e2){setMsg('liveMsg','err','Could not copy the plot. Long-press the chart to copy it instead.')}
+  }
 }
 
 // ---------- init: shared link > last view > defaults ----------

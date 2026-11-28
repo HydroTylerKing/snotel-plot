@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="build" content="dev">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SNOTEL Snow Map</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -26,7 +27,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px max(10px,env(safe-area-inset-left));border-bottom:1px solid var(--line);background:var(--card);position:relative;z-index:1200}
 .mapmain{flex:1;position:relative;min-height:0}
 #map{position:absolute;inset:0}
-.toast{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);z-index:1000;background:var(--card);color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.2);white-space:nowrap;max-width:calc(100% - 140px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:1000;background:var(--card);color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.2);white-space:nowrap;max-width:calc(100% - 140px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .toast.ok{color:var(--accent)}.toast.err{color:#c0392b;white-space:normal}
 .sheet{position:fixed;top:var(--hdr,53px);right:0;bottom:0;width:min(460px,100%);z-index:1100;background:var(--card);border-left:1px solid var(--line);box-shadow:-4px 0 18px rgba(0,0,0,.18);display:flex;flex-direction:column;padding:12px 14px 10px}
 .sheet[hidden]{display:none}
@@ -75,8 +76,19 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .summary{font-size:15px;margin:0 0 14px;color:var(--mute)}
 .summary b{color:var(--ink)}
 .legend{background:var(--card);color:var(--ink);padding:8px 10px;border-radius:8px;border:1px solid var(--line);font:12px/1.35 "Public Sans",system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.15)}
-.legend div{display:flex;align-items:center;gap:6px;white-space:nowrap}
-.legend i{width:13px;height:13px;border-radius:50%;display:inline-block;border:1px solid rgba(0,0,0,.35)}
+.legend{width:180px;padding:6px 10px 8px}
+.lgtoggle{display:flex;align-items:center;justify-content:space-between;width:100%;gap:6px;border:0;background:none;color:var(--ink);font:600 12px "Public Sans",system-ui,sans-serif;padding:2px 0;min-height:26px;cursor:pointer}
+.lgtoggle .chev{transition:transform .15s;color:var(--mute)}
+.lgtoggle[aria-expanded=false] .chev{transform:rotate(-90deg)}
+.lgbody[hidden]{display:none}
+.ramp{height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.25);margin-top:4px}
+.ticks{position:relative;height:16px;font-size:11px;color:var(--mute)}
+.ticks span{position:absolute;top:1px;transform:translateX(-50%);font-variant-numeric:tabular-nums}
+.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+.lgnote{display:flex;justify-content:space-between;font-size:11px;color:var(--mute)}
+.lgnd{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:11px;color:var(--mute)}
+.lgnd i{width:11px;height:11px;border-radius:50%;border:1.3px solid #8a8f94;display:inline-block}
+@media(prefers-reduced-motion:reduce){.lgtoggle .chev{transition:none}}
 .lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
 .lists h2{font-size:17px;margin:0 0 8px}
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -100,7 +112,7 @@ tbody tr{cursor:pointer}
 </head>
 <body>
 <header class="top">
-  <nav><a href="./" aria-current="page">Map</a><a href="plot.html">Plots</a></nav>
+  <nav><a href="./" aria-current="page" data-stamp>Map</a><a href="plot.html" data-stamp>Plots</a></nav>
   <div class="mapctl" id="mapctl">
       <div class="tool">
         <button class="tb" type="button" data-pop="pHours" aria-expanded="false" aria-label="Change window: 24 hours" title="Change window: 24 hours" id="hoursBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
@@ -154,7 +166,7 @@ tbody tr{cursor:pointer}
     </table>
   </div>
   <p class="foot" id="updated"></p>
-  <p class="foot">Data: USDA NRCS SNOTEL hourly snow depth, provisional, updated about every hour. Change = latest reading minus the reading the chosen number of hours earlier. Hourly depth sensors are noisy by an inch or two; smoothing helps. Hollow grey dots have no reading in the last 3 hours or at the start of the window.</p>
+  <p class="foot">Data: USDA NRCS SNOTEL hourly snow depth, provisional, updated about every hour. Change = latest reading minus the reading the chosen number of hours earlier. Hourly depth sensors are noisy by an inch or two; smoothing helps. Colors run continuously from red (loss) through grey to blue (gain), maxing out at ±12 in. Hollow grey dots have no reading in the last 3 hours or at the start of the window.</p>
 </aside>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
@@ -164,15 +176,25 @@ else if(/^#\d+-[A-Za-z]{2}/.test(location.hash)) location.replace('plot.html'+lo
 <script>
 {
 const $=id=>document.getElementById(id);
+const BUILD=(document.querySelector('meta[name=build]')||{}).content||'dev';
+if(BUILD!=='dev') for(const a of document.querySelectorAll('a[data-stamp]')){const u=new URL(a.getAttribute('href'),location.href);u.searchParams.set('b',BUILD);a.href=u.pathname.split('/').pop()+u.search||'./'+u.search}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
 const store={get(k,d){try{const v=localStorage.getItem('snotelmap:'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('snotelmap:'+k,JSON.stringify(v))}catch(e){}}};
 
 // Diverging bins in inches: losses red, gains blue
-const BINS=[
-  {max:-12,c:'#8e1b1b',l:'≤ −12'},{max:-6,c:'#d6422d',l:'−12 to −6'},{max:-2,c:'#f4a582',l:'−6 to −2'},
-  {max:2,c:'#d9d9d9',l:'−2 to +2'},{max:6,c:'#92c5de',l:'+2 to +6'},{max:12,c:'#3b8bc2',l:'+6 to +12'},{max:Infinity,c:'#123f7a',l:'> +12'}];
-const binOf=chIn=>BINS.find(b=>chIn<=b.max);
+// Continuous diverging ramp in inches: red = loss, grey = no change, blue = gain (clamped at ±12 in)
+const RAMP=[[-12,[142,27,27]],[-6,[214,66,45]],[-2,[244,165,130]],[0,[226,226,226]],[2,[146,197,222]],[6,[59,139,194]],[12,[18,63,122]]];
+const RAMP_MAX=12;
+function colorOf(chIn){
+  const x=Math.max(-RAMP_MAX,Math.min(RAMP_MAX,chIn));
+  for(let i=1;i<RAMP.length;i++){
+    const [x0,c0]=RAMP[i-1],[x1,c1]=RAMP[i];
+    if(x<=x1){const f=(x-x0)/(x1-x0);return `rgb(${c0.map((v,j)=>Math.round(v+(c1[j]-v)*f)).join(',')})`}
+  }
+  return `rgb(${RAMP[RAMP.length-1][1].join(',')})`;
+}
+const rampCss=()=>`linear-gradient(to right, ${RAMP.map(([x,c])=>`rgb(${c.join(',')}) ${((x+RAMP_MAX)/(2*RAMP_MAX)*100).toFixed(1)}%`).join(', ')})`;
 
 const opt={hours:24,units:'in',state:'',smooth:true,hideZero:false};
 let DATA=null, layer=null, map=null, legend=null;
@@ -201,6 +223,7 @@ function plotLink(st){
   const end=new Date(), start=new Date(end.getTime()-Math.max(3,Math.ceil(opt.hours/24)+2)*864e5);
   const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
   const p=new URLSearchParams({site:st.t,res:'hourly',start:ymd(start),end:ymd(end),chg:String(opt.hours),units:opt.units==='cm'?'met':'imp'});
+  if(BUILD!=='dev') p.set('b',BUILD);
   return 'plot.html?'+p.toString();
 }
 
@@ -220,8 +243,8 @@ function draw(){
       noData++;
       m=L.circleMarker([st.lat,st.lon],{radius:4,color:'#8a8f94',weight:1.2,fillOpacity:0,opacity:.8});
     }else{
-      const b=binOf(c.ch), big=Math.abs(c.ch)>=6;
-      m=L.circleMarker([st.lat,st.lon],{radius:big?8:6.5,color:'#222',weight:.7,fillColor:b.c,fillOpacity:.92});
+      const big=Math.abs(c.ch)>=6;
+      m=L.circleMarker([st.lat,st.lon],{radius:big?8:6.5,color:'#222',weight:.7,fillColor:colorOf(c.ch),fillOpacity:.92});
       rows.push({st,c});
     }
     const body=c
@@ -285,9 +308,21 @@ new ResizeObserver(()=>{headerHeight(); if(map) map.invalidateSize()}).observe(d
 function drawLegend(){
   if(legend) legend.remove();
   legend=L.control({position:'bottomleft'});
-  legend.onAdd=()=>{const d=L.DomUtil.create('div','legend');
-    const lab=l=>opt.units==='cm'?l.replace(/\d+/g,m=>String(Math.round(m*2.54))):l;
-    d.innerHTML=`<b>${opt.hours}-hr change (${opt.units})</b>`+BINS.slice().reverse().map(b=>`<div><i style="background:${b.c}"></i>${lab(b.l)}</div>`).join('')+`<div><i style="background:none;border-color:#8a8f94"></i>no recent data</div>`;
+  legend.onAdd=()=>{
+    const d=L.DomUtil.create('div','legend'); L.DomEvent.disableClickPropagation(d);
+    const open=store.get('legendOpen',true), u=opt.units, k=u==='cm'?2.54:1;
+    const ticks=[-12,-6,0,6,12].map(v=>{const n=Math.round(v*k);return `<span style="left:${(v+RAMP_MAX)/(2*RAMP_MAX)*100}%">${n>0?'+'+n:n<0?'−'+Math.abs(n):'0'}</span>`}).join('');
+    d.innerHTML=`<button type="button" class="lgtoggle" aria-expanded="${open}"><span>${opt.hours}-hr change (${u})</span><span class="chev" aria-hidden="true">▾</span></button>
+      <div class="lgbody"${open?'':' hidden'}>
+        <div class="ramp" style="background:${rampCss()}"></div>
+        <div class="ticks">${ticks}</div>
+        <div class="lgnote"><span>loss</span><span>gain</span></div>
+        <div class="lgnd"><i></i>no recent data</div>
+      </div>`;
+    d.querySelector('.lgtoggle').addEventListener('click',()=>{
+      const body=d.querySelector('.lgbody'), now=body.hidden; body.hidden=!now;
+      d.querySelector('.lgtoggle').setAttribute('aria-expanded',String(now)); store.set('legendOpen',now);
+    });
     return d};
   legend.addTo(map);
 }
@@ -371,7 +406,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePops(); setShe
 for(const el of [$('mapctl')]){ el.addEventListener('wheel',e=>e.stopPropagation()); }
 
 // ---------- init ----------
-const q=new URLSearchParams(location.search.length>1?location.search:store.get('last',''));
+const sp=new URLSearchParams(location.search); sp.delete('b');
+const q=sp.toString()?sp:new URLSearchParams(store.get('last',''));
 setHours(q.get('hours')||24);
 if(q.get('units')==='cm') opt.units='cm'; showUnits();
 opt.smooth=q.get('smooth')!=='0'; $('smooth').checked=opt.smooth;
