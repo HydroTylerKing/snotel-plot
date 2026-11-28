@@ -24,12 +24,13 @@ LAYOUT: controls on top, map, legend on the map, then biggest gains and losses l
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
 html,body{height:100%}
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
-.top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px max(10px,env(safe-area-inset-left));border-bottom:1px solid var(--line);background:var(--card);position:relative;z-index:1200}
+.top{flex:none;display:flex;align-items:center;gap:12px;padding:5px max(10px,env(safe-area-inset-left));min-height:42px;border-bottom:1px solid var(--line);background:var(--card);position:relative;z-index:1200}
 .mapmain{flex:1;position:relative;min-height:0}
 #map{position:absolute;inset:0}
 .toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:1000;background:var(--card);color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.2);white-space:nowrap;max-width:calc(100% - 140px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.toast[hidden]{display:none}
 .toast.ok{color:var(--accent)}.toast.err{color:#c0392b;white-space:normal}
-.sheet{position:fixed;top:var(--hdr,53px);right:0;bottom:0;width:min(460px,100%);z-index:1100;background:var(--card);border-left:1px solid var(--line);box-shadow:-4px 0 18px rgba(0,0,0,.18);display:flex;flex-direction:column;padding:12px 14px 10px}
+.sheet{position:fixed;top:var(--hdr,53px);left:0;bottom:0;width:min(460px,100%);z-index:1100;background:var(--card);border-right:1px solid var(--line);box-shadow:4px 0 18px rgba(0,0,0,.18);display:flex;flex-direction:column;padding:12px 14px 10px}
 .sheet[hidden]{display:none}
 .sheethead{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sheethead h2{font-size:17px;margin:0}
@@ -62,13 +63,13 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .chk input{width:18px;min-height:18px;height:18px}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);font:600 15px "Public Sans",system-ui,sans-serif;cursor:pointer}
 .msg{font-size:14px;color:var(--mute);margin:0 0 4px}.msg.ok{color:var(--accent)}.msg.err{color:#c0392b}
-.mapctl{display:flex;gap:5px;align-items:center}
+.mapctl{position:absolute;top:10px;right:10px;z-index:1000;display:flex;flex-direction:column;gap:6px}
 .tool{position:relative}
-.tb{width:38px;height:38px;border-radius:8px;border:1px solid rgba(0,0,0,.25);background:var(--card);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;position:relative}
+.tb{width:38px;height:38px;border-radius:8px;border:1px solid rgba(0,0,0,.25);background:var(--card);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;position:relative;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .tb.txt{font:600 13px "Public Sans",system-ui,sans-serif}
 .tb[aria-expanded=true],.tb.done{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .tb .dot{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:#d6422d}
-.pop{position:absolute;right:0;top:46px;width:min(260px,calc(100vw - 24px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 4px 16px rgba(0,0,0,.22)}
+.pop{position:absolute;right:46px;top:0;width:min(260px,calc(100vw - 80px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 4px 16px rgba(0,0,0,.22)}
 .pop label{margin-top:2px}
 .pop .quick{margin-top:8px}
 .pop .chk{margin-top:8px}
@@ -107,12 +108,18 @@ tbody tr{cursor:pointer}
 
 .clip{width:44px;height:44px;flex:none;border:1px solid var(--accent);border-radius:8px;background:transparent;color:var(--accent);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .clip.done{background:var(--accent);color:var(--accent-ink)}
-@media(max-width:380px){.tb{width:34px;height:34px}.mapctl{gap:3px}nav{gap:8px;font-size:14px}}
+@media(max-width:380px){nav{gap:8px;font-size:14px}.status{font-size:11px}}
+.status{flex:1;min-width:0;font-size:12px;line-height:1.3;color:var(--mute);text-align:right}
+.status b{color:var(--ink);font-weight:600}
 </style>
 </head>
 <body>
 <header class="top">
   <nav><a href="./" aria-current="page" data-stamp>Map</a><a href="plot.html" data-stamp>Plots</a></nav>
+  <div class="status" id="status" aria-live="polite"></div>
+</header>
+<main class="mapmain">
+  <div id="map" role="region" aria-label="Map of snow depth change at SNOTEL sites"></div>
   <div class="mapctl" id="mapctl">
       <div class="tool">
         <button class="tb" type="button" data-pop="pHours" aria-expanded="false" aria-label="Change window: 24 hours" title="Change window: 24 hours" id="hoursBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
@@ -131,7 +138,7 @@ tbody tr{cursor:pointer}
           <label class="chk"><input type="checkbox" id="smooth" checked> Smooth sensor noise (3-hr median)</label>
         </div>
       </div>
-      <div class="tool"><button class="tb" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Units: inches (tap for cm)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="13" height="13" rx="3.5"/><circle cx="8.5" cy="11.5" r="2.6"/><path d="M15 14.5h7v3.5h-7"/><path d="M17.5 14.5v1.6M20 14.5v1.6"/></svg></button></div>
+      <div class="tool"><button class="tb" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Units: inches (tap for cm)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="8" width="21" height="8" rx="1.5"/><path d="M5.5 8v3M9.5 8v4.5M13.5 8v3M17.5 8v4.5"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="baseBtn" aria-label="Switch to dark map" title="Switch light/dark map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button></div>
       <div class="tool">
         <button class="tb" type="button" id="shareBtn" aria-label="Copy link to this map" title="Copy link to this map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
@@ -139,9 +146,7 @@ tbody tr{cursor:pointer}
       </div>
       <div class="tool"><button class="tb" type="button" id="tableBtn" aria-expanded="false" aria-controls="sheet" aria-label="Table of sites" title="Table of sites"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></svg></button></div>
     </div>
-</header>
-<main class="mapmain">
-  <div id="map" role="region" aria-label="Map of snow depth change at SNOTEL sites"></div>
+
   <div class="toast" id="msg" aria-live="polite">Loading…</div>
 </main>
 <aside class="sheet" id="sheet" hidden aria-label="Table of sites">
@@ -256,7 +261,7 @@ function draw(){
   }
   layer.addTo(map);
   drawTable();
-  drawLegend();
+  drawLegend(); drawStatus();
   $('filterDot').hidden=!(opt.state||opt.hideZero||!opt.smooth);
   syncUrl();
 }
@@ -305,6 +310,14 @@ $('tbody').addEventListener('click',e=>{
 function headerHeight(){document.documentElement.style.setProperty('--hdr',document.querySelector('.top').offsetHeight+'px')}
 new ResizeObserver(()=>{headerHeight(); if(map) map.invalidateSize()}).observe(document.querySelector('.top'));
 
+function drawStatus(){
+  const bits=[`<b>${opt.hours}-hr change in snow depth (${opt.units==='cm'?'cm':'in'})</b>`];
+  bits.push(opt.state?esc(opt.state):'all states');
+  if(opt.hideZero) bits.push('snow sites only');
+  bits.push(opt.smooth?'smoothed':'unsmoothed');
+  if(DATA&&DATA.generated) bits.push('updated '+esc(fmtLocal(new Date(DATA.generated))));
+  $('status').innerHTML=bits.join(' · ');
+}
 function drawLegend(){
   if(legend) legend.remove();
   legend=L.control({position:'bottomleft'});
@@ -351,7 +364,7 @@ let toastTimer=null, baseMsg={text:'Loading…',cls:''};
 function toast(text,cls,keep){
   const m=$('msg'); clearTimeout(toastTimer); m.className='toast '+(cls||''); m.textContent=text; m.hidden=false;
   if(keep){baseMsg={text,cls}; return}
-  toastTimer=setTimeout(()=>{m.className='toast '+baseMsg.cls; m.textContent=baseMsg.text},2500);
+  toastTimer=setTimeout(()=>{m.className='toast '+baseMsg.cls; m.textContent=baseMsg.text; m.hidden=!baseMsg.text},2500);
 }
 
 // ---------- controls ----------
@@ -447,7 +460,7 @@ fetch('data/snow_depth.json',{cache:'no-cache'}).then(r=>{if(!r.ok) throw new Er
   if(q.get('state')&&states.includes(q.get('state'))){opt.state=q.get('state');$('stateSel').value=opt.state}
   const gen=new Date(j.generated), ageH=(Date.now()-gen)/3600e3;
   const upd=`Data updated ${fmtLocal(gen)}`+(ageH>3?` (${Math.round(ageH)} hours ago; the hourly job may be delayed)`:'');
-  toast(upd, ageH>3?'err':'', true); $('updated').textContent=upd;
+  baseMsg={text:'',cls:''}; $('msg').hidden=true; if(ageH>3) toast(upd,'err',true); $('updated').textContent=upd;
   $('tState').innerHTML='<option value="">All states</option>'+states.map(s=>`<option>${esc(s)}</option>`).join('');
   draw();
   if(!view){ if(opt.state) fitState(); else map.fitBounds(L.latLngBounds(j.stations.filter(s=>s.s!=='AK').map(s=>[s.lat,s.lon])).pad(0.05)) }
