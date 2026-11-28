@@ -83,7 +83,7 @@ td a{color:var(--accent);text-decoration:none}
     <div id="map" role="region" aria-label="Map of snow depth change at SNOTEL sites"></div>
     <div class="mapctl" id="mapctl">
       <div class="tool">
-        <button class="tb txt" type="button" data-pop="pHours" aria-expanded="false" aria-label="Change window" title="Change window"><span id="hoursLbl">24h</span></button>
+        <button class="tb" type="button" data-pop="pHours" aria-expanded="false" aria-label="Change window: 24 hours" title="Change window: 24 hours" id="hoursBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
         <div class="pop" id="pHours" hidden>
           <label for="hours">Change over the last (hours)</label>
           <input id="hours" type="number" min="1" max="168" step="1" value="24" inputmode="numeric">
@@ -99,7 +99,7 @@ td a{color:var(--accent);text-decoration:none}
           <label class="chk"><input type="checkbox" id="smooth" checked> Smooth sensor noise (3-hr median)</label>
         </div>
       </div>
-      <div class="tool"><button class="tb txt" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Switch units">in</button></div>
+      <div class="tool"><button class="tb" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Units: inches (tap for cm)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="13" height="13" rx="3.5"/><circle cx="8.5" cy="11.5" r="2.6"/><path d="M15 14.5h7v3.5h-7"/><path d="M17.5 14.5v1.6M20 14.5v1.6"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="baseBtn" aria-label="Switch to dark map" title="Switch light/dark map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button></div>
       <div class="tool">
         <button class="tb" type="button" id="shareBtn" aria-label="Copy link to this map" title="Copy link to this map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
@@ -239,13 +239,13 @@ async function copyShare(){try{await navigator.clipboard.writeText($('shareUrl')
 function setHours(h){
   h=Math.max(1,Math.min(168,Math.round(+h||24))); opt.hours=h; $('hours').value=h;
   for(const b of $('quick').querySelectorAll('button')) b.setAttribute('aria-pressed',String(+b.dataset.h===h));
-  $('hoursLbl').textContent=h>=48&&h%24===0?(h/24)+'d':h+'h';
+  $('hoursBtn').title=$('hoursBtn').ariaLabel=`Change window: ${h} hour${h===1?'':'s'}`;
 }
 let t=null;
 $('hours').addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{if($('hours').value!==''){setHours($('hours').value);draw()}},300)});
 $('hours').addEventListener('change',()=>{setHours($('hours').value);draw()});
 $('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setHours(b.dataset.h);draw()});
-function showUnits(){$('unitsBtn').textContent=opt.units;$('unitsBtn').ariaLabel=opt.units==='in'?'Units: inches. Switch to centimeters':'Units: centimeters. Switch to inches'}
+function showUnits(){const b=$('unitsBtn');b.ariaLabel=opt.units==='in'?'Units: inches. Switch to centimeters':'Units: centimeters. Switch to inches';b.title=opt.units==='in'?'Units: inches (tap for cm)':'Units: cm (tap for inches)'}
 $('unitsBtn').addEventListener('click',()=>{opt.units=opt.units==='in'?'cm':'in';showUnits();draw()});
 $('stateSel').addEventListener('change',()=>{opt.state=$('stateSel').value;draw();fitState()});
 $('smooth').addEventListener('change',()=>{opt.smooth=$('smooth').checked;draw()});
@@ -283,16 +283,23 @@ const view=q.has('lat')&&q.has('lon')&&q.has('z')?{c:[+q.get('lat'),+q.get('lon'
 map=L.map('map',{zoomControl:true,worldCopyJump:true}).setView(view?view.c:[42.5,-112],view?view.z:4);
 // Basemaps: Esri light and dark gray canvas (no token needed); default follows the device setting
 const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
-const ESRI_ATTR='Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors';
+const ESRI_ATTR='Tiles &copy; Esri &mdash; Esri, HERE, Garmin, USGS, &copy; OpenStreetMap contributors';
 const BASES={
   light:L.tileLayer(ESRI+'World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,attribution:ESRI_ATTR}),
   dark:L.tileLayer(ESRI+'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,attribution:ESRI_ATTR})
 };
 const ICON={light:`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,dark:`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12H4M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>`};
+// Roads and town/place labels drawn over the gray base (labels in their own pane, under the site dots)
+map.createPane('labels'); map.getPane('labels').style.zIndex=350; map.getPane('labels').style.pointerEvents='none';
+const ROADS=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,pane:'labels'});
+const LABELS={
+  light:L.tileLayer(ESRI+'World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,pane:'labels'}),
+  dark:L.tileLayer(ESRI+'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,pane:'labels'})
+};
 let base=['light','dark'].includes(store.get('base2',''))?store.get('base2',''):((window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light');
 function setBase(b){
-  for(const k in BASES) if(map.hasLayer(BASES[k])) map.removeLayer(BASES[k]);
-  base=b; BASES[b].addTo(map); store.set('base2',b);
+  for(const k in BASES){ if(map.hasLayer(BASES[k])) map.removeLayer(BASES[k]); if(map.hasLayer(LABELS[k])) map.removeLayer(LABELS[k]); }
+  base=b; BASES[b].addTo(map); ROADS.setOpacity(b==='dark'?0.45:0.7); if(!map.hasLayer(ROADS)) ROADS.addTo(map); LABELS[b].addTo(map); store.set('base2',b);
   $('baseBtn').innerHTML=ICON[b]; $('baseBtn').ariaLabel=b==='light'?'Switch to dark map':'Switch to light map';
 }
 setBase(base);
