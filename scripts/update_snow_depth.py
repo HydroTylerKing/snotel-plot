@@ -56,10 +56,13 @@ def main(out_path: str) -> int:
     n = HOURS + 1
 
     print("Loading station list…", flush=True)
-    raw = get_json("stations", {"networkCodes": "SNTL", "activeOnly": "true"})
+    raw = get_json("stations", {"stationTriplets": "*:*:SNTL", "activeOnly": "true"})
+    print(f"  {len(raw)} stations returned", flush=True)
     stations = []
     for s in raw:
-        if not s.get("stationTriplet") or s.get("latitude") is None or s.get("longitude") is None:
+        trip = s.get("stationTriplet") or ""
+        # Keep SNOTEL only, even if the service ignores the filter
+        if not trip.endswith(":SNTL") or s.get("latitude") is None or s.get("longitude") is None:
             continue
         stations.append({
             "t": s["stationTriplet"],
@@ -72,7 +75,7 @@ def main(out_path: str) -> int:
             "d": [None] * n,
         })
     by_trip = {s["t"]: s for s in stations}
-    print(f"  {len(stations)} stations", flush=True)
+    print(f"  {len(stations)} SNOTEL stations", flush=True)
 
     # Request a little extra on each side in local time; trimmed to the grid below.
     begin_local = (start - timedelta(hours=12)).strftime("%Y-%m-%d %H:%M")
