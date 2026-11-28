@@ -107,13 +107,16 @@ nav a[aria-current]{color:var(--ink);text-decoration:underline;text-underline-of
 details.sub{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
 details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14px}
 @media(prefers-reduced-motion:reduce){#settingsAll>summary::before{transition:none}}
+.chart{color:var(--ink)}
+.chart[data-scheme=light]{color-scheme:light}
+.chart[data-scheme=dark]{color-scheme:dark}
 </style>
 </head>
 <body>
 <div class="wrap">
   <nav><a href="./" data-stamp>Map</a><a href="plot.html" aria-current="page" data-stamp>Plots</a></nav>
 
-  <div class="chart">
+  <div class="chart" id="chartCard">
     <div class="chead"><div class="ctitle" id="ctitle"></div><span class="cbtns"><button class="clip" type="button" id="refreshBtn" aria-label="Refresh this station from NRCS" title="Get the latest readings for this station from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button class="clip" type="button" id="copyFig" aria-label="Copy plot as an image" title="Copy plot (with dashed line and stats)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button class="clip" type="button" id="shareBtn" aria-label="Copy link to this view" title="Copy link to this view"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button></span></div>
     <div class="msg" id="liveMsg" aria-live="polite"></div>
     <div class="cmeta" id="cmeta"></div>
@@ -150,6 +153,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
     <div class="set">
       <div><label for="mind">Min. depth for density</label><input id="mind" type="number" min="0" step="1" value="2" inputmode="decimal"></div>
       <div><span class="lbl">Units</span><div class="seg" id="units"><button type="button" data-v="imp" aria-pressed="true">in, °F</button><button type="button" data-v="met" aria-pressed="false">cm, °C</button></div></div>
+      <div><span class="lbl">Plot colors</span><div class="seg" id="scheme"><button type="button" data-v="auto" aria-pressed="true">Auto</button><button type="button" data-v="light" aria-pressed="false">Light</button><button type="button" data-v="dark" aria-pressed="false">Dark</button></div></div>
       <div><span class="lbl">Panels</span>
         <div class="checks" id="panels">
           <label><input type="checkbox" value="SNWD" checked> Depth</label>
@@ -692,6 +696,14 @@ $('shareBtn').addEventListener('click',share);
 $('copyFig').addEventListener('click',copyFigure);
 $('shareCopy').addEventListener('click',copyShare);
 $('copy').addEventListener('click',copyCSV);
+// Plot colors: auto follows the device; light/dark fixes the chart (and copied image) regardless
+function setScheme(v){
+  if(!['auto','light','dark'].includes(v)) v='auto';
+  if(v==='auto') $('chartCard').removeAttribute('data-scheme'); else $('chartCard').dataset.scheme=v;
+  setSeg('scheme',v); store.set('scheme',v);
+  if(typeof scheduleFigure==='function') scheduleFigure();
+}
+$('scheme').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) setScheme(b.dataset.v)});
 $('plotBtn').addEventListener('click',()=>ingest($('paste').value));
 $('paste').addEventListener('paste',()=>setTimeout(()=>ingest($('paste').value),0));
 $('file').addEventListener('change',async e=>{const f=e.target.files[0]; if(f) ingest(await f.text()); e.target.value=''});
@@ -707,7 +719,7 @@ function updateSummary(){
 $('settingsAll').addEventListener('toggle',()=>store.set('settingsOpen',$('settingsAll').open));
 
 // ---------- figure image (for long-press copy / save) ----------
-const probe=document.createElement('span'); probe.style.display='none'; document.body.appendChild(probe);
+const probe=document.createElement('span'); probe.style.display='none'; $('chartCard').appendChild(probe);
 function cssColor(v){probe.style.color=v; return getComputedStyle(probe).color}
 let figTimer=null;
 function scheduleFigure(){clearTimeout(figTimer); figTimer=setTimeout(makeFigure,250)}
@@ -792,6 +804,7 @@ state.rows=makeSample();
 const figRO=new ResizeObserver(()=>render()); figRO.observe($('fig'));
 render(); drawFavs();
 $('settingsAll').open=store.get('settingsOpen',false);
+setScheme(store.get('scheme','auto'));
 
 loadStations().then(()=>{
   state.live=true;
