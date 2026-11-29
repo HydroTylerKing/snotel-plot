@@ -1,11 +1,13 @@
 name: Update snow depth and deploy site
 
-# Runs every hour, on every push to main, and on demand (Actions tab -> Run workflow).
+# Runs every 30 minutes, on every push to main, and on demand (Actions tab -> Run workflow).
 # The data file is built fresh and published straight to GitHub Pages; it is never
 # committed, so the repo does not grow every hour.
 on:
   schedule:
-    - cron: "23 * * * *"   # minute 23 of every hour (UTC); GitHub may start it a few minutes late
+    # Every 30 minutes (minutes 11 and 41, UTC). GitHub often delays or drops scheduled runs,
+    # so running twice an hour keeps the data close to hourly even when some runs are skipped.
+    - cron: "11,41 * * * *"
   push:
     branches: [main]
   workflow_dispatch:

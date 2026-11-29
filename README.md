@@ -13,7 +13,8 @@ Density (%) = SWE ÷ snow depth × 100, shown only where depth ≥ the minimum (
 Times are station local standard time; data are provisional.
 
 ## Hourly data job
-`.github/workflows/update-and-deploy.yml` runs every hour (and on every push). It runs
+`.github/workflows/update-and-deploy.yml` runs every 30 minutes (and on every push); GitHub often delays
+or skips scheduled runs, so twice an hour keeps the data close to hourly. It runs
 `scripts/update_snow_depth.py`, which writes `data/stations.json` (all active SNOTEL sites),
 `data/snow_depth.json` (7 days of hourly depth for the map) and `data/sites/*.json` (31 days hourly
 and 400 days daily depth, SWE and air temperature per site), then publishes the site and data to
