@@ -143,12 +143,12 @@ tbody tr{cursor:pointer}
       </div>
       <div class="tool"><button class="tb" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Units: inches (tap for cm)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="8" width="21" height="8" rx="1.5"/><path d="M5.5 8v3M9.5 8v4.5M13.5 8v3M17.5 8v4.5"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="baseBtn" aria-label="Switch to dark map" title="Switch light/dark map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button></div>
-      <div class="tool"><button class="tb" type="button" id="refreshBtn" aria-label="Refresh data from NRCS" title="Get the latest readings from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button></div>
       <div class="tool">
         <button class="tb" type="button" id="shareBtn" aria-label="Copy link to this map" title="Copy link to this map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
         <div class="pop" id="sharebox" hidden><label for="shareUrl">Copy this link</label><input id="shareUrl" readonly><button class="btn sm" type="button" id="shareCopy">Copy</button></div>
       </div>
       <div class="tool"><button class="tb" type="button" id="tableBtn" aria-expanded="false" aria-controls="sheet" aria-label="Table of sites" title="Table of sites"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></svg></button></div>
+      <div class="tool"><button class="tb" type="button" id="refreshBtn" aria-label="Refresh data from NRCS" title="Get the latest readings from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button></div>
     </div>
 
   <div class="toast" id="msg" aria-live="polite">Loading…</div>
@@ -477,7 +477,19 @@ function applyData(j, first, liveNote){
 function loadFile(first){
   return fetch('data/snow_depth.json',{cache:'no-cache'}).then(r=>{if(!r.ok) throw new Error('HTTP '+r.status);return r.json()}).then(j=>applyData(j,first));
 }
-loadFile(true).catch(e=>{
+// A manual or automatic refresh is saved in this browser, so going to Plots and back keeps it.
+function savedLive(){ try{ const v=JSON.parse(sessionStorage.getItem('snotelmap:live')||localStorage.getItem('snotelmap:live')||'null'); return v&&v.data&&Date.now()-v.at<12*3600e3?v:null }catch(e){return null} }
+function saveLive(data){ const v=JSON.stringify({at:Date.now(),data}); try{localStorage.setItem('snotelmap:live',v)}catch(e){ try{sessionStorage.setItem('snotelmap:live',v)}catch(e2){} } }
+const STALE_MIN=60;   // pull from NRCS automatically when the newest data is older than this
+fetch('data/snow_depth.json',{cache:'no-cache'}).then(r=>{if(!r.ok) throw new Error('HTTP '+r.status);return r.json()}).then(j=>{
+  const live=savedLive();
+  const useLive=live&&Date.parse(live.data.generated)>Date.parse(j.generated);
+  applyData(useLive?live.data:j, true, useLive);
+  const newest=Date.parse((useLive?live.data:j).generated);
+  if(Date.now()-newest>STALE_MIN*60e3) refreshLive(true);
+}).catch(e=>{
+  const live=savedLive();
+  if(live){ applyData(live.data,true,true); return }
   toast('The snow depth data file is not available yet. It is created by the hourly GitHub job.','err',true);
 });
 
@@ -486,7 +498,8 @@ const API='https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1';
 const isoMin=t=>{const d=new Date(t);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:00`};
 function clockMs(str){const m=String(str).match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);return m?Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5]):NaN}
 let refreshing=false;
-async function refreshLive(){
+async function refreshLive(auto){
+  if(auto instanceof Event) auto=false;
   if(refreshing) return; refreshing=true;
   const btn=$('refreshBtn'); btn.classList.add('busy'); btn.disabled=true;
   try{
@@ -519,14 +532,16 @@ async function refreshLive(){
           }
         }
       }catch(e){failed++}
-      done++; toast(`Refreshing from NRCS… ${done} of ${chunks.length}`,'',false);
+      done++; toast(`${auto?'Getting the latest from NRCS':'Refreshing from NRCS'}… ${done} of ${chunks.length}`,'',false);
     };
-    toast(`Refreshing from NRCS… 0 of ${chunks.length}`);
+    toast(auto?`Data is over an hour old · getting the latest from NRCS… 0 of ${chunks.length}`:`Refreshing from NRCS… 0 of ${chunks.length}`);
     const queue=[...chunks]; await Promise.all(Array.from({length:4},async()=>{while(queue.length) await one(queue.shift())}));
     if(failed>chunks.length/2) throw new Error('NRCS unavailable');
-    applyData({...DATA,stations:sts,start:new Date(start).toISOString().replace('.000',''),generated:new Date().toISOString()},false,true);
+    const fresh={...DATA,stations:sts,start:new Date(start).toISOString().replace('.000',''),generated:new Date().toISOString()};
+    applyData(fresh,false,true); saveLive(fresh);
     toast(failed?`Refreshed from NRCS (${failed} of ${chunks.length} requests failed; those sites keep earlier data).`:'Refreshed from NRCS.','ok');
   }catch(e){
+    if(auto){ toast('Could not reach NRCS for newer data; showing the latest published data.','err'); return }
     try{await loadFile(false); toast('NRCS could not be reached, so this is the latest published data.','err')}
     catch(e2){toast('Refresh failed. Try again in a few minutes.','err')}
   }finally{refreshing=false; btn.classList.remove('busy'); btn.disabled=false}
