@@ -152,7 +152,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
     <h3>Chart</h3>
     <div class="set">
       <div><label for="mind">Min. depth for density</label><input id="mind" type="number" min="0" step="1" value="2" inputmode="decimal"></div>
-      <div><span class="lbl">Units</span><div class="seg" id="units"><button type="button" data-v="imp" aria-pressed="true">in, °F</button><button type="button" data-v="met" aria-pressed="false">cm, °C</button></div></div>
+      <div><span class="lbl">Units</span><div class="seg" id="units"><button type="button" data-v="imp" aria-pressed="true">in, °F</button><button type="button" data-v="met" aria-pressed="false">cm, mm, °C</button></div></div>
       <div><span class="lbl">Plot colors</span><div class="seg" id="scheme"><button type="button" data-v="auto" aria-pressed="true">Auto</button><button type="button" data-v="light" aria-pressed="false">Light</button><button type="button" data-v="dark" aria-pressed="false">Dark</button></div></div>
       <div><span class="lbl">Panels</span>
         <div class="checks" id="panels">
@@ -509,7 +509,7 @@ function derived(){
   return state.rows.map(r=>{
     const d=r.SNWD!=null&&r.SNWD>=0?r.SNWD:null, w=r.WTEQ!=null&&r.WTEQ>=0?r.WTEQ:null;
     let den=(d!=null&&w!=null&&d>=minIn&&w>0)?100*w/d:null; if(den!=null&&den>100) den=null;
-    return {t:r.t, SNWD:d==null?null:met?d*2.54:d, WTEQ:w==null?null:met?w*2.54:w, DEN:den,
+    return {t:r.t, SNWD:d==null?null:met?d*2.54:d, WTEQ:w==null?null:met?w*25.4:w, DEN:den,
             TEMP:r.TEMP==null?null:met?(r.TEMP-32)*5/9:r.TEMP};
   });
 }
@@ -543,7 +543,8 @@ function render(){
   const svg=$('svg'), W=Math.max(300,$('fig').clientWidth), narrow=W<520;
   const rows=derived(), met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F';
   const keys=['SNWD','WTEQ','DEN','TEMP'].filter(k=>state.panels.includes(k));
-  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${lu}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`};
+  const su=met?'mm':'in';
+  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`};
   const site=state.sample?'Sample site':(state.name||state.site||'SNOTEL site');
   $('ctitle').textContent=`Site: ${site}${state.site&&state.name&&!state.sample?` (${state.site})`:''}`;
   $('sampleNote').hidden=!state.sample;
@@ -589,7 +590,7 @@ function render(){
   });
   s+=`<g id="hov"></g>`;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.style.height=H+'px'; svg.innerHTML=s;
-  geo={rows,X,xa,xb,mL,pw,panels,H,lu,tu};
+  geo={rows,X,xa,xb,mL,pw,panels,H,lu,tu,su};
   drawHover(); scheduleFigure(); if(typeof updateSummary==='function') updateSummary();
 }
 // ---------- reference (dashed) line: follows the mouse or finger ----------
@@ -630,8 +631,8 @@ function drawHover(){
   }
   g.innerHTML=s;
   // readout
-  const lu=geo.lu, tu=geo.tu;
-  const spec={SNWD:['Depth',0,' '+lu],WTEQ:['SWE',1,' '+lu],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+tu]};
+  const lu=geo.lu, tu=geo.tu, su=geo.su;
+  const spec={SNWD:['Depth',0,' '+lu],WTEQ:['SWE',su==='mm'?0:1,' '+su],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+tu]};
   const keys=['SNWD','WTEQ','DEN','TEMP'].filter(k=>state.panels.includes(k));
   const parts=keys.map(k=>{
     const [name,dg,u]=spec[k], a=valNear(rows,iRef,k,-1), b=valNear(rows,iEnd,k,-1);
@@ -661,7 +662,7 @@ let urlTimer=null;
 function fmtISO(t){const d=new Date(t);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`}
 async function copyCSV(){
   const rows=derived(), met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F', f=v=>v==null?'':(+v.toFixed(2));
-  const csv=[`time_local_standard,snow_depth_${lu},swe_${lu},density_pct,air_temp_${tu}`]
+  const csv=[`time_local_standard,snow_depth_${lu},swe_${met?'mm':'in'},density_pct,air_temp_${tu}`]
     .concat(rows.map(r=>[fmtISO(r.t),f(r.SNWD),f(r.WTEQ),f(r.DEN),f(r.TEMP)].join(','))).join('\n');
   try{await navigator.clipboard.writeText(csv);setMsg('copyMsg','ok',`Copied ${rows.length.toLocaleString()} rows.`)}
   catch(e){setMsg('copyMsg','err','Copy was blocked by the browser.')}
@@ -695,7 +696,7 @@ $('refreshBtn').addEventListener('click',refreshNow);
 function setUnits(v,save=true){
   state.units=v; setSeg('units',v); if(save) sharedUnits.set(v==='met'?'cm':'in');
   const b=$('unitsBtn'); b.ariaLabel=v==='imp'?'Units: inches. Switch to centimeters':'Units: centimeters. Switch to inches';
-  b.title=v==='imp'?'Units: inches, °F (tap for cm, °C)':'Units: cm, °C (tap for inches, °F)';
+  b.title=v==='imp'?'Units: inches, °F (tap for metric: cm depth, mm SWE, °C)':'Units: cm depth, mm SWE, °C (tap for inches, °F)';
 }
 $('units').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setUnits(b.dataset.v);render();syncUrl()});
 $('unitsBtn').addEventListener('click',()=>{setUnits(state.units==='imp'?'met':'imp');render();syncUrl()});
