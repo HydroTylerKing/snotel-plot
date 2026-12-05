@@ -65,7 +65,13 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .read .rt{color:var(--mute);font-size:13px}
 .read .rg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 14px;margin-top:2px}
 .read .rg span{white-space:nowrap}
-.read .up{color:#2a6fb0}.read .dn{color:#c0392b}
+.read .up{color:#2a6fb0}
+.read .sus{color:#c56a12;font-size:12px;font-weight:600}
+.qanote{font-size:13px;color:var(--ink);padding:2px 8px 6px}
+.qanote>div{margin:2px 0}
+.qax{color:#c0392b;font-weight:700}
+.qanote[hidden]{display:none}
+.qadot{flex:none;width:9px;height:9px;border-radius:50%;border:1.8px solid #e67e22;display:inline-block;transform:translateY(1px)}.read .dn{color:#c0392b}
 .fig{position:relative;width:100%}
 .fig svg{display:block;width:100%;touch-action:pan-y}
 /* Invisible copy of the chart on top: long-press (or right-click) it to copy or save the figure */
@@ -131,6 +137,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
     <div class="cmeta" id="cmeta"></div>
     <div class="read" id="read" aria-live="polite"></div>
     <div class="fig" id="fig"><svg id="svg" aria-hidden="true"></svg><img id="figImg" alt="Stacked time series of snow depth, SWE, snow density and air temperature" draggable="true"></div>
+    <div class="qanote" id="qaNote" hidden></div>
     <div class="sample">Drag across the chart to move the dashed line · copy button or long-press copies the plot with its stats</div>
     <div class="sample" id="sampleNote">Showing sample data until a site loads.</div>
   </div>
@@ -194,7 +201,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
   </details>
 
 
-  <p class="foot">Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. Data on this site are refreshed hourly; it keeps 31 days of hourly and 400 days of daily data. Times are station local standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. The dashed line marks the start of the change window. Move the mouse, or tap or drag, across the chart to move the dashed line; the readout gives the hours back, the values then and now, and the change. Long-press the chart to copy the figure. Favorites are saved in this browser.</p>
+  <p class="foot">Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. Data on this site are refreshed hourly; it keeps 31 days of hourly and 400 days of daily data. Times are station local standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. The dashed line marks the start of the change window. Move the mouse, or tap or drag, across the chart to move the dashed line; the readout gives the hours back, the values then and now, and the change. Long-press the chart to copy the figure. Quality check: a snow depth reading that jumps 3 in or more and comes straight back (within 1 in), or a SWE reading that jumps 0.3 in or more and comes back (within 0.1 in), is marked suspect; a sensor flip-flopping between two values gets every reading in the run marked. A site's highest value that keeps appearing as separate jumps above its other readings is treated as a \u201cno data\u201d code and removed. Favorites are saved in this browser.</p>
 </div>
 <script>
 {
@@ -292,8 +299,19 @@ function normSite(v){
 const isSyn=t=>/:SYN$/.test(t||'');
 function currentSite(){ return state.live ? $('site').value : normSite($('manualSite').value) }
 
+function removeSentinels(rows){
+  // Returns rows with "no data" codes blanked, and what was removed
+  const removed=[], flags={SNWD:new Uint8Array(rows.length),WTEQ:new Uint8Array(rows.length)};
+  for(const [k,thr] of [['SNWD',QA.SNWD.thr],['WTEQ',0.5]]){
+    const M=sentinelValue(rows.map(r=>r[k]),thr); if(M==null) continue;
+    let n=0; rows=rows.map((r,i)=>{ if(r[k]===M){n++; flags[k][i]=1; return {...r,[k]:null}} return r });
+    removed.push({k,value:M,n});
+  }
+  return {rows,removed,flags};
+}
 function ingestRows(rows, label, trip, msg, note){
   rows.sort((a,b)=>a.t-b.t);
+  { const c=removeSentinels(rows); rows=c.rows; state.removed=c.removed; state.removedFlags=c.flags; }
   if(!rows.length) throw new Error('No data for this site and period.');
   if(rows.every(r=>r.SNWD==null&&r.WTEQ==null&&r.TEMP==null)) throw new Error('No values for this site and period. Some sites do not measure every element.');
   state.rows=rows; state.sample=false; state.hover=null;
@@ -539,6 +557,57 @@ function derived(){
   });
 }
 
+// ---------- QA: "no data" codes reported as a site's maximum ----------
+// Some sensors report a fixed value (often the series maximum) in place of a missing reading.
+// A site's highest value is treated as such a code when it appears at least twice as separate
+// jumps away from the readings around it (by thr or more) and stands well above every other
+// reading. All readings equal to it are removed.
+function sentinelValue(vals,thr){
+  let M=-Infinity; for(const v of vals) if(v!=null&&v>M) M=v;
+  if(!isFinite(M)) return null;
+  const rest=vals.filter(v=>v!=null&&v!==M).sort((a,b)=>a-b);
+  if(rest.length<10) return null;
+  const p99=rest[Math.min(rest.length-1,Math.floor(rest.length*0.99))];
+  if(M-p99<thr) return null;                                  // not clearly above everything else
+  const idx=[]; vals.forEach((v,i)=>{if(v!=null) idx.push(i)});
+  let runs=0, jumpy=0;
+  for(let j=0;j<idx.length;j++){
+    if(vals[idx[j]]!==M) continue;
+    let e=j; while(e+1<idx.length&&vals[idx[e+1]]===M) e++;   // a run of the value
+    runs++;
+    const before=j>0?vals[idx[j-1]]:null, after=e+1<idx.length?vals[idx[e+1]]:null;
+    const okB=before==null||M-before>=thr, okA=after==null||M-after>=thr;
+    if(okB&&okA&&(before!=null||after!=null)) jumpy++;
+    j=e;
+  }
+  return runs>=2&&jumpy>=2&&jumpy>=runs*0.5?M:null;
+}
+
+// ---------- QA: readings that bounce back and forth between two values ----------
+// A reading is suspect when it jumps away from its neighbour by at least `thr` and the next
+// reading jumps straight back to within `tol` of where it started (a spike, or a sensor
+// flip-flopping between two levels: every point in an A,B,A,B run gets flagged).
+// Thresholds are in inches, on the raw data, so they don't depend on the units shown.
+const QA={SNWD:{thr:3,tol:1}, WTEQ:{thr:0.3,tol:0.1}};   // depth: sonic sensors wobble ±1–2 in normally
+function bounceFlags(rows,k,{thr,tol}){
+  const n=rows.length, f=new Uint8Array(n), idx=[];
+  for(let i=0;i<n;i++) if(rows[i][k]!=null) idx.push(i);
+  const step=n>1?(rows[n-1].t-rows[0].t)/(n-1):3600e3;
+  for(let j=1;j<idx.length-1;j++){
+    const a=idx[j-1], b=idx[j], c=idx[j+1];
+    if(rows[c].t-rows[a].t>6*step) continue;            // don't judge across data gaps
+    const p=rows[a][k], v=rows[b][k], q=rows[c][k], d1=v-p, d2=q-v;
+    if(Math.abs(d1)>=thr&&Math.abs(d2)>=thr&&Math.sign(d1)!==Math.sign(d2)&&Math.abs(q-p)<=tol) f[b]=1;
+  }
+  return f;
+}
+function qaFlags(raw){
+  const SNWD=bounceFlags(raw,'SNWD',QA.SNWD), WTEQ=bounceFlags(raw,'WTEQ',QA.WTEQ);
+  const DEN=new Uint8Array(raw.length); for(let i=0;i<raw.length;i++) DEN[i]=SNWD[i]|WTEQ[i];
+  const count=a=>a.reduce((x,y)=>x+y,0);
+  return {SNWD,WTEQ,DEN,nD:count(SNWD),nW:count(WTEQ)};
+}
+
 // ---------- chart ----------
 function niceTicks(lo,hi,n){
   if(!(hi>lo)){hi=lo+1;lo=lo-1}
@@ -567,6 +636,7 @@ let geo=null;
 function render(){
   const svg=$('svg'), W=Math.max(300,$('fig').clientWidth), narrow=W<520;
   const rows=derived(), met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F';
+  const qa=qaFlags(state.rows);
   const noSwe=rows.length&&rows.every(r=>r.WTEQ==null);   // depth-only sites: no SWE or density panels
   const keys=['SNWD','WTEQ','DEN','TEMP'].filter(k=>state.panels.includes(k)&&!(noSwe&&(k==='WTEQ'||k==='DEN')));
   const su=met?'mm':'in';
@@ -611,17 +681,31 @@ function render(){
       if(v!=null){d+=(pen?'L':'M')+X(r.t).toFixed(1)+' '+Y(v).toFixed(1);pen=true;prev=r.t}
     }
     s+=`<path d="${d}" fill="none" stroke="var(--trace)" stroke-width="1.5" stroke-linejoin="round"/>`;
+    if(qa[k]) for(let i=0;i<rows.length;i++) if(qa[k][i]&&rows[i][k]!=null)
+      s+=`<circle cx="${X(rows[i].t).toFixed(1)}" cy="${Y(rows[i][k]).toFixed(1)}" r="3.6" fill="none" stroke="#e67e22" stroke-width="1.8"/>`;
     s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${ph}" fill="none" stroke="var(--mute)" stroke-width="1"/>`;
     s+=`<text transform="translate(14 ${(y0+y1)/2}) rotate(-90)" text-anchor="middle" font-size="13" fill="var(--ink)">${esc(label[k])}</text>`;
   });
   s+=`<g id="hov"></g>`;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.style.height=H+'px'; svg.innerHTML=s;
-  geo={rows,X,xa,xb,mL,pw,panels,H,lu,tu,su};
+  geo={rows,X,xa,xb,mL,pw,panels,H,lu,tu,su,qa};
+  showQa(qa,keys);
   drawHover(); scheduleFigure(); if(typeof updateSummary==='function') updateSummary();
 }
 // ---------- reference (dashed) line: follows the mouse or finger ----------
 // It sits a number of hours before the latest reading; the readout gives the
 // values then and now and the change between them.
+function showQa(qa,keys){
+  const rm=(state.removed||[]).filter(x=>keys.includes(x.k)).map(x=>`${x.n} ${x.k==='SNWD'?'snow depth':'SWE'} reading${x.n===1?'':'s'} of exactly ${x.value} in (a repeated maximum that looks like a \u201cno data\u201d code)`);
+  const bits=[];
+  if(keys.includes('SNWD')&&qa.nD) bits.push(`${qa.nD} snow depth reading${qa.nD===1?'':'s'}`);
+  if(keys.includes('WTEQ')&&qa.nW) bits.push(`${qa.nW} SWE reading${qa.nW===1?'':'s'}`);
+  const el=$('qaNote');
+  const lines=[];
+  if(bits.length) lines.push(`<div><span class="qadot"></span> Suspect: ${bits.join(' and ')} that jump away and straight back (sensor bouncing between two values), circled in orange.</div>`);
+  if(rm.length) lines.push(`<div><span class="qax">✕</span> Removed: ${rm.join('; ')}.</div>`);
+  el.hidden=!lines.length; el.innerHTML=lines.join('');
+}
 function lastIndex(rows){
   for(let i=rows.length-1;i>=0;i--) if(rows[i].SNWD!=null) return i;
   for(let i=rows.length-1;i>=0;i--) if(rows[i].WTEQ!=null||rows[i].TEMP!=null) return i;
@@ -665,7 +749,8 @@ function drawHover(){
     if(!a||!b) return `<span>${name}: –</span>`;
     const ch=b.v-a.v, r=v=>(+v.toFixed(dg)).toLocaleString(undefined,{minimumFractionDigits:dg,maximumFractionDigits:dg});
     const cls=ch>0?'up':ch<0?'dn':'';
-    return `<span>${name}: ${r(a.v)} → ${r(b.v)}${u} <b class="${cls}">(${ch>0?'+':ch<0?'−':'±'}${r(Math.abs(ch))})</b></span>`;
+    const sus=geo.qa&&geo.qa[k]&&(geo.qa[k][a.i]||geo.qa[k][b.i]);
+    return `<span>${name}: ${r(a.v)} → ${r(b.v)}${u} <b class="${cls}">(${ch>0?'+':ch<0?'−':'±'}${r(Math.abs(ch))})</b>${sus?' <span class="sus">suspect</span>':''}</span>`;
   });
   rd.innerHTML=`<div><span class="rh">${hoursText(hrs)} back</span> <span class="rt">${esc(fmtTime(tRef))} → ${esc(fmtTime(tEnd))}</span></div><div class="rg">${parts.join('')}</div>`;
   const dA=valNear(rows,iRef,'SNWD',-1), dB=valNear(rows,iEnd,'SNWD',-1);
@@ -688,8 +773,9 @@ let urlTimer=null;
 function fmtISO(t){const d=new Date(t);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`}
 async function copyCSV(){
   const rows=derived(), met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F', f=v=>v==null?'':(+v.toFixed(2));
-  const csv=[`time_local_standard,snow_depth_${lu},swe_${met?'mm':'in'},density_pct,air_temp_${tu}`]
-    .concat(rows.map(r=>[fmtISO(r.t),f(r.SNWD),f(r.WTEQ),f(r.DEN),f(r.TEMP)].join(','))).join('\n');
+  const qa=qaFlags(state.rows);
+  const csv=[`time_local_standard,snow_depth_${lu},swe_${met?'mm':'in'},density_pct,air_temp_${tu},snow_depth_qc,swe_qc`]
+    .concat(rows.map((r,i)=>[fmtISO(r.t),f(r.SNWD),f(r.WTEQ),f(r.DEN),f(r.TEMP),(state.removedFlags&&state.removedFlags.SNWD[i])?'removed (no-data code)':qa.SNWD[i]?'suspect':'',(state.removedFlags&&state.removedFlags.WTEQ[i])?'removed (no-data code)':qa.WTEQ[i]?'suspect':''].join(','))).join('\n');
   try{await navigator.clipboard.writeText(csv);setMsg('copyMsg','ok',`Copied ${rows.length.toLocaleString()} rows.`)}
   catch(e){setMsg('copyMsg','err','Copy was blocked by the browser.')}
 }
@@ -855,7 +941,7 @@ startSite=startSite||DEFAULT_SITE;
 { const fromLink=urlP.has('units')&&(urlP.has('site')||urlP.has('start')), su=sharedUnits.get();
   if(!fromLink&&su) state.units=su==='cm'?'met':'imp'; }
 syncControls(); setUnits(state.units,false);   // a shared link's units don't change your own preference
-state.rows=makeSample();
+state.rows=makeSample(); state.removed=[]; state.removedFlags=null;
 const figRO=new ResizeObserver(()=>render()); figRO.observe($('fig'));
 render(); drawFavs();
 $('settingsAll').open=store.get('settingsOpen',false);

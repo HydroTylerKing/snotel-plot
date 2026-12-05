@@ -47,7 +47,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 #tbl th.n{text-align:right}
 #tbl tbody tr:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 #tbl td .st{color:var(--mute);font-size:12px}
-#tbl td .syn{color:#7a45ad;font-weight:600}
+#tbl td .syn{color:var(--mute)}
 nav{display:flex;gap:14px;font-size:16px;line-height:20px;-webkit-font-smoothing:antialiased}
 nav a{color:var(--accent);text-decoration:none;font-weight:600;min-height:32px;display:inline-flex;align-items:center}
 nav a[aria-current]{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
@@ -94,7 +94,10 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .lgnd i{width:11px;height:11px;border-radius:50%;border:1.3px solid #8a8f94;display:inline-block}
 .leaflet-control-attribution{font-size:10px;line-height:1.3}
 @media(max-width:600px){.leaflet-bottom.leaflet-left{bottom:32px}}
-.lgnd i.synring{border:2.6px solid #5b2a86;background:#e2e2e2;width:13px;height:13px}
+.lgnd i.ci{border:.8px solid #222;background:#e2e2e2;width:11px;height:11px}
+.lgnd i.sq{border-radius:1px;border:.8px solid #222;background:#e2e2e2;width:11px;height:11px}
+.sqm{background:none;border:0}
+.sqm i{display:block;border-radius:1px;box-sizing:border-box}
 @media(prefers-reduced-motion:reduce){.lgtoggle .chev{transition:none}}
 .lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
 .lists h2{font-size:17px;margin:0 0 8px}
@@ -183,7 +186,7 @@ tbody tr{cursor:pointer}
     </table>
   </div>
   <p class="foot" id="updated"></p>
-  <p class="foot">Data: USDA NRCS SNOTEL hourly snow depth, plus Synoptic Data PBC sites (ringed in purple) where available; all provisional, updated about every 30 minutes. Change = latest reading minus the reading the chosen number of hours earlier. Hourly depth sensors are noisy by an inch or two; smoothing helps. Colors run continuously from red (loss) through grey to blue (gain), maxing out at ±12 in. The refresh button updates SNOTEL sites; Synoptic sites update with the site's data job. Hollow grey dots have no reading in the last 3 hours or at the start of the window.</p>
+  <p class="foot">Data: USDA NRCS SNOTEL hourly snow depth, plus Synoptic Data PBC sites (squares) where available; all provisional, updated about every 30 minutes. Change = latest reading minus the reading the chosen number of hours earlier. Hourly depth sensors are noisy by an inch or two; smoothing helps. Colors run continuously from red (loss) through grey to blue (gain), maxing out at ±12 in. The refresh button updates SNOTEL sites; Synoptic sites update with the site's data job. Hollow grey dots have no reading in the last 3 hours or at the start of the window.</p>
 </aside>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
@@ -248,6 +251,44 @@ function plotLink(st){
   return 'plot.html?'+p.toString();
 }
 
+// ---------- QA: "no data" codes reported as a site's maximum ----------
+// Some sensors report a fixed value (often the series maximum) in place of a missing reading.
+// A site's highest value is treated as such a code when it appears at least twice as separate
+// jumps away from the readings around it (by thr or more) and stands well above every other
+// reading. All readings equal to it are removed.
+function sentinelValue(vals,thr){
+  let M=-Infinity; for(const v of vals) if(v!=null&&v>M) M=v;
+  if(!isFinite(M)) return null;
+  const rest=vals.filter(v=>v!=null&&v!==M).sort((a,b)=>a-b);
+  if(rest.length<10) return null;
+  const p99=rest[Math.min(rest.length-1,Math.floor(rest.length*0.99))];
+  if(M-p99<thr) return null;                                  // not clearly above everything else
+  const idx=[]; vals.forEach((v,i)=>{if(v!=null) idx.push(i)});
+  let runs=0, jumpy=0;
+  for(let j=0;j<idx.length;j++){
+    if(vals[idx[j]]!==M) continue;
+    let e=j; while(e+1<idx.length&&vals[idx[e+1]]===M) e++;   // a run of the value
+    runs++;
+    const before=j>0?vals[idx[j-1]]:null, after=e+1<idx.length?vals[idx[e+1]]:null;
+    const okB=before==null||M-before>=thr, okA=after==null||M-after>=thr;
+    if(okB&&okA&&(before!=null||after!=null)) jumpy++;
+    j=e;
+  }
+  return runs>=2&&jumpy>=2&&jumpy>=runs*0.5?M:null;
+}
+function cleanStations(list){
+  // Remove "no data" codes from each site's depth series before changes are worked out
+  let n=0;
+  for(const st of list){ const M=sentinelValue(st.d,3); if(M!=null){ st.d=st.d.map(v=>v===M?null:v); st.cleaned=M; n++ } }
+  return n;
+}
+// Synoptic sites are drawn as small squares (SNOTEL as circles), same colors
+function square(st,fill,big){
+  const px=fill?(big?14:11):8;
+  const style=fill?`width:${px}px;height:${px}px;background:${fill};border:.8px solid #222`
+                  :`width:${px}px;height:${px}px;background:transparent;border:1.2px solid #8a8f94`;
+  return L.marker([st.lat,st.lon],{icon:L.divIcon({className:'sqm',html:`<i style="${style}"></i>`,iconSize:[px,px],iconAnchor:[px/2,px/2],popupAnchor:[0,-px/2],tooltipAnchor:[0,-px/2]}),keyboard:false});
+}
 function draw(){
   if(!DATA||!map) return;
   if(layer) layer.remove();
@@ -264,11 +305,11 @@ function draw(){
     let m;
     if(!c){
       noData++;
-      m=L.circleMarker([st.lat,st.lon],{radius:4,color:st.src==='syn'?'#5b2a86':'#8a8f94',weight:1.2,fillOpacity:0,opacity:.8});
+      m=st.src==='syn'?square(st,null,false):L.circleMarker([st.lat,st.lon],{radius:4,color:'#8a8f94',weight:1.2,fillOpacity:0,opacity:.8});
     }else{
       const big=Math.abs(c.ch)>=6;
-      const syn=st.src==='syn';
-      m=L.circleMarker([st.lat,st.lon],{radius:big?8:(syn?7:6.5),color:syn?'#5b2a86':'#222',weight:syn?2.6:.7,fillColor:colorOf(c.ch),fillOpacity:.92});
+      m=st.src==='syn'?square(st,colorOf(c.ch),big)
+        :L.circleMarker([st.lat,st.lon],{radius:big?8:6.5,color:'#222',weight:.7,fillColor:colorOf(c.ch),fillOpacity:.92});
       rows.push({st,c});
     }
     const body=c
@@ -359,7 +400,7 @@ function drawLegend(){
         <div class="ticks">${ticks}</div>
         <div class="lgnote"><span>loss</span><span>gain</span></div>
         <div class="lgnd"><i></i>no recent data</div>
-        ${hasSyn?'<div class="lgnd"><i class="synring"></i>Synoptic site</div>':''}
+        ${hasSyn?'<div class="lgnd"><i class="ci"></i>SNOTEL<i class="sq" style="margin-left:10px"></i>Synoptic</div>':''}
       </div>`;
     d.querySelector('.lgtoggle').addEventListener('click',()=>{
       const body=d.querySelector('.lgbody'), now=body.hidden; body.hidden=!now;
@@ -491,6 +532,7 @@ $('baseBtn').addEventListener('click',()=>setBase(base==='light'?'dark':'light')
 map.on('moveend',()=>{if(DATA) syncUrl()});
 
 function applyData(j, first, liveNote){
+  cleanStations(j.stations);
   DATA=j;
   $('dailyRow').hidden=!j.stations.some(x=>x.daily);
   $('synRow').hidden=!j.stations.some(x=>x.src==='syn');
