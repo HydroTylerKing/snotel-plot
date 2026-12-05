@@ -840,15 +840,15 @@ function buildCSV(withHeader){
   const rng=rows.length?`${fmtISO(rows[0].t)} to ${fmtISO(rows[rows.length-1].t)}`:'';
   const head=[
     `# SNOTEL Snow Plotter data export`,
-    `# Site: ${state.name||id}${id?` (${id})`:''}${stn.e?`, elevation ${Math.round(stn.e)} ft`:''}`,
-    `# Period: ${rng} (${state.res}), times in station local standard time`,
-    `# Units: depth ${lu}, SWE ${met?'mm':'in'}, air temperature deg ${tu}, wind speed ${met?'m/s':'mph'}, wind direction degrees the wind blows from, precipitation accumulation ${lu}`,
+    `# Site: ${(state.name||id).replace(/, ([A-Z]{2})$/,' ($1)')}${id?` [${id}]`:''}${stn.e?` - elevation ${Math.round(stn.e)} ft`:''}`,
+    `# Period: ${rng} (${state.res}) - times in station local standard time`,
+    `# Units: depth ${lu}; SWE ${met?'mm':'in'}; air temperature deg ${tu}; wind speed ${met?'m/s':'mph'}; wind direction in degrees the wind blows from; precipitation accumulation ${lu}`,
     syn
-      ?`# Data source: Synoptic Data PBC, Synoptic Weather API (https://synopticdata.com), station ${id.split(':')[0]}; observations reduced to the reading nearest each hour. Provisional data, subject to revision.`
-      :`# Data source: USDA Natural Resources Conservation Service (NRCS), National Water and Climate Center, SNOTEL network, Air and Water Database (AWDB) REST API (https://wcc.sc.egov.usda.gov/awdbRestApi/). Provisional data, subject to revision.`,
-    `# Derived: density_pct = SWE / snow depth x 100 where depth >= ${$('mind').value||2} ${lu}. QA: 'suspect' = reading jumps away and straight back (depth 3 in, SWE 0.3 in); 'removed (no-data code)' = repeated maximum value treated as missing and blanked.`,
+      ?`# Data source: Synoptic Data PBC - Synoptic Weather API (https://synopticdata.com) - station ${id.split(':')[0]}; observations reduced to the reading nearest each hour. Provisional data subject to revision.`
+      :`# Data source: USDA Natural Resources Conservation Service (NRCS) National Water and Climate Center - SNOTEL network - Air and Water Database (AWDB) REST API (https://wcc.sc.egov.usda.gov/awdbRestApi/). Provisional data subject to revision.`,
+    `# Derived: density_pct = SWE / snow depth x 100 where depth >= ${$('mind').value||2} ${lu}. QA: 'suspect' = reading jumps away and straight back (depth 3 in; SWE 0.3 in); 'removed (no-data code)' = repeated maximum value treated as missing and blanked.`,
     `# Exported ${new Date().toISOString().replace(/\.\d+Z$/,'Z')} from ${location.origin}${location.pathname}`,
-  ];
+  ].map(l=>l.replace(/,/g,';'));   // no commas in the metadata block, so CSV readers keep each line in one cell
   return head.concat(out).join('\n');
 }
 async function copyCSV(){
