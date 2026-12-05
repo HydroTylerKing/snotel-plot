@@ -1,0 +1,51 @@
+name: Find a Synoptic station
+
+# Look up Synoptic (MesoWest) stations by name, with their IDs and what they measure.
+# Actions tab -> Find a Synoptic station -> Run workflow, then read the "Search" step's log.
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: "Part of the station name (e.g. Pilot Peak)"
+        required: true
+      states:
+        description: "State codes to search, comma-separated"
+        required: false
+        default: "ID"
+
+permissions:
+  contents: read
+
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Search
+        env:
+          SYNOPTIC_TOKEN: ${{ secrets.SYNOPTIC_TOKEN }}
+          NAME: ${{ inputs.name }}
+          STATES: ${{ inputs.states }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.parse, urllib.request
+          tok = os.environ["SYNOPTIC_TOKEN"].strip()
+          name = os.environ["NAME"].strip().upper()
+          q = urllib.parse.urlencode({"state": os.environ.get("STATES") or "ID", "complete": "1", "token": tok})
+          try:
+              with urllib.request.urlopen(f"https://api.synopticdata.com/v2/stations/metadata?{q}", timeout=120) as r:
+                  j = json.load(r)
+          except Exception as e:
+              raise SystemExit(f"Synoptic request failed: {str(e).replace(tok, '***')}")
+          words = name.split()
+          hits = [s for s in j.get("STATION") or [] if all(w in (s.get("NAME") or "").upper() for w in words)]
+          print(f"{len(hits)} station(s) matching '{name}':")
+          for s in hits:
+              sv = sorted((s.get("SENSOR_VARIABLES") or {}).keys())
+              print(f"- {s.get('STID')}: {s.get('NAME')} | {s.get('STATE')} | status {s.get('STATUS')} | "
+                    f"network {s.get('MNET_ID')} | {s.get('ELEVATION')} ft | {s.get('LATITUDE')}, {s.get('LONGITUDE')}")
+              print(f"    measures: {', '.join(sv) or 'unknown'}")
+          PY
