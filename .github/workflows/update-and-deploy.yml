@@ -50,7 +50,7 @@ jobs:
           # Add your Synoptic API token under Settings > Secrets and variables > Actions as SYNOPTIC_TOKEN.
           # Without it, Synoptic sites are skipped and everything else works as before.
           SYNOPTIC_TOKEN: ${{ secrets.SYNOPTIC_TOKEN }}
-          SYNOPTIC_STIDS: BSU01,MRKI1,BSU04,LLFI1   # always included (LLFI1 = Pilot Peak RAWS)
+          SYNOPTIC_STIDS: BSU01,MRKI1,BSU04,LLFI1,IDP12   # always included (LLFI1 = Pilot Peak RAWS, IDP12 = 5 Corners PG)
           # plus every active non-SNOTEL Synoptic site with snow depth in these states (the SNOTEL states)
           SYNOPTIC_STATES: WA,OR,CA,ID,MT,WY,UT,CO,NV,AZ,NM,SD,AK
         run: python scripts/update_snow_depth.py _site/data
