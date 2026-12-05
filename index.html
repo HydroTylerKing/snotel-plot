@@ -97,6 +97,11 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .lgnd i.ci{border:.8px solid #222;background:#e2e2e2;width:11px;height:11px}
 .lgnd i.sq{border-radius:1px;border:.8px solid #222;background:#e2e2e2;width:11px;height:11px}
 .sqm{background:none;border:0}
+.trim{background:none;border:0;color:#3a4147}
+#map.darkbase .trim{color:#e3e7ea}
+.lgnd .tri{color:var(--ink)}
+.trim svg,.lgnd .tri svg{display:block}
+.lgnd .tri{display:inline-flex;width:13px;justify-content:center}
 .sqm i{display:block;border-radius:1px;box-sizing:border-box}
 @media(prefers-reduced-motion:reduce){.lgtoggle .chev{transition:none}}
 .lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
@@ -187,7 +192,7 @@ tbody tr{cursor:pointer}
     </table>
   </div>
   <p class="foot" id="updated"></p>
-  <p class="foot">Data: USDA NRCS SNOTEL hourly snow depth, plus Synoptic Data PBC sites (squares) where available; all provisional, updated about every 30 minutes. Change = latest reading minus the reading the chosen number of hours earlier. Hourly depth sensors are noisy by an inch or two; smoothing helps. Colors run continuously from red (loss) through grey to blue (gain), maxing out at ±12 in. The refresh button updates SNOTEL sites; Synoptic sites update with the site's data job. Small solid grey markers are sites without a snow depth sensor (their pop-up shows the latest temperature, wind and precipitation). Hollow grey dots have no reading in the last 3 hours or at the start of the window.</p>
+  <p class="foot">Data: USDA NRCS SNOTEL hourly snow depth, plus Synoptic Data PBC sites (squares) where available; all provisional, updated about every 30 minutes. Change = latest reading minus the reading the chosen number of hours earlier. Hourly depth sensors are noisy by an inch or two; smoothing helps. Colors run continuously from red (loss) through grey to blue (gain), maxing out at ±12 in. The refresh button updates SNOTEL sites; Synoptic sites update with the site's data job. Hollow triangles are sites without a snow depth sensor (their pop-up shows the latest temperature, wind and precipitation). Hollow grey dots have no reading in the last 3 hours or at the start of the window.</p>
 </aside>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
@@ -244,6 +249,7 @@ const fmtCh=v=>{const x=Math.round(conv(v)*10)/10;return (x>0?'+':x<0?'−':'')+
 const fmtD=v=>Math.round(conv(v))+' '+opt.units;
 function timeAt(i){return new Date(Date.parse(DATA.start)+i*3600e3)}
 function fmtLocal(d){return d.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+const TRI_SVG='<svg viewBox="0 0 12 11" width="12" height="11" aria-hidden="true"><path d="M6 1.2 L11 9.8 L1 9.8 Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 const COMPASS16=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
 const compass16=d=>COMPASS16[Math.round(((d%360)+360)%360/22.5)%16];
 function plotLink(st){
@@ -326,9 +332,8 @@ function draw(){
   if(opt.nodepth&&!opt.hideZero) for(const st of (DATA.other||[])){
     if(opt.state&&st.s!==opt.state) continue;
     if(st.src==='syn'&&!opt.syn) continue;
-    const m=st.src==='syn'
-      ?L.marker([st.lat,st.lon],{icon:L.divIcon({className:'sqm',html:'<i style="width:8px;height:8px;background:#a9aeb3;border:.8px solid #555"></i>',iconSize:[8,8],iconAnchor:[4,4],popupAnchor:[0,-4],tooltipAnchor:[0,-4]}),keyboard:false})
-      :L.circleMarker([st.lat,st.lon],{radius:4,color:'#555',weight:.8,fillColor:'#a9aeb3',fillOpacity:.95});
+    // Sites without snow depth: small hollow triangles (SNOTEL and Synoptic alike)
+    const m=L.marker([st.lat,st.lon],{icon:L.divIcon({className:'trim',html:TRI_SVG,iconSize:[12,11],iconAnchor:[6,6],popupAnchor:[0,-6],tooltipAnchor:[0,-6]}),keyboard:false});
     const la=st.latest||{}, met=opt.units==='cm', bits=[];
     if(la.a!=null) bits.push(`Air temp: ${met?((la.a-32)*5/9).toFixed(1)+' °C':la.a.toFixed(1)+' °F'}`);
     if(la.s!=null) bits.push(`Wind: ${met?(la.s*0.44704).toFixed(1)+' m/s':la.s.toFixed(1)+' mph'}${la.r!=null?' from '+compass16(la.r):''}`);
@@ -419,7 +424,7 @@ function drawLegend(){
         <div class="lgnote"><span>loss</span><span>gain</span></div>
         <div class="lgnd"><i></i>no recent data</div>
         ${hasSyn?'<div class="lgnd"><i class="ci"></i>SNOTEL<i class="sq" style="margin-left:10px"></i>Synoptic</div>':''}
-        ${hasOther?'<div class="lgnd"><i class="ci" style="background:#a9aeb3;border-color:#555;width:9px;height:9px"></i>no snow depth sensor</div>':''}
+        ${hasOther?'<div class="lgnd"><span class="tri">'+TRI_SVG+'</span>no snow depth sensor</div>':''}
       </div>`;
     d.querySelector('.lgtoggle').addEventListener('click',()=>{
       const body=d.querySelector('.lgbody'), now=body.hidden; body.hidden=!now;
@@ -546,7 +551,7 @@ const LABELS={
 let base=['light','dark'].includes(store.get('base2',''))?store.get('base2',''):((window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light');
 function setBase(b){
   for(const k in BASES){ if(map.hasLayer(BASES[k])) map.removeLayer(BASES[k]); if(map.hasLayer(LABELS[k])) map.removeLayer(LABELS[k]); }
-  base=b; BASES[b].addTo(map); ROADS.setOpacity(b==='dark'?0.45:0.7); if(!map.hasLayer(ROADS)) ROADS.addTo(map); LABELS[b].addTo(map); store.set('base2',b);
+  base=b; BASES[b].addTo(map); $('map').classList.toggle('darkbase',b==='dark'); ROADS.setOpacity(b==='dark'?0.45:0.7); if(!map.hasLayer(ROADS)) ROADS.addTo(map); LABELS[b].addTo(map); store.set('base2',b);
   $('baseBtn').innerHTML=ICON[b]; $('baseBtn').ariaLabel=b==='light'?'Switch to dark map':'Switch to light map';
 }
 setBase(base);
