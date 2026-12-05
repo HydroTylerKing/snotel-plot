@@ -317,6 +317,28 @@ def main(out_dir: str) -> int:
     daily = fetch_elements(stations, ["SNWD", "WTEQ", "TAVG"], "DAILY", d_begin, d_end, "daily")
 
     syn_stations, syn_hourly = fetch_synoptic(utc_now, HOURLY_DAYS)
+    # Where a Synoptic site is the same site as an NRCS one (within 0.75 km and 150 ft of elevation),
+    # use the NRCS data source. Nearby sites at different elevations (e.g. BSU03 Clear Creek, 380 ft
+    # above Bogus Basin) are kept.
+    def near_km(a, b):
+        dy = (a["lat"] - b["lat"]) * 111.0
+        dx = (a["lon"] - b["lon"]) * 111.0 * math.cos(math.radians(a["lat"]))
+        return (dx * dx + dy * dy) ** 0.5
+    kept = []
+    for st in syn_stations:
+        def same_site(n):
+            if abs(n["lat"] - st["lat"]) > 0.02 or near_km(n, st) > 0.75:
+                return False
+            if n.get("e") is None or st.get("e") is None:
+                return near_km(n, st) < 0.3
+            return abs(n["e"] - st["e"]) <= 150
+        twin = next((n for n in stations if same_site(n)), None)
+        if twin:
+            print(f"Synoptic: {st['t'].split(':')[0]} ({st['n']}) is at NRCS {twin['t']} ({twin['n']}); using NRCS", flush=True)
+            syn_hourly.pop(st["t"], None)
+        else:
+            kept.append(st)
+    syn_stations = kept
     stations += syn_stations
     hourly.update(syn_hourly)
     daily.update({t: daily_from_hourly(v) for t, v in syn_hourly.items()})
