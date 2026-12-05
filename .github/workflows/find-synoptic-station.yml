@@ -48,4 +48,20 @@ jobs:
               print(f"- {s.get('STID')}: {s.get('NAME')} | {s.get('STATE')} | status {s.get('STATUS')} | "
                     f"network {s.get('MNET_ID')} | {s.get('ELEVATION')} ft | {s.get('LATITUDE')}, {s.get('LONGITUDE')}")
               print(f"    measures: {', '.join(sv) or 'unknown'}")
+          # How much history does this token get? Ask for 31 days at the first match.
+          if hits:
+              from datetime import datetime, timedelta, timezone
+              now = datetime.now(timezone.utc)
+              q = urllib.parse.urlencode({"stid": hits[0]["STID"], "start": (now - timedelta(days=31)).strftime("%Y%m%d%H%M"),
+                                          "end": now.strftime("%Y%m%d%H%M"), "vars": "air_temp", "token": tok})
+              with urllib.request.urlopen(f"https://api.synopticdata.com/v2/stations/timeseries?{q}", timeout=120) as r:
+                  j = json.load(r)
+              summ = j.get("SUMMARY") or {}
+              print("History check (31 days requested):", summ.get("RESPONSE_CODE"), summ.get("RESPONSE_MESSAGE"))
+              for k, v in summ.items():
+                  if k not in ("RESPONSE_CODE", "RESPONSE_MESSAGE", "RESPONSE_TIME", "TOTAL_DATA_TIME", "DATA_QUERY_TIME", "DATA_PARSING_TIME", "METADATA_RESPONSE_TIME", "METADATA_PARSING_TIME"):
+                      print(f"    {k}: {v}")
+              for st in j.get("STATION") or []:
+                  dt = (st.get("OBSERVATIONS") or {}).get("date_time") or []
+                  print(f"    {st.get('STID')}: {len(dt)} observations, first {dt[0] if dt else None}, last {dt[-1] if dt else None}")
           PY
