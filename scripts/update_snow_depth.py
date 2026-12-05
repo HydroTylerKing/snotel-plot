@@ -19,6 +19,7 @@ Only the Python standard library is needed.
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 import time
@@ -38,7 +39,7 @@ UA = "snotel-plot (github.com/HydroTylerKing/snotel-plot)"
 
 SYN_API = os.environ.get("SYNOPTIC_API", "https://api.synopticdata.com/v2")
 SYN_TOKEN = os.environ.get("SYNOPTIC_TOKEN", "").strip()
-SYN_STIDS = [x for x in os.environ.get("SYNOPTIC_STIDS", "BSU1,MRKI1,BSU04").split(",") if x.strip()]
+SYN_STIDS = [x.strip() for x in os.environ.get("SYNOPTIC_STIDS", "BSU01,MRKI1,BSU04").split(",") if x.strip()]
 SYN_STATES = os.environ.get("SYNOPTIC_STATES", "ID")
 SYN_SNOTEL_NETWORK = "25"   # Synoptic's network ID for NRCS SNOTEL (already on the map from NRCS)
 SYN_BATCH = 15
@@ -234,7 +235,33 @@ def fetch_synoptic(utc_now, hourly_days):
                 "e": round(float(elev)) if elev not in (None, "") else None, "tz": tz, "src": "syn",
                 "net": str(m.get("MNET_ID") or ""),
             })
-    print(f"Synoptic: {len(stations)} stations with snow depth, SWE or temperature data; {failed} in failed requests", flush=True)
+    # Once-a-day sites (COOP observers and the like): under 4 hourly snow-depth readings per day on average
+    for st in stations:
+        sd = hourly[st["t"]].get("SNWD") or {}
+        if sd:
+            days = max(1.0, (max(sd) - min(sd)).total_seconds() / 86400)
+            st["daily"] = len(sd) / days < 4
+        else:
+            st["daily"] = st["t"].upper().startswith("COOP")
+    # Merge duplicates: stations within 500 m of each other are one site; keep the one reporting most
+    def score(st):
+        sr = hourly[st["t"]]
+        return (len(sr.get("SNWD") or {}), sum(len(v) for v in sr.values()), st["t"] in [f"{x}:{st['s']}:SYN" for x in SYN_STIDS])
+    def close(a, b):
+        dy = (a["lat"] - b["lat"]) * 111.0
+        dx = (a["lon"] - b["lon"]) * 111.0 * math.cos(math.radians(a["lat"]))
+        return dx * dx + dy * dy < 0.25
+    keep = []
+    for st in sorted(stations, key=score, reverse=True):
+        twin = next((k for k in keep if close(k, st)), None)
+        if twin is None:
+            keep.append(st)
+        else:
+            print(f"Synoptic: merged duplicate {st['t'].split(':')[0]} ({st['n']}) into {twin['t'].split(':')[0]}", flush=True)
+            hourly.pop(st["t"], None)
+    stations = keep
+    print(f"Synoptic: {len(stations)} stations with snow depth, SWE or temperature data "
+          f"({sum(1 for x in stations if x.get('daily'))} read about once a day); {failed} in failed requests", flush=True)
     if failed:
         print(f"::warning title=Some Synoptic sites skipped::{failed} Synoptic stations were in failed requests this run.", flush=True)
     return stations, hourly
@@ -343,12 +370,12 @@ def main(out_dir: str) -> int:
                 md[k] = compact(v)
         if any(v is not None for v in md):
             map_rows.append({k: s[k] for k in ("t", "n", "s", "lat", "lon", "e", "tz")} | {"d": md}
-                            | ({"src": s["src"]} if s.get("src") else {}))
+                            | ({"src": s["src"]} if s.get("src") else {}) | ({"daily": True} if s.get("daily") else {}))
 
     (out / "stations.json").write_text(json.dumps(
         {"generated": generated,
          "stations": [{k: s[k] for k in ("t", "n", "s", "lat", "lon", "e")} | ({"src": s["src"]} if s.get("src") else {})
-                      for s in stations]},
+                      | ({"daily": True} if s.get("daily") else {}) for s in stations]},
         separators=(",", ":")))
     (out / "snow_depth.json").write_text(json.dumps(
         {"generated": generated, "start": map_start.strftime("%Y-%m-%dT%H:00:00Z"), "step_hours": 1,

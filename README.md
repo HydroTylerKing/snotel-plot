@@ -24,9 +24,10 @@ browser requests. The data file is not committed, so the repo stays small.
 Run it by hand from **Actions → Update snow depth and deploy site → Run workflow**.
 
 ## Synoptic sites (optional)
-With a Synoptic Data API token, the job also adds Synoptic stations: BSU1, MRKI1 and BSU04, plus
+With a Synoptic Data API token, the job also adds Synoptic stations: BSU01, MRKI1 and BSU04, plus
 every active non-SNOTEL Idaho station that reports snow depth (31 days of hourly snow depth, SWE and
-air temperature). They're ringed in purple on the map and marked "Synoptic" in the table and the
+air temperature). Stations within 500 m of each other are merged (the one reporting most is kept), and
+once-a-day sites such as COOP observers are hidden on the map unless turned on in the filter. They're ringed in purple on the map and marked "Synoptic" in the table and the
 site list. Change the station IDs or states in the workflow's `SYNOPTIC_STIDS` / `SYNOPTIC_STATES`.
 
 1. Get a token: create an account at customer.synopticdata.com (Open Access needs a .edu email)
