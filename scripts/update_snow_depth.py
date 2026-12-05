@@ -41,7 +41,7 @@ WORKERS = 4           # parallel requests (kept small to be polite to NRCS)
 UA = "snotel-plot (github.com/HydroTylerKing/snotel-plot)"
 
 # Between runs the job keeps what it already downloaded (GitHub Actions cache), so each run only
-# asks for recent data: 3 days hourly, 10 days daily, 2 days Synoptic. Once a week (or with no
+# asks for recent data: 3 days hourly, 10 days daily, 7 days Synoptic. Once a week (or with no
 # cache) it re-downloads everything, which also picks up corrections to older data.
 CACHE_DIR = Path(os.environ.get("DATA_CACHE", ".cache"))
 FULL_REFRESH_DAYS = 7
@@ -416,7 +416,8 @@ def main(out_dir: str) -> int:
                 sr[obs] = merged
 
     syn_full = c_syn is None or full_s is None or utc_now - full_s > timedelta(days=FULL_REFRESH_DAYS)
-    syn_stations, syn_hourly = fetch_synoptic(utc_now, HOURLY_DAYS if syn_full else 2)
+    # Synoptic: always ask for at least 7 days so sites that report rarely (e.g. once a day) stay listed
+    syn_stations, syn_hourly = fetch_synoptic(utc_now, HOURLY_DAYS if syn_full else 7)
     if SYN_TOKEN:
         # Keep building Synoptic history across runs (the token may only return the last few days)
         all_syn = merge_series({} if syn_full else c_syn, syn_hourly, oldest_h)

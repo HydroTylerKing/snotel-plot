@@ -24,7 +24,7 @@ browser requests. The data file is not committed, so the repo stays small.
 Run it by hand from **Actions → Update snow depth and deploy site → Run workflow**.
 
 Each run keeps what it downloaded in the GitHub Actions cache and only asks NRCS for the last 3 days
-of hourly and 10 days of daily data (Synoptic: 2 days). Once a week, or if the cache is missing, it
+of hourly and 10 days of daily data (Synoptic: 7 days). Once a week, or if the cache is missing, it
 downloads everything again, which also picks up corrections to older data.
 
 ## Synoptic sites (optional)
