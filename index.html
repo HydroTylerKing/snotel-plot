@@ -27,6 +27,17 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .top{flex:none;display:flex;align-items:center;gap:12px;padding:6px max(12px,env(safe-area-inset-left));min-height:44px;border-bottom:1px solid var(--line);background:var(--card);position:relative;z-index:1200}
 .mapmain{flex:1;position:relative;min-height:0}
 #map{position:absolute;inset:0}
+#map.selmode,#map.selmode .leaflet-interactive{cursor:crosshair}
+#map.selmode{touch-action:none}
+.selbox{position:absolute;z-index:900;border:2px dashed #f2b705;background:rgba(242,183,5,.12);pointer-events:none}
+.selbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;max-width:min(330px,calc(100vw - 80px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.25);padding:6px 10px;font:13px "Public Sans",system-ui,sans-serif}
+.selbar[hidden]{display:none}
+.selbar b{font-weight:600}
+.selbar button,.selbar a{font:600 13px "Public Sans",system-ui,sans-serif;min-height:32px;padding:0 10px;border-radius:999px;border:1px solid var(--accent);background:transparent;color:var(--accent);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.selbar a.pri{background:var(--accent);color:var(--accent-ink)}
+.selbar button:disabled{opacity:.5;cursor:default}
+.selbar .hint{color:var(--mute)}
+#tbl tr.sel td:first-child{box-shadow:inset 3px 0 0 #f2b705}
 .toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:1000;background:var(--card);color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.2);white-space:nowrap;max-width:calc(100% - 140px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .toast[hidden]{display:none}
 .toast.ok{color:var(--accent)}.toast.err{color:#c0392b;white-space:normal}
@@ -70,7 +81,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .tool{position:relative}
 .tb{width:38px;height:38px;border-radius:8px;border:1px solid rgba(0,0,0,.25);background:var(--card);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;position:relative;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .tb.txt{font:600 13px "Public Sans",system-ui,sans-serif}
-.tb[aria-expanded=true],.tb.done{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tb[aria-pressed=true],.tb[aria-expanded=true],.tb.done{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .tb .dot{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:#d6422d}
 .pop{position:absolute;right:46px;top:0;width:min(260px,calc(100vw - 80px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 4px 16px rgba(0,0,0,.22)}
 .pop label{margin-top:2px}
@@ -172,6 +183,7 @@ tbody tr{cursor:pointer}
         <button class="tb" type="button" id="shareBtn" aria-label="Copy link to this map" title="Copy link to this map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
         <div class="pop" id="sharebox" hidden><label for="shareUrl">Copy this link</label><input id="shareUrl" readonly><button class="btn sm" type="button" id="shareCopy">Copy</button></div>
       </div>
+      <div class="tool"><button class="tb" type="button" id="selBtn" aria-pressed="false" aria-label="Select sites: tap sites or drag a box" title="Select sites (tap sites or drag a box)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M13 3h2M3 13v2M8 21H5a2 2 0 0 1-2-2v-1M21 8V5a2 2 0 0 0-2-2h-1"/><path d="M12 12l9 3.5-4 1.5-1.5 4z"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="tableBtn" aria-expanded="false" aria-controls="sheet" aria-label="Table of sites" title="Table of sites"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="refreshBtn" aria-label="Refresh data from NRCS" title="Get the latest readings from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button></div>
     </div>
@@ -186,6 +198,7 @@ tbody tr{cursor:pointer}
   <div class="sheetctl">
     <label for="tState">State</label>
     <select id="tState"><option value="">All states</option></select>
+    <label class="chk" id="selOnlyRow" hidden><input type="checkbox" id="selOnly"> Selected only</label>
   </div>
   <p class="summary" id="summary"></p>
   <div class="tscroll">
@@ -362,6 +375,7 @@ function draw(){
     const idLabel=st.src==='syn'?`Synoptic ${esc(st.t.split(':')[0])}`:`SNOTEL ${esc(st.t)}`;
     m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${idLabel}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br>${body}<br><a href="${esc(plotLink(st))}">Plot this site →</a><div class="pc" data-t="${esc(st.t)}"></div>`);
     m.bindTooltip(`${st.n}${c?': '+fmtCh(c.ch):''}`,{direction:'top',offset:[0,-6]});
+    m.on('click',()=>{ if(selMode){ m.closePopup(); toggleSel(st.t) } });
     m.addTo(layer); markers.set(st.t,m);
   }
   if(opt.nodepth&&!opt.hideZero) for(const st of (DATA.other||[])){
@@ -376,9 +390,11 @@ function draw(){
     const idLabel=st.src==='syn'?`Synoptic ${esc(st.t.split(':')[0])}`:`SNOTEL ${esc(st.t)}`;
     m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${idLabel}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br><span style="color:#5b6670">No snow depth sensor</span><br>${bits.map(esc).join('<br>')}${la.at?`<br><span style="color:#5b6670">As of ${esc(fmtLocal(new Date(la.at)))}</span>`:''}<br><a href="${esc(plotLink(st))}">Plot this site →</a><div class="pc" data-t="${esc(st.t)}"></div>`);
     m.bindTooltip(`${st.n} (no snow depth)`,{direction:'top',offset:[0,-5]});
+    m.on('click',()=>{ if(selMode){ m.closePopup(); toggleSel(st.t) } });
     m.addTo(layer); markers.set(st.t,m);
   }
   layer.addTo(map);
+  drawHalos(); drawSelBar();
   drawTable();
   drawLegend(); drawStatus();
   $('filterDot').hidden=!(opt.state||opt.hideZero||!opt.smooth||opt.daily||!opt.syn||!opt.nodepth);
@@ -391,8 +407,11 @@ function drawTable(){
   if(!DATA) return;
   const st=tState==null?opt.state:tState;
   const rows=[]; let noData=0;
+  const only=selOnly&&sel.size;
+  $('selOnlyRow').hidden=!sel.size; $('selOnly').checked=!!only;
   for(const s of DATA.stations){
-    if(st&&s.s!==st) continue;
+    if(only&&!sel.has(s.t)) continue;
+    if(!only&&st&&s.s!==st) continue;
     if(s.daily&&!opt.daily) continue;
     if(s.src==='syn'&&!opt.syn) continue;
     const c=change(s);
@@ -403,10 +422,10 @@ function drawTable(){
   const k=tsort.k, d=tsort.dir;
   rows.sort((a,b)=>k==='n'?d*a.n.localeCompare(b.n):d*((a[k]??-1e9)-(b[k]??-1e9))||a.n.localeCompare(b.n));
   for(const th of $('tbl').querySelectorAll('th')){const bk=th.querySelector('button').dataset.k; th.setAttribute('aria-sort',bk===k?(d>0?'ascending':'descending'):'none')}
-  $('tbody').innerHTML=rows.length?rows.map(r=>`<tr data-t="${esc(r.t)}"><td><button type="button" class="go" data-t="${esc(r.t)}">${esc(r.n)}</button> <span class="st">${esc(r.s)}${r.src==='syn'?' · <span class="syn">Synoptic</span>':''}</span></td><td class="n">${fmtCh(r.ch)}</td><td class="n">${fmtD(r.now)}</td><td class="n">${r.e>=0?r.e.toLocaleString():'–'}</td></tr>`).join('')
+  $('tbody').innerHTML=rows.length?rows.map(r=>`<tr data-t="${esc(r.t)}"${sel.has(r.t)?' class="sel"':''}><td><button type="button" class="go" data-t="${esc(r.t)}">${esc(r.n)}</button> <span class="st">${esc(r.s)}${r.src==='syn'?' · <span class="syn">Synoptic</span>':''}</span></td><td class="n">${fmtCh(r.ch)}</td><td class="n">${fmtD(r.now)}</td><td class="n">${r.e>=0?r.e.toLocaleString():'–'}</td></tr>`).join('')
     :'<tr><td colspan="4" style="color:var(--mute)">No sites with readings for this window.</td></tr>';
   $('tState').value=st||'';
-  $('sheetTitle').textContent=`${opt.hours}-hr change · ${rows.length} site${rows.length===1?'':'s'}`;
+  $('sheetTitle').textContent=`${opt.hours}-hr change · ${rows.length}${only?' selected':''} site${rows.length===1?'':'s'}`;
   const up=rows.filter(r=>r.ch>=2).length, down=rows.filter(r=>r.ch<=-2).length;
   const thr=opt.units==='cm'?'5 cm':'2 in', sites=n=>`<b>${n}</b> site${n===1?'':'s'}`;
   $('summary').innerHTML=`Last <b>${opt.hours} hour${opt.hours===1?'':'s'}</b>${st?` in <b>${esc(st)}</b>`:''}: ${sites(up)} gained ${thr} or more and ${sites(down)} lost ${thr} or more${noData?` (${noData} without a recent reading)`:''}.`;
@@ -417,6 +436,7 @@ $('tbl').querySelector('thead').addEventListener('click',e=>{
   drawTable();
 });
 $('tState').addEventListener('change',()=>{tState=$('tState').value; drawTable()});
+$('selOnly').addEventListener('change',()=>{selOnly=$('selOnly').checked; drawTable()});
 function setSheet(open){
   $('sheet').hidden=!open; $('tableBtn').setAttribute('aria-expanded',String(open));
   if(open){closePops(); drawTable(); $('sheet').querySelector('.tscroll').scrollTop=0}
@@ -526,6 +546,81 @@ function fitState(){
 }
 
 // ---------- table: fly to the site and open its pop-up ----------
+// ---------- select sites: tap them or drag a box; selected sites get a halo ----------
+const sel=new Set(store.get('sel',[]));
+let selMode=false, selOnly=false, haloLayer=null;
+function saveSel(){ store.set('sel',[...sel]); drawHalos(); drawSelBar(); if(!$('sheet').hidden) drawTable() }
+function toggleSel(t){ if(sel.has(t)) sel.delete(t); else sel.add(t); saveSel() }
+function drawHalos(){
+  if(!map) return;
+  if(!map.getPane('halo')){ map.createPane('halo').style.zIndex=390 }
+  if(haloLayer) haloLayer.remove();
+  haloLayer=L.layerGroup();
+  const r=L.svg({pane:'halo'});
+  for(const t of sel){ const m=markers.get(t); if(!m) continue;
+    const ll=m.getLatLng();
+    L.circleMarker(ll,{pane:'halo',renderer:r,radius:13,color:'#f2b705',weight:3.5,opacity:.95,fillColor:'#f2b705',fillOpacity:.22,interactive:false}).addTo(haloLayer);
+  }
+  haloLayer.addTo(map);
+}
+function selName(t){ const st=DATA&&[...DATA.stations,...(DATA.other||[])].find(x=>x.t===t); return st?st.n:t.split(':')[0] }
+let selCtl=null;
+function drawSelBar(){
+  if(!map) return;
+  if(!selCtl){
+    selCtl=L.control({position:'topleft'});
+    selCtl.onAdd=()=>{const d=L.DomUtil.create('div','selbar'); d.id='selbar'; d.setAttribute('aria-live','polite'); L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d); return d};
+    selCtl.addTo(map); selCtl.getContainer().addEventListener('click',selBarClick);
+  }
+  const bar=selCtl.getContainer(), n=sel.size, shown=[...sel].filter(t=>markers.has(t)).length;
+  bar.hidden=!selMode&&!n;
+  if(bar.hidden) return;
+  const list=[...sel];
+  bar.innerHTML=(n?`<b>${n} selected</b>${shown<n?` <span class="hint">(${n-shown} hidden by filters)</span>`:''}`:`<span class="hint">Tap sites or drag a box to select</span>`)
+    +(n?(n<=5?`<a class="pri" href="${esc(cmpLink(list))}" id="selPlot" title="${esc(list.map(selName).join(', '))}">Plot together →</a>`:`<button type="button" disabled title="Plots hold up to 5 sites">Select ≤5 to plot</button>`)
+       +`<button type="button" id="selTable">Table</button><button type="button" id="selClear">Clear</button>`:'')
+    +(selMode?`<button type="button" id="selDone">Done</button>`:'');
+}
+function setSelMode(on){
+  selMode=!!on; $('selBtn').setAttribute('aria-pressed',String(selMode));
+  $('map').classList.toggle('selmode',selMode);
+  if(map){ if(selMode){ map.dragging.disable(); map.boxZoom.disable(); map.doubleClickZoom.disable(); map.closePopup(); closePops() } else { map.dragging.enable(); map.boxZoom.enable(); map.doubleClickZoom.enable() } }
+  drawSelBar();
+}
+$('selBtn').addEventListener('click',()=>setSelMode(!selMode));
+function selBarClick(e){
+  const b=e.target.closest('button,a'); if(!b) return;
+  if(b.id==='selPlot'){ cmpList.set([...sel].slice(0,CMP_MAX)); return }   // link follows
+  if(b.id==='selClear'){ sel.clear(); selOnly=false; saveSel() }
+  else if(b.id==='selDone') setSelMode(false);
+  else if(b.id==='selTable'){ selOnly=true; setSheet(true) }
+}
+// drag a box (select mode only)
+{
+  let box=null, start=null, pid=null;
+  const mapEl=$('map');
+  const pt=e=>{const r=mapEl.getBoundingClientRect(); return L.point(e.clientX-r.left,e.clientY-r.top)};
+  mapEl.addEventListener('pointerdown',e=>{
+    if(!selMode||e.button>0||e.target.closest('.leaflet-control,.leaflet-interactive,.leaflet-marker-icon')) return;
+    e.preventDefault(); start=pt(e); pid=e.pointerId; try{mapEl.setPointerCapture(pid)}catch(_){}
+    box=document.createElement('div'); box.className='selbox'; mapEl.parentNode.appendChild(box);
+    Object.assign(box.style,{left:start.x+'px',top:start.y+'px',width:'0px',height:'0px'});
+  });
+  mapEl.addEventListener('pointermove',e=>{
+    if(!box||e.pointerId!==pid) return;
+    const p=pt(e), x=Math.min(p.x,start.x), y=Math.min(p.y,start.y);
+    Object.assign(box.style,{left:x+'px',top:y+'px',width:Math.abs(p.x-start.x)+'px',height:Math.abs(p.y-start.y)+'px'});
+  });
+  const end=e=>{
+    if(!box||e.pointerId!==pid) return;
+    const p=pt(e); box.remove(); box=null; try{mapEl.releasePointerCapture(pid)}catch(_){}
+    if(Math.abs(p.x-start.x)<6&&Math.abs(p.y-start.y)<6) return;   // a tap, not a box
+    const b=L.latLngBounds(map.containerPointToLatLng(start),map.containerPointToLatLng(p));
+    let added=0; for(const [t,m] of markers) if(b.contains(m.getLatLng())&&!sel.has(t)){sel.add(t);added++}
+    if(added) saveSel();
+  };
+  mapEl.addEventListener('pointerup',end); mapEl.addEventListener('pointercancel',end);
+}
 function flyToSite(t){
   if(!markers.get(t)&&opt.state){opt.state='';$('stateSel').value='';draw()}
   const m=markers.get(t); if(!m) return;
@@ -550,7 +645,7 @@ for(const b of document.querySelectorAll('.tb[data-pop]')){
 }
 document.addEventListener('click',e=>{if(!e.target.closest('.mapctl')) closePops()});
 for(const el of document.querySelectorAll('.pop')) el.addEventListener('click',e=>e.stopPropagation());
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePops(); setSheet(false)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePops(); setSheet(false); setSelMode(false)}});
 for(const el of [$('mapctl')]){ el.addEventListener('wheel',e=>e.stopPropagation()); }
 
 // ---------- init ----------
@@ -601,6 +696,7 @@ document.addEventListener('click',e=>{
 });
 window.addEventListener('storage',e=>{if(e.key==='snotel:compare'){drawCmpCtl(); for(const el of document.querySelectorAll('.pc')) fillCmp(el)}});
 window.addEventListener('pageshow',()=>drawCmpCtl());
+drawSelBar();
 drawCmpCtl();
 
 function applyData(j, first, liveNote){

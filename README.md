@@ -8,6 +8,8 @@ Two pages for NRCS SNOTEL snow data:
   Pick a site by state and name, star favorites, and tap the paperclip to copy a link that
   reproduces the exact view. Data comes from files the hourly job publishes; older periods
   are requested from NRCS directly, with a paste fallback.
+- **Select sites** on the map with the select tool (dashed box button): tap sites or drag a box;
+  selected sites get a yellow halo. Open them in the table, or plot up to 5 together.
 - **Compare** up to 5 sites on the same plots, one color per site: tap **+ Compare** in a map
   popup (or **+ Compare with other sites** on the plot page), then **Plot N sites together**.
   The list is shared between pages; links carry it as `cmp=978:ID:SNTL,BSU01:ID:SYN,…`.
