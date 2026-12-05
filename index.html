@@ -63,6 +63,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .chk[hidden]{display:none}
 .chk{display:flex;align-items:center;gap:6px;font-size:14px;min-height:32px;color:var(--ink);font-weight:400;margin:0}
 .chk input{width:18px;min-height:18px;height:18px}
+.chk:has(input:disabled){opacity:.5}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);font:600 15px "Public Sans",system-ui,sans-serif;cursor:pointer}
 .msg{font-size:14px;color:var(--mute);margin:0 0 4px}.msg.ok{color:var(--accent)}.msg.err{color:#c0392b}
 .mapctl{position:absolute;top:10px;right:10px;z-index:1000;display:flex;flex-direction:column;gap:6px}
@@ -130,7 +131,7 @@ tbody tr{cursor:pointer}
   <div id="map" role="region" aria-label="Map of snow depth change at SNOTEL sites"></div>
   <div class="mapctl" id="mapctl">
       <div class="tool">
-        <button class="tb" type="button" data-pop="pHours" aria-expanded="false" aria-label="Change window: 24 hours" title="Change window: 24 hours" id="hoursBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+        <button class="tb" type="button" data-pop="pHours" aria-expanded="false" aria-label="Change window: 24 hours" title="Change window: 24 hours" id="hoursBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></button>
         <div class="pop" id="pHours" hidden>
           <label for="hours">Change over the last (hours)</label>
           <input id="hours" type="number" min="1" max="168" step="1" value="24" inputmode="numeric">
@@ -143,6 +144,7 @@ tbody tr{cursor:pointer}
           <label for="stateSel">State</label>
           <select id="stateSel"><option value="">All states</option></select>
           <label class="chk"><input type="checkbox" id="hideZero"> Hide sites with no snow</label>
+          <label class="chk" id="synRow" hidden><input type="checkbox" id="showSyn" checked> Show Synoptic sites</label>
           <label class="chk" id="dailyRow" hidden><input type="checkbox" id="showDaily"> Show daily-read sites (COOP)</label>
           <label class="chk"><input type="checkbox" id="smooth" checked> Smooth sensor noise (3-hr median)</label>
         </div>
@@ -215,7 +217,7 @@ function colorOf(chIn){
 }
 const rampCss=()=>`linear-gradient(to right, ${RAMP.map(([x,c])=>`rgb(${c.join(',')}) ${((x+RAMP_MAX)/(2*RAMP_MAX)*100).toFixed(1)}%`).join(', ')})`;
 
-const opt={hours:24,units:'in',state:'',smooth:true,hideZero:false,daily:false};
+const opt={hours:24,units:'in',state:'',smooth:true,hideZero:false,daily:false,syn:true};
 let DATA=null, layer=null, map=null, legend=null;
 const markers=new Map();
 
@@ -255,6 +257,7 @@ function draw(){
   for(const st of DATA.stations){
     if(opt.state&&st.s!==opt.state) continue;
     if(st.daily&&!opt.daily) continue;   // once-a-day (COOP) sites are off unless turned on
+    if(st.src==='syn'&&!opt.syn) continue;
     const c=change(st);
     if(opt.hideZero&&(!c||(c.now<=0&&c.then<=0))) continue;
     shown++;
@@ -279,7 +282,7 @@ function draw(){
   layer.addTo(map);
   drawTable();
   drawLegend(); drawStatus();
-  $('filterDot').hidden=!(opt.state||opt.hideZero||!opt.smooth||opt.daily);
+  $('filterDot').hidden=!(opt.state||opt.hideZero||!opt.smooth||opt.daily||!opt.syn);
   syncUrl();
 }
 // ---------- table pop-up: sortable, filterable by state ----------
@@ -292,6 +295,7 @@ function drawTable(){
   for(const s of DATA.stations){
     if(st&&s.s!==st) continue;
     if(s.daily&&!opt.daily) continue;
+    if(s.src==='syn'&&!opt.syn) continue;
     const c=change(s);
     if(!c){noData++;continue}
     if(opt.hideZero&&c.now<=0&&c.then<=0) continue;
@@ -333,7 +337,8 @@ function drawStatus(){
   const bits=[`<b>${opt.hours}-hr change in snow depth (${opt.units==='cm'?'cm':'in'})</b>`];
   if(opt.state) bits.push(esc(opt.state));
   if(opt.hideZero) bits.push('snow sites only');
-  if(opt.daily) bits.push('with daily-read sites');
+  if(!opt.syn) bits.push('SNOTEL only');
+  else if(opt.daily) bits.push('with daily-read sites');
   if(!opt.smooth) bits.push('unsmoothed');
   if(DATA&&DATA.generated){
     const g=new Date(DATA.generated), today=g.toDateString()===new Date().toDateString();
@@ -346,7 +351,7 @@ function drawLegend(){
   legend=L.control({position:'bottomleft'});
   legend.onAdd=()=>{
     const d=L.DomUtil.create('div','legend'); L.DomEvent.disableClickPropagation(d);
-    const open=store.get('legendOpen',true), u=opt.units, k=u==='cm'?2.54:1, hasSyn=!!(DATA&&DATA.stations.some(x=>x.src==='syn'));
+    const open=store.get('legendOpen',true), u=opt.units, k=u==='cm'?2.54:1, hasSyn=opt.syn&&!!(DATA&&DATA.stations.some(x=>x.src==='syn'));
     const ticks=[-12,-6,0,6,12].map(v=>{const n=Math.round(v*k);return `<span style="left:${(v+RAMP_MAX)/(2*RAMP_MAX)*100}%">${n>0?'+'+n:n<0?'−'+Math.abs(n):'0'}</span>`}).join('');
     d.innerHTML=`<button type="button" class="lgtoggle" aria-expanded="${open}"><span>${opt.hours}-hr change (${u})</span><span class="chev" aria-hidden="true">▾</span></button>
       <div class="lgbody"${open?'':' hidden'}>
@@ -371,6 +376,7 @@ function params(){
   if(!opt.smooth) p.set('smooth','0');
   if(opt.hideZero) p.set('hidezero','1');
   if(opt.daily) p.set('daily','1');
+  if(!opt.syn) p.set('syn','0');
   if(map){const c=map.getCenter();p.set('lat',c.lat.toFixed(3));p.set('lon',c.lng.toFixed(3));p.set('z',String(map.getZoom()))}
   return p;
 }
@@ -408,6 +414,7 @@ $('stateSel').addEventListener('change',()=>{opt.state=$('stateSel').value;tStat
 $('smooth').addEventListener('change',()=>{opt.smooth=$('smooth').checked;draw()});
 $('hideZero').addEventListener('change',()=>{opt.hideZero=$('hideZero').checked;draw()});
 $('showDaily').addEventListener('change',()=>{opt.daily=$('showDaily').checked;draw()});
+$('showSyn').addEventListener('change',()=>{opt.syn=$('showSyn').checked;$('showDaily').disabled=!opt.syn;draw()});
 $('shareBtn').addEventListener('click',share);
 $('shareCopy').addEventListener('click',copyShare);
 
@@ -454,6 +461,7 @@ showUnits();
 opt.smooth=q.get('smooth')!=='0'; $('smooth').checked=opt.smooth;
 opt.hideZero=q.get('hidezero')==='1'; $('hideZero').checked=opt.hideZero;
 opt.daily=q.get('daily')==='1'; $('showDaily').checked=opt.daily;
+opt.syn=q.get('syn')!=='0'; $('showSyn').checked=opt.syn; $('showDaily').disabled=!opt.syn;
 const view=q.has('lat')&&q.has('lon')&&q.has('z')?{c:[+q.get('lat'),+q.get('lon')],z:+q.get('z')}:null;
 
 map=L.map('map',{zoomControl:true,worldCopyJump:true}).setView(view?view.c:[42.5,-112],view?view.z:4);
@@ -485,6 +493,7 @@ map.on('moveend',()=>{if(DATA) syncUrl()});
 function applyData(j, first, liveNote){
   DATA=j;
   $('dailyRow').hidden=!j.stations.some(x=>x.daily);
+  $('synRow').hidden=!j.stations.some(x=>x.src==='syn');
   const states=[...new Set(j.stations.map(s=>s.s))].sort();
   $('stateSel').innerHTML='<option value="">All states</option>'+states.map(s=>`<option>${esc(s)}</option>`).join('');
   $('tState').innerHTML='<option value="">All states</option>'+states.map(s=>`<option>${esc(s)}</option>`).join('');

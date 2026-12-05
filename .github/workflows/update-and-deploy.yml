@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -51,7 +51,8 @@ jobs:
           # Without it, Synoptic sites are skipped and everything else works as before.
           SYNOPTIC_TOKEN: ${{ secrets.SYNOPTIC_TOKEN }}
           SYNOPTIC_STIDS: BSU01,MRKI1,BSU04    # always included
-          SYNOPTIC_STATES: ID                  # plus every active non-SNOTEL site with snow depth in these states
+          # plus every active non-SNOTEL Synoptic site with snow depth in these states (the SNOTEL states)
+          SYNOPTIC_STATES: WA,OR,CA,ID,MT,WY,UT,CO,NV,AZ,NM,SD,AK
         run: python scripts/update_snow_depth.py _site/data
 
       # If NRCS is down, keep the map working with the last published data.

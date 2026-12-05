@@ -9,7 +9,7 @@ Writes, under the output folder (default: data/):
 
 Optional Synoptic Data sites: when the SYNOPTIC_TOKEN environment variable is set (a GitHub
 secret), the job also adds Synoptic stations that report snow depth: the IDs in SYNOPTIC_STIDS
-plus every active non-SNOTEL station in SYNOPTIC_STATES. They get 31 days of hourly data (daily
+plus every active non-SNOTEL station with snow depth in SYNOPTIC_STATES (comma-separated). They get 31 days of hourly data (daily
 values are averaged from it). The token is never printed.
 
 Usage: python scripts/update_snow_depth.py [output_folder]
@@ -42,7 +42,7 @@ SYN_TOKEN = os.environ.get("SYNOPTIC_TOKEN", "").strip()
 SYN_STIDS = [x.strip() for x in os.environ.get("SYNOPTIC_STIDS", "BSU01,MRKI1,BSU04").split(",") if x.strip()]
 SYN_STATES = os.environ.get("SYNOPTIC_STATES", "ID")
 SYN_SNOTEL_NETWORK = "25"   # Synoptic's network ID for NRCS SNOTEL (already on the map from NRCS)
-SYN_BATCH = 15
+SYN_BATCH = 20
 
 
 def get_json(endpoint: str, params: dict, tries: int = 4):
@@ -198,6 +198,8 @@ def fetch_synoptic(utc_now, hourly_days):
             failed += len(batch)
             print(f"Synoptic: timeseries batch {i // SYN_BATCH + 1} failed: {e}", flush=True)
             continue
+        if (i // SYN_BATCH + 1) % 10 == 0:
+            print(f"Synoptic: {i // SYN_BATCH + 1} of {-(-len(ids) // SYN_BATCH)} requests done", flush=True)
         units = j.get("UNITS") or {}
         for st in j.get("STATION") or []:
             m = meta.get(st.get("STID"), st)
