@@ -55,12 +55,18 @@ SYN_SNOTEL_NETWORK = "25"   # Synoptic's network ID for NRCS SNOTEL (already on 
 SYN_BATCH = 20
 
 
-def get_json(endpoint: str, params: dict, tries: int = 4):
+# NRCS request patience: generous for the weekly full download; short for incremental runs,
+# where a failed site simply keeps its cached data (set in main()).
+NRCS_TIMEOUT, NRCS_TRIES = 180, 4
+
+
+def get_json(endpoint: str, params: dict, tries: int | None = None):
     url = f"{API}/{endpoint}?{urllib.parse.urlencode(params)}"
+    tries = tries or NRCS_TRIES
     for attempt in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-            with urllib.request.urlopen(req, timeout=180) as r:
+            with urllib.request.urlopen(req, timeout=NRCS_TIMEOUT) as r:
                 return json.load(r)
         except Exception as e:  # noqa: BLE001
             if attempt == tries - 1:
@@ -86,12 +92,16 @@ def compact(v):
     return int(v) if v.is_integer() else v
 
 
-def fetch_elements(stations, elements, duration, begin, end, label):
-    """Return {triplet: {element: {local_datetime: value}}}."""
+def fetch_elements(stations, elements, duration, begin, end, label, budget_s=None):
+    """Return {triplet: {element: {local_datetime: value}}}. Requests not started within
+    budget_s seconds are skipped (those sites keep their cached data)."""
     chunks = [stations[i:i + BATCH] for i in range(0, len(stations), BATCH)]
     out, failed = {}, 0
+    deadline = time.time() + budget_s if budget_s else None
 
     def one(chunk):
+        if deadline and time.time() > deadline:
+            raise TimeoutError("time budget used up; keeping cached data")
         return get_json("data", {
             "stationTriplets": ",".join(s["t"] for s in chunk),
             "elements": ",".join(elements),
@@ -395,8 +405,13 @@ def main(out_dir: str) -> int:
     d_begin = (today - timedelta(days=d_days)).strftime("%Y-%m-%d")
     d_end = today.strftime("%Y-%m-%d")
 
-    hourly = fetch_elements(stations, ["SNWD", "WTEQ", "TOBS", "WSPDV", "WDIRV", "WSPD", "WDIR", "PREC"], "HOURLY", h_begin, h_end, "hourly")
-    daily = fetch_elements(stations, ["SNWD", "WTEQ", "TAVG", "WSPDV", "WDIRV", "PREC"], "DAILY", d_begin, d_end, "daily")
+    global NRCS_TIMEOUT, NRCS_TRIES
+    if not full:
+        NRCS_TIMEOUT, NRCS_TRIES = 60, 2
+    hourly = fetch_elements(stations, ["SNWD", "WTEQ", "TOBS", "WSPDV", "WDIRV", "WSPD", "WDIR", "PREC"], "HOURLY",
+                            h_begin, h_end, "hourly", None if full else 360)
+    daily = fetch_elements(stations, ["SNWD", "WTEQ", "TAVG", "WSPDV", "WDIRV", "PREC"], "DAILY",
+                           d_begin, d_end, "daily", None if full else 240)
     oldest_h = utc_now - timedelta(days=HOURLY_DAYS + 1)
     oldest_d = datetime.combine(today - timedelta(days=DAILY_DAYS + 1), datetime.min.time())
     if not full:
