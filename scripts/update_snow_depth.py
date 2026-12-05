@@ -20,6 +20,7 @@ Only the Python standard library is needed.
 
 from __future__ import annotations
 
+import gzip
 import json
 import math
 import os
@@ -38,6 +39,13 @@ DAILY_DAYS = 400      # per-site daily history
 BATCH = 40            # stations per data request
 WORKERS = 4           # parallel requests (kept small to be polite to NRCS)
 UA = "snotel-plot (github.com/HydroTylerKing/snotel-plot)"
+
+# Between runs the job keeps what it already downloaded (GitHub Actions cache), so each run only
+# asks for recent data: 3 days hourly, 10 days daily, 2 days Synoptic. Once a week (or with no
+# cache) it re-downloads everything, which also picks up corrections to older data.
+CACHE_DIR = Path(os.environ.get("DATA_CACHE", ".cache"))
+FULL_REFRESH_DAYS = 7
+EPOCH = datetime(2000, 1, 1)
 
 SYN_API = os.environ.get("SYNOPTIC_API", "https://api.synopticdata.com/v2")
 SYN_TOKEN = os.environ.get("SYNOPTIC_TOKEN", "").strip()
@@ -115,6 +123,42 @@ def fetch_elements(stations, elements, duration, begin, end, label):
                             series[t] = v["value"]
     print(f"  {label}: {len(chunks)} requests, {len(out)} sites with data, {failed} sites in failed requests", flush=True)
     return out
+
+
+def load_cache(name, step_hours):
+    """Return (series {trip: {code: {datetime: value}}}, full_at datetime) or (None, None)."""
+    try:
+        raw = json.loads(gzip.decompress((CACHE_DIR / f"{name}.json.gz").read_bytes()))
+    except Exception:  # noqa: BLE001
+        return None, None
+    step = timedelta(hours=step_hours)
+    data = {trip: {code: {EPOCH + int(k) * step: v for k, v in vals.items()} for code, vals in codes.items()}
+            for trip, codes in raw.get("data", {}).items()}
+    return data, datetime.fromisoformat(raw["full_at"])
+
+
+def save_cache(name, data, full_at, step_hours):
+    step = step_hours * 3600
+    out = {trip: {code: {str(int((t - EPOCH).total_seconds() // step)): v for t, v in vals.items()}
+                  for code, vals in codes.items() if vals} for trip, codes in data.items()}
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    (CACHE_DIR / f"{name}.json.gz").write_bytes(gzip.compress(json.dumps(
+        {"full_at": full_at.isoformat(), "data": out}, separators=(",", ":")).encode(), 6))
+
+
+def merge_series(old, new, oldest):
+    """New values win; anything older than `oldest` is dropped."""
+    merged = {}
+    for trip in set(old) | set(new):
+        codes = {}
+        for code in set(old.get(trip, {})) | set(new.get(trip, {})):
+            vals = {t: v for t, v in (old.get(trip, {}).get(code) or {}).items() if t >= oldest}
+            vals.update({t: v for t, v in (new.get(trip, {}).get(code) or {}).items() if t >= oldest})
+            if vals:
+                codes[code] = vals
+        if codes:
+            merged[trip] = codes
+    return merged
 
 
 def syn_get(endpoint: str, params: dict, tries: int = 3):
@@ -338,14 +382,31 @@ def main(out_dir: str) -> int:
         return 1
 
     # Ranges are interpreted in each station's local standard time; pad generously.
-    h_begin = (utc_now - timedelta(days=HOURLY_DAYS, hours=12)).strftime("%Y-%m-%d %H:%M")
-    h_end = (utc_now + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
     today = utc_now.date()
-    d_begin = (today - timedelta(days=DAILY_DAYS)).strftime("%Y-%m-%d")
+    c_hourly, full_h = load_cache("nrcs_hourly", 1)
+    c_daily, full_d = load_cache("nrcs_daily", 24)
+    c_syn, full_s = load_cache("syn_hourly", 1)
+    full = (c_hourly is None or c_daily is None or full_h is None
+            or utc_now - full_h > timedelta(days=FULL_REFRESH_DAYS))
+    print(f"Cache: {'full download' if full else f'incremental (last full download {full_h:%Y-%m-%d %H:%M} UTC)'}", flush=True)
+    h_days, d_days = (HOURLY_DAYS, DAILY_DAYS) if full else (3, 10)
+    h_begin = (utc_now - timedelta(days=h_days, hours=12)).strftime("%Y-%m-%d %H:%M")
+    h_end = (utc_now + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
+    d_begin = (today - timedelta(days=d_days)).strftime("%Y-%m-%d")
     d_end = today.strftime("%Y-%m-%d")
 
     hourly = fetch_elements(stations, ["SNWD", "WTEQ", "TOBS", "WSPDV", "WDIRV", "WSPD", "WDIR", "PREC"], "HOURLY", h_begin, h_end, "hourly")
     daily = fetch_elements(stations, ["SNWD", "WTEQ", "TAVG", "WSPDV", "WDIRV", "PREC"], "DAILY", d_begin, d_end, "daily")
+    oldest_h = utc_now - timedelta(days=HOURLY_DAYS + 1)
+    oldest_d = datetime.combine(today - timedelta(days=DAILY_DAYS + 1), datetime.min.time())
+    if not full:
+        hourly = merge_series(c_hourly, hourly, oldest_h)
+        daily = merge_series(c_daily, daily, oldest_d)
+    try:
+        save_cache("nrcs_hourly", hourly, utc_now if full else full_h, 1)
+        save_cache("nrcs_daily", daily, utc_now if full else full_d, 24)
+    except Exception as e:  # noqa: BLE001
+        print(f"Cache: could not save NRCS cache: {e}", flush=True)
     # Hourly wind: prefer the hour's average (WSPDV/WDIRV), else the observed value (WSPD/WDIR)
     for sr in hourly.values():
         for avg, obs in (("WSPDV", "WSPD"), ("WDIRV", "WDIR")):
@@ -354,7 +415,16 @@ def main(out_dir: str) -> int:
             if merged:
                 sr[obs] = merged
 
-    syn_stations, syn_hourly = fetch_synoptic(utc_now, HOURLY_DAYS)
+    syn_full = c_syn is None or full_s is None or utc_now - full_s > timedelta(days=FULL_REFRESH_DAYS)
+    syn_stations, syn_hourly = fetch_synoptic(utc_now, HOURLY_DAYS if syn_full else 2)
+    if SYN_TOKEN:
+        # Keep building Synoptic history across runs (the token may only return the last few days)
+        all_syn = merge_series({} if syn_full else c_syn, syn_hourly, oldest_h)
+        try:
+            save_cache("syn_hourly", all_syn, utc_now if syn_full else full_s, 1)
+        except Exception as e:  # noqa: BLE001
+            print(f"Cache: could not save Synoptic cache: {e}", flush=True)
+        syn_hourly = {t: all_syn[t] for t in syn_hourly if t in all_syn}
     # Where a Synoptic site is the same site as an NRCS one (within 0.75 km and 150 ft of elevation),
     # use the NRCS data source. Nearby sites at different elevations (e.g. BSU03 Clear Creek, 380 ft
     # above Bogus Basin) are kept.

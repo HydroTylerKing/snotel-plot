@@ -23,6 +23,10 @@ browser requests. The data file is not committed, so the repo stays small.
 
 Run it by hand from **Actions → Update snow depth and deploy site → Run workflow**.
 
+Each run keeps what it downloaded in the GitHub Actions cache and only asks NRCS for the last 3 days
+of hourly and 10 days of daily data (Synoptic: 2 days). Once a week, or if the cache is missing, it
+downloads everything again, which also picks up corrections to older data.
+
 ## Synoptic sites (optional)
 With a Synoptic Data API token, the job also adds Synoptic stations: BSU01, MRKI1, BSU04, LLFI1 (Pilot Peak) and IDP12 (5 Corners PG), plus
 every active non-SNOTEL station that reports snow depth in the SNOTEL states (WA, OR, CA, ID, MT, WY, UT,

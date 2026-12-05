@@ -43,6 +43,14 @@ jobs:
           # Stamp a build id so links between pages always fetch the newest version
           sed -i "s|<meta name=\"build\" content=\"dev\">|<meta name=\"build\" content=\"${GITHUB_RUN_ID}\">|" _site/index.html _site/plot.html
 
+      # Data downloaded by earlier runs, so each run only asks NRCS and Synoptic for recent data
+      - name: Restore data cache
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: data-cache-${{ github.run_id }}
+          restore-keys: data-cache-
+
       - name: Fetch SNOTEL data from NRCS (and Synoptic sites, if a token is set)
         id: fetch
         continue-on-error: true
@@ -54,6 +62,7 @@ jobs:
           # plus every active non-SNOTEL Synoptic site with snow depth in these states (the SNOTEL states)
           SYNOPTIC_STATES: WA,OR,CA,ID,MT,WY,UT,CO,NV,AZ,NM,SD,AK
         run: python scripts/update_snow_depth.py _site/data
+        # DATA_CACHE defaults to .cache, which the cache step above restores and saves
 
       # If NRCS is down, keep the map working with the last published data.
       # If NRCS is down, keep the site working with the last published map data and station list.
