@@ -176,6 +176,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
           <label><input type="checkbox" value="WTEQ" checked> SWE</label>
           <label><input type="checkbox" value="DEN" checked> Density</label>
           <label><input type="checkbox" value="TEMP" checked> Air temp</label>
+          <label><input type="checkbox" value="WIND" checked> Wind</label>
         </div>
       </div>
     </div>
@@ -201,7 +202,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
   </details>
 
 
-  <p class="foot">Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. Data on this site are refreshed hourly; it keeps 31 days of hourly and 400 days of daily data. Times are station local standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. The dashed line marks the start of the change window. Move the mouse, or tap or drag, across the chart to move the dashed line; the readout gives the hours back, the values then and now, and the change. Long-press the chart to copy the figure. Quality check: a snow depth reading that jumps 3 in or more and comes straight back (within 1 in), or a SWE reading that jumps 0.3 in or more and comes back (within 0.1 in), is marked suspect; a sensor flip-flopping between two values gets every reading in the run marked. A site's highest value that keeps appearing as separate jumps above its other readings is treated as a \u201cno data\u201d code and removed. Favorites are saved in this browser.</p>
+  <p class="foot">Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. Data on this site are refreshed hourly; it keeps 31 days of hourly and 400 days of daily data. Times are station local standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. The dashed line marks the start of the change window. Move the mouse, or tap or drag, across the chart to move the dashed line; the readout gives the hours back, the values then and now, and the change. Long-press the chart to copy the figure. Wind: speed is the height of each point and the V points the way the wind is blowing (downwind), so a north wind points down; the readout gives the direction it comes from. When the points would overlap, they're averaged over equal windows (direction as a vector) and the window is shown on the panel. Quality check: a snow depth reading that jumps 3 in or more and comes straight back (within 1 in), or a SWE reading that jumps 0.3 in or more and comes back (within 0.1 in), is marked suspect; a sensor flip-flopping between two values gets every reading in the run marked. A site's highest value that keeps appearing as separate jumps above its other readings is treated as a \u201cno data\u201d code and removed. Favorites are saved in this browser.</p>
 </div>
 <script>
 {
@@ -218,7 +219,7 @@ const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','
 const sharedUnits={get(){try{const v=localStorage.getItem('snotel:units:shared');return v==='in'||v==='cm'?v:null}catch(e){return null}},
   set(v){try{localStorage.setItem('snotel:units:shared',v)}catch(e){}}};
 const DEFAULT_SITE='978:ID:SNTL';
-const ALL_PANELS=['SNWD','WTEQ','DEN','TEMP'];
+const ALL_PANELS=['SNWD','WTEQ','DEN','TEMP','WIND'];
 
 const state = {res:'hourly', units:'imp', site:'', name:'', rows:[], sample:true, panels:[...ALL_PANELS], hover:null, live:false};
 
@@ -258,7 +259,7 @@ function parseCSV(text){
   }
   if(!header) throw new Error('No header row found.');
   const find=re=>header.findIndex(h=>re.test(h));
-  const iT=find(/^date|time/i), iD=find(/snow depth/i), iW=find(/water equivalent/i), iA=find(/air temp/i);
+  const iT=find(/^date|time/i), iD=find(/snow depth/i), iW=find(/water equivalent/i), iA=find(/air temp/i), iS=find(/wind speed/i), iR=find(/wind direction/i);
   if(iT<0||(iD<0&&iW<0&&iA<0)) throw new Error('Could not find Date, Snow Depth, SWE or Air Temperature columns.');
   const units={depthCm:iD>=0&&/\(cm\)/i.test(header[iD]), sweCm:iW>=0&&/\(cm\)|\(mm\)/i.test(header[iW]), mm:iW>=0&&/\(mm\)/i.test(header[iW]), tempC:iA>=0&&/degC|°C|\(C\)/i.test(header[iA])};
   const out=rows.map(c=>{
@@ -266,7 +267,8 @@ function parseCSV(text){
     if(d!=null&&units.depthCm) d/=2.54;
     if(w!=null&&units.sweCm) w/=units.mm?25.4:2.54;
     if(a!=null&&units.tempC) a=a*9/5+32;
-    return {t:parseTime(c[iT]),SNWD:d,WTEQ:w,TEMP:a};
+    let ws=iS>=0?num(c[iS]):null; if(ws!=null&&/m\/s/i.test(header[iS])) ws*=2.23694;
+    return {t:parseTime(c[iT]),SNWD:d,WTEQ:w,TEMP:a,WIND:ws,WDIR:iR>=0?num(c[iR]):null};
   }).filter(r=>Number.isFinite(r.t));
   return {name, rows:out};
 }
@@ -278,11 +280,11 @@ function parseJSON(text){
   const map=new Map();
   for(const el of st.data){
     const code=el.stationElement&&el.stationElement.elementCode;
-    const key=code==='SNWD'?'SNWD':code==='WTEQ'?'WTEQ':/^T(OBS|AVG)$/.test(code)?'TEMP':null;
+    const key=code==='SNWD'?'SNWD':code==='WTEQ'?'WTEQ':/^T(OBS|AVG)$/.test(code)?'TEMP':/^WSPDV?$/.test(code)?'WIND':/^WDIRV?$/.test(code)?'WDIR':null;
     if(!key) continue;
     for(const v of el.values||[]){
       const t=parseTime(v.date); if(!Number.isFinite(t)) continue;
-      if(!map.has(t)) map.set(t,{t,SNWD:null,WTEQ:null,TEMP:null});
+      if(!map.has(t)) map.set(t,{t,SNWD:null,WTEQ:null,TEMP:null,WIND:null,WDIR:null});
       const r=map.get(t); if(r[key]==null) r[key]=num(v.value);
     }
   }
@@ -344,7 +346,7 @@ function fromSiteFile(f, hourly, d0, d1){
   const rows=[];
   for(let i=0;i<b.d.length;i++){
     const t=t0+i*step; if(t<lo||t>hi) continue;
-    rows.push({t,SNWD:b.d[i],WTEQ:b.w[i],TEMP:b.a[i]});
+    rows.push({t,SNWD:b.d[i],WTEQ:b.w[i],TEMP:b.a[i],WIND:b.s?b.s[i]:null,WDIR:b.r?b.r[i]:null});
   }
   while(rows.length&&rows[rows.length-1].SNWD==null&&rows[rows.length-1].WTEQ==null&&rows[rows.length-1].TEMP==null) rows.pop();
   return {rows, covered:lo>=t0, first:t0, generated:f.generated};
@@ -420,7 +422,7 @@ function viewParams(){
   const t=currentSite(); if(t) p.set('site',t);
   p.set('res',state.res); p.set('start',$('d0').value); p.set('end',$('d1').value);
   p.set('chg',$('chg').value||'24'); p.set('min',$('mind').value||'2'); p.set('units',state.units);
-  p.set('panels',state.panels.join(','));
+  p.set('panels',(state.panels.includes('WIND')?state.panels:[...state.panels,'NOWIND']).join(','));
   return p;
 }
 function shareUrl(){ return location.href.split(/[?#]/)[0]+'?'+viewParams().toString() }
@@ -433,7 +435,7 @@ function applyParams(p){
   if(okDate(p.get('end'))) $('d1').value=p.get('end');
   if(+p.get('chg')>0) $('chg').value=+p.get('chg');
   if(p.get('min')!=null&&+p.get('min')>=0) $('mind').value=+p.get('min');
-  if(p.get('panels')!=null){const v=p.get('panels').split(',').filter(x=>ALL_PANELS.includes(x)); state.panels=v}
+  if(p.get('panels')!=null){const raw=p.get('panels').split(','), v=raw.filter(x=>ALL_PANELS.includes(x)); if(!raw.includes('NOWIND')&&!v.includes('WIND')) v.push('WIND'); state.panels=v}
   return normSite(p.get('site'));
 }
 // Paperclip: copy a link that reopens this exact view
@@ -482,7 +484,7 @@ async function liveLoad(){
   }
   // Older than this site keeps: ask NRCS directly (works only if NRCS allows browser requests)
   try{
-    const url=`${API}/data?stationTriplets=${encodeURIComponent(trip)}&elements=SNWD,WTEQ,${hourly?'TOBS':'TAVG'}&duration=${hourly?'HOURLY':'DAILY'}&beginDate=${encodeURIComponent(d0+' 00:00')}&endDate=${encodeURIComponent(d1+' 23:59')}`;
+    const url=`${API}/data?stationTriplets=${encodeURIComponent(trip)}&elements=SNWD,WTEQ,${hourly?'TOBS':'TAVG'},WSPDV,WDIRV&duration=${hourly?'HOURLY':'DAILY'}&beginDate=${encodeURIComponent(d0+' 00:00')}&endDate=${encodeURIComponent(d1+' 23:59')}`;
     const text=await getText(url);
     if(seq!==loadSeq) return;
     if(ingest(text, label, trip, $('liveMsg'))) return;
@@ -519,7 +521,7 @@ async function refreshNow(){
   const seq=++loadSeq; setMsg('liveMsg','','Getting the latest readings from NRCS…');
   updateLink(); syncUrl();
   try{
-    const url=`${API}/data?stationTriplets=${encodeURIComponent(trip)}&elements=SNWD,WTEQ,${hourly?'TOBS':'TAVG'}&duration=${hourly?'HOURLY':'DAILY'}&beginDate=${encodeURIComponent(d0+' 00:00')}&endDate=${encodeURIComponent(d1+' 23:59')}`;
+    const url=`${API}/data?stationTriplets=${encodeURIComponent(trip)}&elements=SNWD,WTEQ,${hourly?'TOBS':'TAVG'},WSPDV,WDIRV&duration=${hourly?'HOURLY':'DAILY'}&beginDate=${encodeURIComponent(d0+' 00:00')}&endDate=${encodeURIComponent(d1+' 23:59')}`;
     const text=await getText(url);
     if(seq!==loadSeq) return;
     if(ingest(text, siteName(trip)||trip, trip, $('liveMsg'))){
@@ -537,7 +539,7 @@ function nrcsLink(){
   const s=currentSite(), d0=$('d0').value, d1=$('d1').value;
   if(!s||!d0||!d1||isSyn(s)) return null;
   const temp=state.res==='hourly'?'TOBS':'TAVG';
-  return `https://wcc.sc.egov.usda.gov/reportGenerator/view_csv/customSingleStationReport/${state.res}/start_of_period/${s}%7Cid=%22%22%7Cname/${d0},${d1}/SNWD::value,WTEQ::value,${temp}::value`;
+  return `https://wcc.sc.egov.usda.gov/reportGenerator/view_csv/customSingleStationReport/${state.res}/start_of_period/${s}%7Cid=%22%22%7Cname/${d0},${d1}/SNWD::value,WTEQ::value,${temp}::value,WSPDV::value,WDIRV::value`;
 }
 function updateLink(){
   const a=$('open'), url=nrcsLink();
@@ -553,7 +555,8 @@ function derived(){
     const d=r.SNWD!=null&&r.SNWD>=0?r.SNWD:null, w=r.WTEQ!=null&&r.WTEQ>=0?r.WTEQ:null;
     let den=(d!=null&&w!=null&&d>=minIn&&w>0)?100*w/d:null; if(den!=null&&den>100) den=null;
     return {t:r.t, SNWD:d==null?null:met?d*2.54:d, WTEQ:w==null?null:met?w*25.4:w, DEN:den,
-            TEMP:r.TEMP==null?null:met?(r.TEMP-32)*5/9:r.TEMP};
+            TEMP:r.TEMP==null?null:met?(r.TEMP-32)*5/9:r.TEMP,
+            WIND:r.WIND==null||r.WIND<0?null:met?r.WIND*0.44704:r.WIND, WDIR:r.WDIR==null?null:((r.WDIR%360)+360)%360};
   });
 }
 
@@ -608,6 +611,44 @@ function qaFlags(raw){
   return {SNWD,WTEQ,DEN,nD:count(SNWD),nW:count(WTEQ)};
 }
 
+// ---------- wind: speed as points, direction as a rotated V ----------
+// The V points the way the air is moving (downwind): a north wind (from 0°) points down.
+// When symbols would run into each other, consecutive readings are averaged in equal windows
+// (speed: mean; direction: speed-weighted vector mean) and the window is labelled.
+const COMPASS=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const compass=d=>COMPASS[Math.round(((d%360)+360)%360/22.5)%16];
+function windPoints(rows,X,pw,med){
+  const pts=rows.filter(r=>r.WIND!=null).map(r=>({t:r.t,v:r.WIND,d:r.WDIR}));
+  if(pts.length<2) return {pts,win:1};
+  const SP=11, slots=Math.max(4,Math.floor(pw/SP));
+  let minGap=Infinity; for(let i=1;i<pts.length;i++) minGap=Math.min(minGap,X(pts[i].t)-X(pts[i-1].t));
+  if(pts.length<=slots&&minGap>=SP*0.8) return {pts,win:1};
+  const win=Math.ceil(pts.length/slots), out=[];
+  for(let i=0;i<pts.length;i+=win){
+    const g=pts.slice(i,i+win); let sv=0,u=0,v=0,nd=0;
+    for(const p of g){ sv+=p.v; if(p.d!=null){ const w=p.v||0.01; u+=Math.sin(p.d*Math.PI/180)*w; v+=Math.cos(p.d*Math.PI/180)*w; nd++ } }
+    out.push({t:g.reduce((a,p)=>a+p.t,0)/g.length, v:sv/g.length, d:nd?((Math.atan2(u,v)*180/Math.PI)+360)%360:null});
+  }
+  return {pts:out,win};
+}
+function windSymbols(rows,X,Y,pw,mL,y0,med){
+  const {pts,win}=windPoints(rows,X,pw,med);
+  let s='';
+  for(const p of pts){
+    const x=X(p.t).toFixed(1), y=Y(p.v).toFixed(1);
+    if(p.d==null){ s+=`<circle cx="${x}" cy="${y}" r="2" fill="var(--trace)"/>`; continue }
+    const to=(p.d+180)%360;   // downwind
+    s+=`<path d="M-4,3.5 L0,-4.5 L4,3.5" transform="translate(${x} ${y}) rotate(${to.toFixed(0)})" fill="none" stroke="var(--trace)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  if(win>1){
+    const hrs=Math.round(win*med/3600e3), lab=hrs>=48&&hrs%24===0?`${hrs/24}-day average`:`${hrs}-hr average`;
+    s+=`<text x="${mL+pw}" y="${y0-6}" text-anchor="end" font-size="11.5" fill="var(--mute)">${lab}</text>`;
+  }
+  geoWindNote=win>1;
+  return s;
+}
+let geoWindNote=false;
+
 // ---------- chart ----------
 function niceTicks(lo,hi,n){
   if(!(hi>lo)){hi=lo+1;lo=lo-1}
@@ -638,9 +679,11 @@ function render(){
   const rows=derived(), met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F';
   const qa=qaFlags(state.rows);
   const noSwe=rows.length&&rows.every(r=>r.WTEQ==null);   // depth-only sites: no SWE or density panels
-  const keys=['SNWD','WTEQ','DEN','TEMP'].filter(k=>state.panels.includes(k)&&!(noSwe&&(k==='WTEQ'||k==='DEN')));
+  const hasWind=rows.some(r=>r.WIND!=null);   // only sites that measure wind get the wind panel
+  const keys=['SNWD','WTEQ','DEN','TEMP','WIND'].filter(k=>state.panels.includes(k)&&!(noSwe&&(k==='WTEQ'||k==='DEN'))&&(k!=='WIND'||hasWind));
   const su=met?'mm':'in';
-  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`};
+  const wu=met?'m/s':'mph';
+  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`,WIND:`Wind [${wu}]`};
   const site=state.sample?'Sample site':(state.name||state.site||'SNOTEL site');
   $('ctitle').textContent=`Site: ${site}${state.site&&state.name&&!state.sample?` (${state.site})`:''}`;
   $('sampleNote').hidden=!state.sample;
@@ -664,6 +707,7 @@ function render(){
     if(k==='TEMP'){lo=Math.min(lo,cold);hi=Math.max(hi,freeze)}
     const pd=(hi-lo)*0.08||1; lo-=pd; hi+=pd;
     if((k==='SNWD'||k==='WTEQ'||k==='DEN')&&lo<0&&Math.min(...vals,0)>=0) lo=0;
+    if(k==='WIND'){lo=0; hi=Math.max(1,...vals)*1.15}
     const Y=v=>y1-(v-lo)/(hi-lo)*ph;
     panels.push({k,y0,y1,Y});
     s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${ph}" fill="var(--panel)"/>`;
@@ -674,6 +718,7 @@ function render(){
     for(const v of niceTicks(lo,hi,narrow?3:4)){const y=Y(v);s+=`<line x1="${mL}" x2="${mL+pw}" y1="${y}" y2="${y}" stroke="var(--grid)" opacity="${k==='TEMP'?.6:1}"/><text x="${mL-6}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--mute)">${+v.toFixed(2)}</text>`}
     for(const t of tt.ticks){const x=X(t);s+=`<line x1="${x}" x2="${x}" y1="${y0}" y2="${y1}" stroke="var(--grid)" opacity="${k==='TEMP'?.6:1}"/><text x="${x}" y="${y1+16}" text-anchor="middle" font-size="12" fill="var(--mute)">${esc(tt.fmt(t))}</text>`}
     if(k==='TEMP'){const y=Y(freeze);if(y>=y0&&y<=y1)s+=`<line x1="${mL}" x2="${mL+pw}" y1="${y}" y2="${y}" stroke="var(--freeze)" stroke-width="2"/>`}
+    if(k==='WIND'){ s+=windSymbols(rows,X,Y,pw,mL,y0,med); s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${ph}" fill="none" stroke="var(--mute)" stroke-width="1"/><text transform="translate(14 ${(y0+y1)/2}) rotate(-90)" text-anchor="middle" font-size="13" fill="var(--ink)">${esc(label[k])}</text>`; return }
     let d='',pen=false,prev=null;
     for(const r of rows){
       const v=r[k];
@@ -688,7 +733,7 @@ function render(){
   });
   s+=`<g id="hov"></g>`;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.style.height=H+'px'; svg.innerHTML=s;
-  geo={rows,X,xa,xb,mL,pw,panels,H,lu,tu,su,qa};
+  geo={rows,X,xa,xb,mL,pw,panels,H,lu,tu,su,qa,wu};
   showQa(qa,keys);
   drawHover(); scheduleFigure(); if(typeof updateSummary==='function') updateSummary();
 }
@@ -742,9 +787,15 @@ function drawHover(){
   g.innerHTML=s;
   // readout
   const lu=geo.lu, tu=geo.tu, su=geo.su;
-  const spec={SNWD:['Depth',0,' '+lu],WTEQ:['SWE',su==='mm'?0:1,' '+su],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+tu]};
+  const spec={SNWD:['Depth',0,' '+lu],WTEQ:['SWE',su==='mm'?0:1,' '+su],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+tu],WIND:['Wind',1,' '+geo.wu]};
   const keys=geo.panels.map(p=>p.k);
   const parts=keys.map(k=>{
+    if(k==='WIND'){
+      const a=valNear(rows,iRef,'WIND',-1), b=valNear(rows,iEnd,'WIND',-1);
+      if(!a||!b) return `<span>Wind: –</span>`;
+      const f=(x)=>`${(+x.v.toFixed(1)).toLocaleString()} ${geo.wu}${rows[x.i].WDIR!=null?' from '+compass(rows[x.i].WDIR):''}`;
+      return `<span>Wind: ${f(a)} → ${f(b)}</span>`;
+    }
     const [name,dg,u]=spec[k], a=valNear(rows,iRef,k,-1), b=valNear(rows,iEnd,k,-1);
     if(!a||!b) return `<span>${name}: –</span>`;
     const ch=b.v-a.v, r=v=>(+v.toFixed(dg)).toLocaleString(undefined,{minimumFractionDigits:dg,maximumFractionDigits:dg});
@@ -774,8 +825,8 @@ function fmtISO(t){const d=new Date(t);return `${d.getUTCFullYear()}-${pad(d.get
 async function copyCSV(){
   const rows=derived(), met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F', f=v=>v==null?'':(+v.toFixed(2));
   const qa=qaFlags(state.rows);
-  const csv=[`time_local_standard,snow_depth_${lu},swe_${met?'mm':'in'},density_pct,air_temp_${tu},snow_depth_qc,swe_qc`]
-    .concat(rows.map((r,i)=>[fmtISO(r.t),f(r.SNWD),f(r.WTEQ),f(r.DEN),f(r.TEMP),(state.removedFlags&&state.removedFlags.SNWD[i])?'removed (no-data code)':qa.SNWD[i]?'suspect':'',(state.removedFlags&&state.removedFlags.WTEQ[i])?'removed (no-data code)':qa.WTEQ[i]?'suspect':''].join(','))).join('\n');
+  const csv=[`time_local_standard,snow_depth_${lu},swe_${met?'mm':'in'},density_pct,air_temp_${tu},snow_depth_qc,swe_qc,wind_speed_${met?'m_s':'mph'},wind_from_deg`]
+    .concat(rows.map((r,i)=>[fmtISO(r.t),f(r.SNWD),f(r.WTEQ),f(r.DEN),f(r.TEMP),(state.removedFlags&&state.removedFlags.SNWD[i])?'removed (no-data code)':qa.SNWD[i]?'suspect':'',(state.removedFlags&&state.removedFlags.WTEQ[i])?'removed (no-data code)':qa.WTEQ[i]?'suspect':'',f(r.WIND),r.WDIR==null?'':Math.round(r.WDIR)].join(','))).join('\n');
   try{await navigator.clipboard.writeText(csv);setMsg('copyMsg','ok',`Copied ${rows.length.toLocaleString()} rows.`)}
   catch(e){setMsg('copyMsg','err','Copy was blocked by the browser.')}
 }
