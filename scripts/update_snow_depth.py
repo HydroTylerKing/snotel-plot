@@ -178,6 +178,9 @@ def fetch_synoptic(utc_now, hourly_days):
                 meta[st["STID"]] = st
     except Exception as e:  # noqa: BLE001
         print(f"Synoptic: station list failed: {e}", flush=True)
+        hint = (" The token was rejected: make sure the secret holds a token (not the API key) and that "
+                "your Synoptic account has Weather API access.") if "401" in str(e) or "-1" in str(e) else ""
+        print(f"::warning title=Synoptic sites skipped::Synoptic request failed ({e}).{hint}", flush=True)
         return [], {}
     print(f"Synoptic: {len(meta)} stations ({', '.join(sorted(meta))[:300]})", flush=True)
 
@@ -232,6 +235,8 @@ def fetch_synoptic(utc_now, hourly_days):
                 "net": str(m.get("MNET_ID") or ""),
             })
     print(f"Synoptic: {len(stations)} stations with snow depth, SWE or temperature data; {failed} in failed requests", flush=True)
+    if failed:
+        print(f"::warning title=Some Synoptic sites skipped::{failed} Synoptic stations were in failed requests this run.", flush=True)
     return stations, hourly
 
 
