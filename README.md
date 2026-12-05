@@ -24,7 +24,7 @@ browser requests. The data file is not committed, so the repo stays small.
 Run it by hand from **Actions → Update snow depth and deploy site → Run workflow**.
 
 ## Synoptic sites (optional)
-With a Synoptic Data API token, the job also adds Synoptic stations: BSU01, MRKI1 and BSU04, plus
+With a Synoptic Data API token, the job also adds Synoptic stations: BSU01, MRKI1, BSU04 and LLFI1 (Pilot Peak), plus
 every active non-SNOTEL station that reports snow depth in the SNOTEL states (WA, OR, CA, ID, MT, WY, UT,
 CO, NV, AZ, NM, SD, AK) (31 days of hourly snow depth, SWE and
 air temperature). Stations within 500 m of each other are merged (the one reporting most is kept), and
