@@ -23,6 +23,21 @@ browser requests. The data file is not committed, so the repo stays small.
 
 Run it by hand from **Actions → Update snow depth and deploy site → Run workflow**.
 
+## Synoptic sites (optional)
+With a Synoptic Data API token, the job also adds Synoptic stations: BSU1, MRKI1 and BSU04, plus
+every active non-SNOTEL Idaho station that reports snow depth (31 days of hourly snow depth, SWE and
+air temperature). They're ringed in purple on the map and marked "Synoptic" in the table and the
+site list. Change the station IDs or states in the workflow's `SYNOPTIC_STIDS` / `SYNOPTIC_STATES`.
+
+1. Get a token: create an account at customer.synopticdata.com (Open Access needs a .edu email)
+   and copy a token from Data Credentials.
+2. In this repo: Settings → Secrets and variables → Actions → New repository secret,
+   name `SYNOPTIC_TOKEN`, paste the token.
+3. Run the workflow (Actions → Update snow depth and deploy site → Run workflow).
+
+The token stays in GitHub's secret store and is never written to the site or the logs. The map's
+refresh button updates SNOTEL sites only; Synoptic sites update with the job.
+
 ## Setup
 Settings → Pages → Build and deployment → Source: **GitHub Actions**.
 

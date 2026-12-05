@@ -185,7 +185,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
   </details>
 
 
-  <p class="foot">Data: USDA NRCS National Water and Climate Center, provisional and subject to revision. Data on this site are refreshed hourly; it keeps 31 days of hourly and 400 days of daily data. Times are station local standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. The dashed line marks the start of the change window. Move the mouse, or tap or drag, across the chart to move the dashed line; the readout gives the hours back, the values then and now, and the change. Long-press the chart to copy the figure. Favorites are saved in this browser.</p>
+  <p class="foot">Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. Data on this site are refreshed hourly; it keeps 31 days of hourly and 400 days of daily data. Times are station local standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. The dashed line marks the start of the change window. Move the mouse, or tap or drag, across the chart to move the dashed line; the readout gives the hours back, the values then and now, and the change. Long-press the chart to copy the figure. Favorites are saved in this browser.</p>
 </div>
 <script>
 {
@@ -275,9 +275,12 @@ function parseJSON(text){
 
 
 function normSite(v){
+  const syn=String(v||'').trim().toUpperCase().match(/^([A-Z0-9]+):([A-Z]{2}):SYN$/);
+  if(syn) return `${syn[1]}:${syn[2]}:SYN`;
   const m=String(v||'').trim().toUpperCase().match(/^(\d+)\s*[:\s-]\s*([A-Z]{2})(?:[:-](SNTL|SNTLT|MSNT))?$/);
   return m?`${m[1]}:${m[2]}:${m[3]||'SNTL'}`:null;
 }
+const isSyn=t=>/:SYN$/.test(t||'');
 function currentSite(){ return state.live ? $('site').value : normSite($('manualSite').value) }
 
 function ingestRows(rows, label, trip, msg, note){
@@ -304,7 +307,7 @@ const siteFiles=new Map();
 function siteFile(trip){
   if(!siteFiles.has(trip)){
     const [num,st]=trip.split(':');
-    siteFiles.set(trip, fetch(`data/sites/${num}_${st}.json`,{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null));
+    siteFiles.set(trip, fetch(`data/sites/${num}_${st}${isSyn(trip)?'_SYN':''}.json`,{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null));
   }
   return siteFiles.get(trip);
 }
@@ -332,7 +335,7 @@ async function loadStations(){
   let list=null;
   try{ // published hourly by the GitHub job, same origin, always readable
     const r=await fetch('data/stations.json',{cache:'no-cache'});
-    if(r.ok){const j=await r.json(); list=(j.stations||[]).map(s=>({t:s.t,n:s.n,s:s.s,e:s.e}))}
+    if(r.ok){const j=await r.json(); list=(j.stations||[]).map(s=>({t:s.t,n:s.n,s:s.s,e:s.e,src:s.src}))}
   }catch(e){}
   if(!list||!list.length){
     const cached=store.get('stations2',null);
@@ -353,7 +356,7 @@ function fillStates(sel){
 }
 function fillSites(stateCode, sel){
   const list=[...stations.values()].filter(s=>s.s===stateCode).sort((a,b)=>a.n.localeCompare(b.n));
-  $('site').innerHTML=list.map(s=>`<option value="${esc(s.t)}"${s.t===sel?' selected':''}>${esc(s.n)}${s.e?` · ${Math.round(s.e).toLocaleString()} ft`:''}</option>`).join('');
+  $('site').innerHTML=list.map(s=>`<option value="${esc(s.t)}"${s.t===sel?' selected':''}>${esc(s.n)}${s.e?` · ${Math.round(s.e).toLocaleString()} ft`:''}${s.src==='syn'?' · Synoptic':''}</option>`).join('');
 }
 function selectSite(t){
   if(state.live){
@@ -442,6 +445,14 @@ async function liveLoad(){
     catch(e){setMsg('liveMsg','err',e.message)}
     return;
   }
+  if(isSyn(trip)){
+    const keepS=hourly?'31 days of hourly':'31 days of daily';
+    if(local&&local.rows.length){
+      try{ingestRows(local.rows,label,trip,$('liveMsg'),`Synoptic sites keep the last ${keepS} data, so the plot starts ${fmtDay(local.first)}.`)}
+      catch(e){setMsg('liveMsg','err',e.message)}
+    } else setMsg('liveMsg','err', local===null?'No data for this Synoptic site yet; it is added by the site\u2019s data job.':`No data for this Synoptic site in that period. Synoptic sites keep the last ${keepS} data.`);
+    return;
+  }
   // Older than this site keeps: ask NRCS directly (works only if NRCS allows browser requests)
   try{
     const url=`${API}/data?stationTriplets=${encodeURIComponent(trip)}&elements=SNWD,WTEQ,${hourly?'TOBS':'TAVG'}&duration=${hourly?'HOURLY':'DAILY'}&beginDate=${encodeURIComponent(d0+' 00:00')}&endDate=${encodeURIComponent(d1+' 23:59')}`;
@@ -464,6 +475,11 @@ async function liveLoad(){
 async function refreshNow(){
   if(!state.live&&!currentSite()) return;
   const trip=currentSite(); if(!trip){setMsg('liveMsg','err','Pick a site.');return}
+  if(isSyn(trip)){
+    siteFiles.clear(); await liveLoad();
+    const m=$('liveMsg'); if(m.className.includes('ok')) m.textContent='Synoptic sites update with the site\u2019s data job (about every 30 minutes); this is its latest. '+m.textContent;
+    return;
+  }
   // If the view ends within the last two days, extend it to today so new readings show
   const today=ymd(new Date()), d1v=$('d1').value;
   if(d1v&&d1v<today&&(new Date(today)-new Date(d1v))/864e5<=2){
@@ -492,14 +508,14 @@ async function refreshNow(){
 }
 function nrcsLink(){
   const s=currentSite(), d0=$('d0').value, d1=$('d1').value;
-  if(!s||!d0||!d1) return null;
+  if(!s||!d0||!d1||isSyn(s)) return null;
   const temp=state.res==='hourly'?'TOBS':'TAVG';
   return `https://wcc.sc.egov.usda.gov/reportGenerator/view_csv/customSingleStationReport/${state.res}/start_of_period/${s}%7Cid=%22%22%7Cname/${d0},${d1}/SNWD::value,WTEQ::value,${temp}::value`;
 }
 function updateLink(){
   const a=$('open'), url=nrcsLink();
   if(url){a.href=url;a.style.opacity=1;$('linkText').textContent=url}
-  else{a.href='#';a.style.opacity=.5;$('linkText').textContent='Choose a site and both dates first.'}
+  else{a.href='#';a.style.opacity=.5;$('linkText').textContent=isSyn(currentSite())?'Synoptic sites come only from this site\u2019s data job, so there is no NRCS page to paste from.':'Choose a site and both dates first.'}
 }
 
 // ---------- derived data ----------
@@ -773,7 +789,7 @@ function figureCanvas(){
       });
       g.drawImage(img,0,head,W,H);
       g.fillStyle=mute; g.font='11px Helvetica, Arial, sans-serif';
-      g.fillText('Data: USDA NRCS SNOTEL (provisional) · '+location.host+location.pathname,10,H+head+16);
+      g.fillText((isSyn(state.site)?'Data: Synoptic Data PBC (provisional) · ':'Data: USDA NRCS SNOTEL (provisional) · ')+location.host+location.pathname,10,H+head+16);
       resolve(c);
     };
     img.onerror=()=>reject(new Error('render failed'));

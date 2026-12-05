@@ -43,9 +43,15 @@ jobs:
           # Stamp a build id so links between pages always fetch the newest version
           sed -i "s|<meta name=\"build\" content=\"dev\">|<meta name=\"build\" content=\"${GITHUB_RUN_ID}\">|" _site/index.html _site/plot.html
 
-      - name: Fetch SNOTEL data from NRCS
+      - name: Fetch SNOTEL data from NRCS (and Synoptic sites, if a token is set)
         id: fetch
         continue-on-error: true
+        env:
+          # Add your Synoptic API token under Settings > Secrets and variables > Actions as SYNOPTIC_TOKEN.
+          # Without it, Synoptic sites are skipped and everything else works as before.
+          SYNOPTIC_TOKEN: ${{ secrets.SYNOPTIC_TOKEN }}
+          SYNOPTIC_STIDS: BSU1,MRKI1,BSU04     # always included
+          SYNOPTIC_STATES: ID                  # plus every active non-SNOTEL site with snow depth in these states
         run: python scripts/update_snow_depth.py _site/data
 
       # If NRCS is down, keep the map working with the last published data.

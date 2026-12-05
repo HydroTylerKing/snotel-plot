@@ -47,6 +47,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 #tbl th.n{text-align:right}
 #tbl tbody tr:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 #tbl td .st{color:var(--mute);font-size:12px}
+#tbl td .syn{color:#7a45ad;font-weight:600}
 nav{display:flex;gap:14px;font-size:16px;line-height:20px;-webkit-font-smoothing:antialiased}
 nav a{color:var(--accent);text-decoration:none;font-weight:600;min-height:32px;display:inline-flex;align-items:center}
 nav a[aria-current]{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
@@ -89,6 +90,9 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .lgnote{display:flex;justify-content:space-between;font-size:11px;color:var(--mute)}
 .lgnd{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:11px;color:var(--mute)}
 .lgnd i{width:11px;height:11px;border-radius:50%;border:1.3px solid #8a8f94;display:inline-block}
+.leaflet-control-attribution{font-size:10px;line-height:1.3}
+@media(max-width:600px){.leaflet-bottom.leaflet-left{bottom:32px}}
+.lgnd i.synring{border:2.6px solid #5b2a86;background:#e2e2e2;width:13px;height:13px}
 @media(prefers-reduced-motion:reduce){.lgtoggle .chev{transition:none}}
 .lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
 .lists h2{font-size:17px;margin:0 0 8px}
@@ -175,7 +179,7 @@ tbody tr{cursor:pointer}
     </table>
   </div>
   <p class="foot" id="updated"></p>
-  <p class="foot">Data: USDA NRCS SNOTEL hourly snow depth, provisional, updated about every 30 minutes. Change = latest reading minus the reading the chosen number of hours earlier. Hourly depth sensors are noisy by an inch or two; smoothing helps. Colors run continuously from red (loss) through grey to blue (gain), maxing out at ±12 in. Hollow grey dots have no reading in the last 3 hours or at the start of the window.</p>
+  <p class="foot">Data: USDA NRCS SNOTEL hourly snow depth, plus Synoptic Data PBC sites (ringed in purple) where available; all provisional, updated about every 30 minutes. Change = latest reading minus the reading the chosen number of hours earlier. Hourly depth sensors are noisy by an inch or two; smoothing helps. Colors run continuously from red (loss) through grey to blue (gain), maxing out at ±12 in. The refresh button updates SNOTEL sites; Synoptic sites update with the site's data job. Hollow grey dots have no reading in the last 3 hours or at the start of the window.</p>
 </aside>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
@@ -254,16 +258,18 @@ function draw(){
     let m;
     if(!c){
       noData++;
-      m=L.circleMarker([st.lat,st.lon],{radius:4,color:'#8a8f94',weight:1.2,fillOpacity:0,opacity:.8});
+      m=L.circleMarker([st.lat,st.lon],{radius:4,color:st.src==='syn'?'#5b2a86':'#8a8f94',weight:1.2,fillOpacity:0,opacity:.8});
     }else{
       const big=Math.abs(c.ch)>=6;
-      m=L.circleMarker([st.lat,st.lon],{radius:big?8:6.5,color:'#222',weight:.7,fillColor:colorOf(c.ch),fillOpacity:.92});
+      const syn=st.src==='syn';
+      m=L.circleMarker([st.lat,st.lon],{radius:big?8:(syn?7:6.5),color:syn?'#5b2a86':'#222',weight:syn?2.6:.7,fillColor:colorOf(c.ch),fillOpacity:.92});
       rows.push({st,c});
     }
     const body=c
       ?`${opt.hours}-hr change: <b>${fmtCh(c.ch)}</b><br>Depth now: ${fmtD(c.now)} (was ${fmtD(c.then)})<br><span style="color:#5b6670">As of ${esc(fmtLocal(timeAt(c.iEnd)))}</span>`
       :`<span style="color:#5b6670">No recent reading for this window.</span>`;
-    m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${esc(st.t)}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br>${body}<br><a href="${esc(plotLink(st))}">Plot this site →</a>`);
+    const idLabel=st.src==='syn'?`Synoptic ${esc(st.t.split(':')[0])}`:`SNOTEL ${esc(st.t)}`;
+    m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${idLabel}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br>${body}<br><a href="${esc(plotLink(st))}">Plot this site →</a>`);
     m.bindTooltip(`${st.n}${c?': '+fmtCh(c.ch):''}`,{direction:'top',offset:[0,-6]});
     m.addTo(layer); markers.set(st.t,m);
   }
@@ -285,12 +291,12 @@ function drawTable(){
     const c=change(s);
     if(!c){noData++;continue}
     if(opt.hideZero&&c.now<=0&&c.then<=0) continue;
-    rows.push({t:s.t,n:s.n,s:s.s,e:s.e??-1,ch:c.ch,now:c.now,then:c.then});
+    rows.push({t:s.t,n:s.n,s:s.s,src:s.src,e:s.e??-1,ch:c.ch,now:c.now,then:c.then});
   }
   const k=tsort.k, d=tsort.dir;
   rows.sort((a,b)=>k==='n'?d*a.n.localeCompare(b.n):d*((a[k]??-1e9)-(b[k]??-1e9))||a.n.localeCompare(b.n));
   for(const th of $('tbl').querySelectorAll('th')){const bk=th.querySelector('button').dataset.k; th.setAttribute('aria-sort',bk===k?(d>0?'ascending':'descending'):'none')}
-  $('tbody').innerHTML=rows.length?rows.map(r=>`<tr data-t="${esc(r.t)}"><td><button type="button" class="go" data-t="${esc(r.t)}">${esc(r.n)}</button> <span class="st">${esc(r.s)}</span></td><td class="n">${fmtCh(r.ch)}</td><td class="n">${fmtD(r.now)}</td><td class="n">${r.e>=0?r.e.toLocaleString():'–'}</td></tr>`).join('')
+  $('tbody').innerHTML=rows.length?rows.map(r=>`<tr data-t="${esc(r.t)}"><td><button type="button" class="go" data-t="${esc(r.t)}">${esc(r.n)}</button> <span class="st">${esc(r.s)}${r.src==='syn'?' · <span class="syn">Synoptic</span>':''}</span></td><td class="n">${fmtCh(r.ch)}</td><td class="n">${fmtD(r.now)}</td><td class="n">${r.e>=0?r.e.toLocaleString():'–'}</td></tr>`).join('')
     :'<tr><td colspan="4" style="color:var(--mute)">No sites with readings for this window.</td></tr>';
   $('tState').value=st||'';
   $('sheetTitle').textContent=`${opt.hours}-hr change · ${rows.length} site${rows.length===1?'':'s'}`;
@@ -335,7 +341,7 @@ function drawLegend(){
   legend=L.control({position:'bottomleft'});
   legend.onAdd=()=>{
     const d=L.DomUtil.create('div','legend'); L.DomEvent.disableClickPropagation(d);
-    const open=store.get('legendOpen',true), u=opt.units, k=u==='cm'?2.54:1;
+    const open=store.get('legendOpen',true), u=opt.units, k=u==='cm'?2.54:1, hasSyn=!!(DATA&&DATA.stations.some(x=>x.src==='syn'));
     const ticks=[-12,-6,0,6,12].map(v=>{const n=Math.round(v*k);return `<span style="left:${(v+RAMP_MAX)/(2*RAMP_MAX)*100}%">${n>0?'+'+n:n<0?'−'+Math.abs(n):'0'}</span>`}).join('');
     d.innerHTML=`<button type="button" class="lgtoggle" aria-expanded="${open}"><span>${opt.hours}-hr change (${u})</span><span class="chev" aria-hidden="true">▾</span></button>
       <div class="lgbody"${open?'':' hidden'}>
@@ -343,6 +349,7 @@ function drawLegend(){
         <div class="ticks">${ticks}</div>
         <div class="lgnote"><span>loss</span><span>gain</span></div>
         <div class="lgnd"><i></i>no recent data</div>
+        ${hasSyn?'<div class="lgnd"><i class="synring"></i>Synoptic site</div>':''}
       </div>`;
     d.querySelector('.lgtoggle').addEventListener('click',()=>{
       const body=d.querySelector('.lgbody'), now=body.hidden; body.hidden=!now;
@@ -517,7 +524,8 @@ async function refreshLive(auto){
     const oldStart=Date.parse(DATA.start), shift=Math.round((start-oldStart)/3600e3);
     const sts=DATA.stations.map(s=>{const d=new Array(n).fill(null); for(let i=0;i<n;i++){const j=i+shift; if(j>=0&&j<s.d.length) d[i]=s.d[j]} return {...s,d}});
     const byT=new Map(sts.map(s=>[s.t,s]));
-    const BATCH=40, chunks=[]; for(let i=0;i<sts.length;i+=BATCH) chunks.push(sts.slice(i,i+BATCH));
+    const nrcs=sts.filter(s=>s.src!=='syn');   // Synoptic sites need the job's token; they keep their data
+    const BATCH=40, chunks=[]; for(let i=0;i<nrcs.length;i+=BATCH) chunks.push(nrcs.slice(i,i+BATCH));
     const begin=isoMin(start-12*3600e3), end=isoMin(now+3600e3);
     let done=0, failed=0;
     const one=async chunk=>{

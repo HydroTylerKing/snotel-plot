@@ -7,6 +7,11 @@ Writes, under the output folder (default: data/):
   sites/<num>_<ST>.json per-site hourly (last 31 days) and daily (last 400 days) snow depth,
                         SWE and air temperature, in station local standard time (index.html)
 
+Optional Synoptic Data sites: when the SYNOPTIC_TOKEN environment variable is set (a GitHub
+secret), the job also adds Synoptic stations that report snow depth: the IDs in SYNOPTIC_STIDS
+plus every active non-SNOTEL station in SYNOPTIC_STATES. They get 31 days of hourly data (daily
+values are averaged from it). The token is never printed.
+
 Usage: python scripts/update_snow_depth.py [output_folder]
 Only the Python standard library is needed.
 """
@@ -30,6 +35,13 @@ DAILY_DAYS = 400      # per-site daily history
 BATCH = 40            # stations per data request
 WORKERS = 4           # parallel requests (kept small to be polite to NRCS)
 UA = "snotel-plot (github.com/HydroTylerKing/snotel-plot)"
+
+SYN_API = os.environ.get("SYNOPTIC_API", "https://api.synopticdata.com/v2")
+SYN_TOKEN = os.environ.get("SYNOPTIC_TOKEN", "").strip()
+SYN_STIDS = [x for x in os.environ.get("SYNOPTIC_STIDS", "BSU1,MRKI1,BSU04").split(",") if x.strip()]
+SYN_STATES = os.environ.get("SYNOPTIC_STATES", "ID")
+SYN_SNOTEL_NETWORK = "25"   # Synoptic's network ID for NRCS SNOTEL (already on the map from NRCS)
+SYN_BATCH = 15
 
 
 def get_json(endpoint: str, params: dict, tries: int = 4):
@@ -102,6 +114,138 @@ def fetch_elements(stations, elements, duration, begin, end, label):
     return out
 
 
+def syn_get(endpoint: str, params: dict, tries: int = 3):
+    """Synoptic request; the token is added here and scrubbed from any error text."""
+    url = f"{SYN_API}/{endpoint}?{urllib.parse.urlencode({**params, 'token': SYN_TOKEN})}"
+    for attempt in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=180) as r:
+                j = json.load(r)
+            code = (j.get("SUMMARY") or {}).get("RESPONSE_CODE")
+            if code not in (1, 2):   # 2 = no stations matched
+                raise RuntimeError(f"Synoptic response {code}: {(j.get('SUMMARY') or {}).get('RESPONSE_MESSAGE')}")
+            return j
+        except Exception as e:  # noqa: BLE001
+            msg = str(e).replace(SYN_TOKEN, "***") if SYN_TOKEN else str(e)
+            if attempt == tries - 1:
+                raise RuntimeError(msg) from None
+            print(f"  Synoptic retry {attempt + 1}: {msg}", flush=True)
+            time.sleep(5 * (attempt + 1))
+
+
+def std_offset_hours(tzname: str) -> float:
+    """Standard-time UTC offset for an IANA zone (what NRCS-style local standard time uses)."""
+    try:
+        from zoneinfo import ZoneInfo
+        jan = datetime(2026, 1, 15, 12, tzinfo=ZoneInfo(tzname)).utcoffset()
+        jul = datetime(2026, 7, 15, 12, tzinfo=ZoneInfo(tzname)).utcoffset()
+        return min(jan, jul).total_seconds() / 3600
+    except Exception:  # noqa: BLE001
+        return -7.0
+
+
+def to_inches(v, unit):
+    u = (unit or "").lower()
+    if "milli" in u or u == "mm":
+        return v / 25.4
+    if "centi" in u or u == "cm":
+        return v / 2.54
+    if u in ("m", "meters", "metres") or u.startswith("meter"):
+        return v / 0.0254
+    return v   # inches
+
+
+def to_fahrenheit(v, unit):
+    u = (unit or "").lower()
+    return v * 9 / 5 + 32 if u.startswith("c") else v
+
+
+def fetch_synoptic(utc_now, hourly_days):
+    """Return (stations, hourly) in the same shapes the NRCS code uses; empty if no token."""
+    if not SYN_TOKEN:
+        print("Synoptic: no SYNOPTIC_TOKEN set, skipping Synoptic sites", flush=True)
+        return [], {}
+    meta = {}
+    try:
+        for params in ({"state": SYN_STATES, "vars": "snow_depth", "status": "active", "network": "!" + SYN_SNOTEL_NETWORK},
+                       {"stid": ",".join(SYN_STIDS)}):
+            for st in syn_get("stations/metadata", params).get("STATION") or []:
+                if str(st.get("MNET_ID")) == SYN_SNOTEL_NETWORK and st.get("STID") not in SYN_STIDS:
+                    continue
+                if st.get("LATITUDE") in (None, "") or st.get("LONGITUDE") in (None, ""):
+                    continue
+                meta[st["STID"]] = st
+    except Exception as e:  # noqa: BLE001
+        print(f"Synoptic: station list failed: {e}", flush=True)
+        return [], {}
+    print(f"Synoptic: {len(meta)} stations ({', '.join(sorted(meta))[:300]})", flush=True)
+
+    stations, hourly, failed = [], {}, 0
+    start = (utc_now - timedelta(days=hourly_days, hours=12)).strftime("%Y%m%d%H%M")
+    end = (utc_now + timedelta(hours=1)).strftime("%Y%m%d%H%M")
+    ids = sorted(meta)
+    for i in range(0, len(ids), SYN_BATCH):   # one request at a time (Open Access allows 1 at once)
+        batch = ids[i:i + SYN_BATCH]
+        try:
+            j = syn_get("stations/timeseries", {"stid": ",".join(batch), "vars": "snow_depth,snow_water_equiv,air_temp",
+                                               "start": start, "end": end, "units": "english", "obtimezone": "UTC"})
+        except Exception as e:  # noqa: BLE001
+            failed += len(batch)
+            print(f"Synoptic: timeseries batch {i // SYN_BATCH + 1} failed: {e}", flush=True)
+            continue
+        units = j.get("UNITS") or {}
+        for st in j.get("STATION") or []:
+            m = meta.get(st.get("STID"), st)
+            obs = st.get("OBSERVATIONS") or {}
+            times = obs.get("date_time") or []
+            tz = std_offset_hours(m.get("TIMEZONE") or st.get("TIMEZONE") or "America/Boise")
+            series = {}
+            for code, var, conv in (("SNWD", "snow_depth", to_inches), ("WTEQ", "snow_water_equiv", to_inches),
+                                    ("TOBS", "air_temp", to_fahrenheit)):
+                key = next((k for k in sorted(obs) if k.startswith(var + "_set_")), None)
+                if not key:
+                    continue
+                best = {}   # local standard hour -> (minutes from the hour, value)
+                for ts, v in zip(times, obs[key]):
+                    if v is None:
+                        continue
+                    try:
+                        t = datetime.strptime(ts[:16], "%Y-%m-%dT%H:%M")
+                    except ValueError:
+                        continue
+                    local = t + timedelta(hours=tz)
+                    hour = (local + timedelta(minutes=30)).replace(minute=0)
+                    dist = abs((local - hour).total_seconds())
+                    if hour not in best or dist < best[hour][0]:
+                        best[hour] = (dist, conv(float(v), units.get(var)))
+                series[code] = {h: round(v, 2) for h, (_, v) in best.items()}
+            if not any(series.values()):
+                continue
+            trip = f"{st['STID']}:{(m.get('STATE') or 'ID').upper()}:SYN"
+            hourly[trip] = series
+            elev = m.get("ELEVATION")
+            stations.append({
+                "t": trip, "n": (m.get("NAME") or st["STID"]).strip(), "s": (m.get("STATE") or "ID").upper(),
+                "lat": round(float(m["LATITUDE"]), 5), "lon": round(float(m["LONGITUDE"]), 5),
+                "e": round(float(elev)) if elev not in (None, "") else None, "tz": tz, "src": "syn",
+                "net": str(m.get("MNET_ID") or ""),
+            })
+    print(f"Synoptic: {len(stations)} stations with snow depth, SWE or temperature data; {failed} in failed requests", flush=True)
+    return stations, hourly
+
+
+def daily_from_hourly(series):
+    """Daily means (local standard days) from hourly values, keyed like NRCS daily data."""
+    out = {}
+    for code, dcode in (("SNWD", "SNWD"), ("WTEQ", "WTEQ"), ("TOBS", "TAVG")):
+        days = {}
+        for t, v in (series.get(code) or {}).items():
+            days.setdefault(t.replace(hour=0, minute=0), []).append(v)
+        out[dcode] = {d: sum(vs) / len(vs) for d, vs in days.items() if len(vs) >= 12}
+    return out
+
+
 def main(out_dir: str) -> int:
     out = Path(out_dir)
     (out / "sites").mkdir(parents=True, exist_ok=True)
@@ -140,6 +284,11 @@ def main(out_dir: str) -> int:
     hourly = fetch_elements(stations, ["SNWD", "WTEQ", "TOBS"], "HOURLY", h_begin, h_end, "hourly")
     daily = fetch_elements(stations, ["SNWD", "WTEQ", "TAVG"], "DAILY", d_begin, d_end, "daily")
 
+    syn_stations, syn_hourly = fetch_synoptic(utc_now, HOURLY_DAYS)
+    stations += syn_stations
+    hourly.update(syn_hourly)
+    daily.update({t: daily_from_hourly(v) for t, v in syn_hourly.items()})
+
     map_start = utc_now - timedelta(hours=MAP_HOURS)
     map_n = MAP_HOURS + 1
     map_rows, n_sites = [], 0
@@ -148,6 +297,8 @@ def main(out_dir: str) -> int:
     for s in stations:
         hv, dv = hourly.get(s["t"], {}), daily.get(s["t"], {})
         site = {"t": s["t"], "n": s["n"], "s": s["s"], "tz": s["tz"], "generated": generated}
+        if s.get("src"):
+            site["src"] = s["src"]
 
         # Hourly, on the station's local standard-time grid ending at its current hour
         local_end = utc_now + timedelta(hours=s["tz"])
@@ -175,8 +326,9 @@ def main(out_dir: str) -> int:
 
         if "hourly" in site or "daily" in site:
             n_sites += 1
-            num, st = s["t"].split(":")[:2]
-            (out / "sites" / f"{num}_{st}.json").write_text(json.dumps(site, separators=(",", ":")))
+            num, st, net = s["t"].split(":")[:3]
+            name = f"{num}_{st}_SYN.json" if net == "SYN" else f"{num}_{st}.json"
+            (out / "sites" / name).write_text(json.dumps(site, separators=(",", ":")))
 
         # Map: hourly snow depth shifted to UTC
         md = [None] * map_n
@@ -185,11 +337,13 @@ def main(out_dir: str) -> int:
             if 0 <= k < map_n:
                 md[k] = compact(v)
         if any(v is not None for v in md):
-            map_rows.append({k: s[k] for k in ("t", "n", "s", "lat", "lon", "e", "tz")} | {"d": md})
+            map_rows.append({k: s[k] for k in ("t", "n", "s", "lat", "lon", "e", "tz")} | {"d": md}
+                            | ({"src": s["src"]} if s.get("src") else {}))
 
     (out / "stations.json").write_text(json.dumps(
         {"generated": generated,
-         "stations": [{k: s[k] for k in ("t", "n", "s", "lat", "lon", "e")} for s in stations]},
+         "stations": [{k: s[k] for k in ("t", "n", "s", "lat", "lon", "e")} | ({"src": s["src"]} if s.get("src") else {})
+                      for s in stations]},
         separators=(",", ":")))
     (out / "snow_depth.json").write_text(json.dumps(
         {"generated": generated, "start": map_start.strftime("%Y-%m-%dT%H:00:00Z"), "step_hours": 1,
@@ -197,7 +351,7 @@ def main(out_dir: str) -> int:
         separators=(",", ":")))
 
     size = sum(p.stat().st_size for p in (out / "sites").glob("*.json")) / 1e6
-    print(f"Wrote stations.json ({len(stations)}), snow_depth.json ({len(map_rows)} sites), "
+    print(f"Wrote stations.json ({len(stations)}, {len(syn_stations)} Synoptic), snow_depth.json ({len(map_rows)} sites), "
           f"{n_sites} site files ({size:.1f} MB)", flush=True)
     return 0 if map_rows or n_sites else 1
 
