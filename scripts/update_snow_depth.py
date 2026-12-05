@@ -384,6 +384,7 @@ def main(out_dir: str) -> int:
     map_start = utc_now - timedelta(hours=MAP_HOURS)
     map_n = MAP_HOURS + 1
     map_rows, n_sites = [], 0
+    other_rows = []   # sites with no snow depth: latest readings for grey map markers
     h_len = HOURLY_DAYS * 24 + 1
 
     for s in stations:
@@ -439,6 +440,27 @@ def main(out_dir: str) -> int:
         if any(v is not None for v in md):
             map_rows.append({k: s[k] for k in ("t", "n", "s", "lat", "lon", "e", "tz")} | {"d": md}
                             | ({"src": s["src"]} if s.get("src") else {}) | ({"daily": True} if s.get("daily") else {}))
+        elif not hv.get("SNWD"):
+            # No snow depth at all: keep the latest temperature, wind and precipitation (last 3 days)
+            recent = utc_now + timedelta(hours=s["tz"]) - timedelta(days=3)
+            def latest(code):
+                sr = {t: v for t, v in (hv.get(code) or {}).items() if t >= recent}
+                return (max(sr), sr[max(sr)]) if sr else (None, None)
+            la = {}
+            for key, code in (("a", "TOBS"), ("s", "WSPD"), ("r", "WDIR"), ("p", "PREC")):
+                t, v = latest(code)
+                if v is not None:
+                    la[key] = compact(v)
+                    la["at"] = max(la.get("at", ""), (t - timedelta(hours=s["tz"])).strftime("%Y-%m-%dT%H:%M:00Z"))
+            pr = hv.get("PREC") or {}
+            if pr:
+                t1 = max(pr)
+                earlier = [t for t in pr if t <= t1 - timedelta(hours=24)]
+                if earlier and t1 >= recent:
+                    la["p24"] = compact(pr[t1] - pr[max(earlier)])
+            if la:
+                other_rows.append({k: s[k] for k in ("t", "n", "s", "lat", "lon", "e")} | {"latest": la}
+                                  | ({"src": s["src"]} if s.get("src") else {}))
 
     (out / "stations.json").write_text(json.dumps(
         {"generated": generated,
@@ -447,11 +469,12 @@ def main(out_dir: str) -> int:
         separators=(",", ":")))
     (out / "snow_depth.json").write_text(json.dumps(
         {"generated": generated, "start": map_start.strftime("%Y-%m-%dT%H:00:00Z"), "step_hours": 1,
-         "hours": map_n, "units": "in", "stations": map_rows},
+         "hours": map_n, "units": "in", "stations": map_rows, "other": other_rows},
         separators=(",", ":")))
 
     size = sum(p.stat().st_size for p in (out / "sites").glob("*.json")) / 1e6
-    print(f"Wrote stations.json ({len(stations)}, {len(syn_stations)} Synoptic), snow_depth.json ({len(map_rows)} sites), "
+    print(f"Wrote stations.json ({len(stations)}, {len(syn_stations)} Synoptic), snow_depth.json ({len(map_rows)} sites "
+          f"+ {len(other_rows)} without snow depth), "
           f"{n_sites} site files ({size:.1f} MB)", flush=True)
     return 0 if map_rows or n_sites else 1
 

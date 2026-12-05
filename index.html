@@ -148,6 +148,7 @@ tbody tr{cursor:pointer}
           <select id="stateSel"><option value="">All states</option></select>
           <label class="chk"><input type="checkbox" id="hideZero"> Hide sites with no snow</label>
           <label class="chk" id="synRow" hidden><input type="checkbox" id="showSyn" checked> Show Synoptic sites</label>
+          <label class="chk" id="nodRow" hidden><input type="checkbox" id="showNoDepth" checked> Show sites without snow depth</label>
           <label class="chk" id="dailyRow" hidden><input type="checkbox" id="showDaily"> Show daily-read sites (COOP)</label>
           <label class="chk"><input type="checkbox" id="smooth" checked> Smooth sensor noise (3-hr median)</label>
         </div>
@@ -186,7 +187,7 @@ tbody tr{cursor:pointer}
     </table>
   </div>
   <p class="foot" id="updated"></p>
-  <p class="foot">Data: USDA NRCS SNOTEL hourly snow depth, plus Synoptic Data PBC sites (squares) where available; all provisional, updated about every 30 minutes. Change = latest reading minus the reading the chosen number of hours earlier. Hourly depth sensors are noisy by an inch or two; smoothing helps. Colors run continuously from red (loss) through grey to blue (gain), maxing out at ±12 in. The refresh button updates SNOTEL sites; Synoptic sites update with the site's data job. Hollow grey dots have no reading in the last 3 hours or at the start of the window.</p>
+  <p class="foot">Data: USDA NRCS SNOTEL hourly snow depth, plus Synoptic Data PBC sites (squares) where available; all provisional, updated about every 30 minutes. Change = latest reading minus the reading the chosen number of hours earlier. Hourly depth sensors are noisy by an inch or two; smoothing helps. Colors run continuously from red (loss) through grey to blue (gain), maxing out at ±12 in. The refresh button updates SNOTEL sites; Synoptic sites update with the site's data job. Small solid grey markers are sites without a snow depth sensor (their pop-up shows the latest temperature, wind and precipitation). Hollow grey dots have no reading in the last 3 hours or at the start of the window.</p>
 </aside>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
@@ -220,7 +221,7 @@ function colorOf(chIn){
 }
 const rampCss=()=>`linear-gradient(to right, ${RAMP.map(([x,c])=>`rgb(${c.join(',')}) ${((x+RAMP_MAX)/(2*RAMP_MAX)*100).toFixed(1)}%`).join(', ')})`;
 
-const opt={hours:24,units:'in',state:'',smooth:true,hideZero:false,daily:false,syn:true};
+const opt={hours:24,units:'in',state:'',smooth:true,hideZero:false,daily:false,syn:true,nodepth:true};
 let DATA=null, layer=null, map=null, legend=null;
 const markers=new Map();
 
@@ -243,6 +244,8 @@ const fmtCh=v=>{const x=Math.round(conv(v)*10)/10;return (x>0?'+':x<0?'−':'')+
 const fmtD=v=>Math.round(conv(v))+' '+opt.units;
 function timeAt(i){return new Date(Date.parse(DATA.start)+i*3600e3)}
 function fmtLocal(d){return d.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+const COMPASS16=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const compass16=d=>COMPASS16[Math.round(((d%360)+360)%360/22.5)%16];
 function plotLink(st){
   const end=new Date(), start=new Date(end.getTime()-Math.max(3,Math.ceil(opt.hours/24)+2)*864e5);
   const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -320,10 +323,25 @@ function draw(){
     m.bindTooltip(`${st.n}${c?': '+fmtCh(c.ch):''}`,{direction:'top',offset:[0,-6]});
     m.addTo(layer); markers.set(st.t,m);
   }
+  if(opt.nodepth&&!opt.hideZero) for(const st of (DATA.other||[])){
+    if(opt.state&&st.s!==opt.state) continue;
+    if(st.src==='syn'&&!opt.syn) continue;
+    const m=st.src==='syn'
+      ?L.marker([st.lat,st.lon],{icon:L.divIcon({className:'sqm',html:'<i style="width:8px;height:8px;background:#a9aeb3;border:.8px solid #555"></i>',iconSize:[8,8],iconAnchor:[4,4],popupAnchor:[0,-4],tooltipAnchor:[0,-4]}),keyboard:false})
+      :L.circleMarker([st.lat,st.lon],{radius:4,color:'#555',weight:.8,fillColor:'#a9aeb3',fillOpacity:.95});
+    const la=st.latest||{}, met=opt.units==='cm', bits=[];
+    if(la.a!=null) bits.push(`Air temp: ${met?((la.a-32)*5/9).toFixed(1)+' °C':la.a.toFixed(1)+' °F'}`);
+    if(la.s!=null) bits.push(`Wind: ${met?(la.s*0.44704).toFixed(1)+' m/s':la.s.toFixed(1)+' mph'}${la.r!=null?' from '+compass16(la.r):''}`);
+    if(la.p!=null) bits.push(`Precip accum: ${met?(la.p*2.54).toFixed(1)+' cm':la.p.toFixed(2)+' in'}${la.p24!=null?` (${la.p24>=0?'+':'−'}${met?Math.abs(la.p24*2.54).toFixed(1)+' cm':Math.abs(la.p24).toFixed(2)+' in'} over 24 hr)`:''}`);
+    const idLabel=st.src==='syn'?`Synoptic ${esc(st.t.split(':')[0])}`:`SNOTEL ${esc(st.t)}`;
+    m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${idLabel}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br><span style="color:#5b6670">No snow depth sensor</span><br>${bits.map(esc).join('<br>')}${la.at?`<br><span style="color:#5b6670">As of ${esc(fmtLocal(new Date(la.at)))}</span>`:''}<br><a href="${esc(plotLink(st))}">Plot this site →</a>`);
+    m.bindTooltip(`${st.n} (no snow depth)`,{direction:'top',offset:[0,-5]});
+    m.addTo(layer); markers.set(st.t,m);
+  }
   layer.addTo(map);
   drawTable();
   drawLegend(); drawStatus();
-  $('filterDot').hidden=!(opt.state||opt.hideZero||!opt.smooth||opt.daily||!opt.syn);
+  $('filterDot').hidden=!(opt.state||opt.hideZero||!opt.smooth||opt.daily||!opt.syn||!opt.nodepth);
   syncUrl();
 }
 // ---------- table pop-up: sortable, filterable by state ----------
@@ -392,7 +410,7 @@ function drawLegend(){
   legend=L.control({position:'bottomleft'});
   legend.onAdd=()=>{
     const d=L.DomUtil.create('div','legend'); L.DomEvent.disableClickPropagation(d);
-    const open=store.get('legendOpen',true), u=opt.units, k=u==='cm'?2.54:1, hasSyn=opt.syn&&!!(DATA&&DATA.stations.some(x=>x.src==='syn'));
+    const open=store.get('legendOpen',true), u=opt.units, k=u==='cm'?2.54:1, hasSyn=opt.syn&&!!(DATA&&DATA.stations.some(x=>x.src==='syn')), hasOther=opt.nodepth&&!opt.hideZero&&!!(DATA&&(DATA.other||[]).length);
     const ticks=[-12,-6,0,6,12].map(v=>{const n=Math.round(v*k);return `<span style="left:${(v+RAMP_MAX)/(2*RAMP_MAX)*100}%">${n>0?'+'+n:n<0?'−'+Math.abs(n):'0'}</span>`}).join('');
     d.innerHTML=`<button type="button" class="lgtoggle" aria-expanded="${open}"><span>${opt.hours}-hr change (${u})</span><span class="chev" aria-hidden="true">▾</span></button>
       <div class="lgbody"${open?'':' hidden'}>
@@ -401,6 +419,7 @@ function drawLegend(){
         <div class="lgnote"><span>loss</span><span>gain</span></div>
         <div class="lgnd"><i></i>no recent data</div>
         ${hasSyn?'<div class="lgnd"><i class="ci"></i>SNOTEL<i class="sq" style="margin-left:10px"></i>Synoptic</div>':''}
+        ${hasOther?'<div class="lgnd"><i class="ci" style="background:#a9aeb3;border-color:#555;width:9px;height:9px"></i>no snow depth sensor</div>':''}
       </div>`;
     d.querySelector('.lgtoggle').addEventListener('click',()=>{
       const body=d.querySelector('.lgbody'), now=body.hidden; body.hidden=!now;
@@ -418,6 +437,7 @@ function params(){
   if(opt.hideZero) p.set('hidezero','1');
   if(opt.daily) p.set('daily','1');
   if(!opt.syn) p.set('syn','0');
+  if(!opt.nodepth) p.set('nodepth','0');
   if(map){const c=map.getCenter();p.set('lat',c.lat.toFixed(3));p.set('lon',c.lng.toFixed(3));p.set('z',String(map.getZoom()))}
   return p;
 }
@@ -455,6 +475,7 @@ $('stateSel').addEventListener('change',()=>{opt.state=$('stateSel').value;tStat
 $('smooth').addEventListener('change',()=>{opt.smooth=$('smooth').checked;draw()});
 $('hideZero').addEventListener('change',()=>{opt.hideZero=$('hideZero').checked;draw()});
 $('showDaily').addEventListener('change',()=>{opt.daily=$('showDaily').checked;draw()});
+$('showNoDepth').addEventListener('change',()=>{opt.nodepth=$('showNoDepth').checked;draw()});
 $('showSyn').addEventListener('change',()=>{opt.syn=$('showSyn').checked;$('showDaily').disabled=!opt.syn;draw()});
 $('shareBtn').addEventListener('click',share);
 $('shareCopy').addEventListener('click',copyShare);
@@ -503,6 +524,7 @@ opt.smooth=q.get('smooth')!=='0'; $('smooth').checked=opt.smooth;
 opt.hideZero=q.get('hidezero')==='1'; $('hideZero').checked=opt.hideZero;
 opt.daily=q.get('daily')==='1'; $('showDaily').checked=opt.daily;
 opt.syn=q.get('syn')!=='0'; $('showSyn').checked=opt.syn; $('showDaily').disabled=!opt.syn;
+opt.nodepth=q.get('nodepth')!=='0'; $('showNoDepth').checked=opt.nodepth;
 const view=q.has('lat')&&q.has('lon')&&q.has('z')?{c:[+q.get('lat'),+q.get('lon')],z:+q.get('z')}:null;
 
 map=L.map('map',{zoomControl:true,worldCopyJump:true}).setView(view?view.c:[42.5,-112],view?view.z:4);
@@ -536,6 +558,7 @@ function applyData(j, first, liveNote){
   DATA=j;
   $('dailyRow').hidden=!j.stations.some(x=>x.daily);
   $('synRow').hidden=!j.stations.some(x=>x.src==='syn');
+  $('nodRow').hidden=!(j.other||[]).length;
   const states=[...new Set(j.stations.map(s=>s.s))].sort();
   $('stateSel').innerHTML='<option value="">All states</option>'+states.map(s=>`<option>${esc(s)}</option>`).join('');
   $('tState').innerHTML='<option value="">All states</option>'+states.map(s=>`<option>${esc(s)}</option>`).join('');
