@@ -6,7 +6,8 @@ Writes, under the output folder (default: data/):
   snow_depth.json       last 7 days of hourly snow depth for all sites on one UTC grid (map.html)
   sites/<num>_<ST>.json per-site hourly (last 31 days) and daily (last 400 days) snow depth,
                         SWE, air temperature and, where measured, wind speed (mph) and direction
-                        (degrees, the direction the wind blows from), in station local standard time
+                        (degrees, the direction the wind blows from), and for sites without snow
+                        depth, precipitation accumulation (inches), in station local standard time
 
 Optional Synoptic Data sites: when the SYNOPTIC_TOKEN environment variable is set (a GitHub
 secret), the job also adds Synoptic stations that report snow depth: the IDs in SYNOPTIC_STIDS
@@ -204,7 +205,7 @@ def fetch_synoptic(utc_now, hourly_days):
     for i in range(0, len(ids), SYN_BATCH):   # one request at a time (Open Access allows 1 at once)
         batch = ids[i:i + SYN_BATCH]
         try:
-            j = syn_get("stations/timeseries", {"stid": ",".join(batch), "vars": "snow_depth,snow_water_equiv,air_temp,wind_speed,wind_direction",
+            j = syn_get("stations/timeseries", {"stid": ",".join(batch), "vars": "snow_depth,snow_water_equiv,air_temp,wind_speed,wind_direction,precip_accum",
                                                "start": start, "end": end, "units": "english", "obtimezone": "UTC"})
         except Exception as e:  # noqa: BLE001
             failed += len(batch)
@@ -221,7 +222,7 @@ def fetch_synoptic(utc_now, hourly_days):
             series = {}
             for code, var, conv in (("SNWD", "snow_depth", to_inches), ("WTEQ", "snow_water_equiv", to_inches),
                                     ("TOBS", "air_temp", to_fahrenheit), ("WSPD", "wind_speed", to_mph),
-                                    ("WDIR", "wind_direction", lambda v, u: v % 360)):
+                                    ("WDIR", "wind_direction", lambda v, u: v % 360), ("PREC", "precip_accum", to_inches)):
                 key = next((k for k in sorted(obs) if k.startswith(var + "_set_")), None)
                 if not key:
                     continue
@@ -297,6 +298,11 @@ def daily_from_hourly(series):
     for t, d in wdir.items():
         w = spd.get(t, 1.0) or 0.0          # weight by speed so calm hours don't swing the average
         dir_days.setdefault(t.replace(hour=0, minute=0), []).append((math.sin(math.radians(d)) * w, math.cos(math.radians(d)) * w))
+    pr = series.get("PREC") or {}
+    last = {}
+    for t in sorted(pr):
+        last[t.replace(hour=0, minute=0)] = pr[t]
+    out["PREC"] = last
     out["WSPDV"] = {d: sum(vs) / len(vs) for d, vs in sp_days.items() if len(vs) >= 12}
     out["WDIRV"] = {d: math.degrees(math.atan2(sum(a for a, _ in vs), sum(b for _, b in vs))) % 360
                     for d, vs in dir_days.items() if len(vs) >= 12 and any(a or b for a, b in vs)}
@@ -338,8 +344,8 @@ def main(out_dir: str) -> int:
     d_begin = (today - timedelta(days=DAILY_DAYS)).strftime("%Y-%m-%d")
     d_end = today.strftime("%Y-%m-%d")
 
-    hourly = fetch_elements(stations, ["SNWD", "WTEQ", "TOBS", "WSPDV", "WDIRV", "WSPD", "WDIR"], "HOURLY", h_begin, h_end, "hourly")
-    daily = fetch_elements(stations, ["SNWD", "WTEQ", "TAVG", "WSPDV", "WDIRV"], "DAILY", d_begin, d_end, "daily")
+    hourly = fetch_elements(stations, ["SNWD", "WTEQ", "TOBS", "WSPDV", "WDIRV", "WSPD", "WDIR", "PREC"], "HOURLY", h_begin, h_end, "hourly")
+    daily = fetch_elements(stations, ["SNWD", "WTEQ", "TAVG", "WSPDV", "WDIRV", "PREC"], "DAILY", d_begin, d_end, "daily")
     # Hourly wind: prefer the hour's average (WSPDV/WDIRV), else the observed value (WSPD/WDIR)
     for sr in hourly.values():
         for avg, obs in (("WSPDV", "WSPD"), ("WDIRV", "WDIR")):
@@ -389,14 +395,15 @@ def main(out_dir: str) -> int:
         # Hourly, on the station's local standard-time grid ending at its current hour
         local_end = utc_now + timedelta(hours=s["tz"])
         h0 = local_end - timedelta(hours=h_len - 1)
-        grid = {k: [None] * h_len for k in ("d", "w", "a", "s", "r")}
-        for key, code in (("d", "SNWD"), ("w", "WTEQ"), ("a", "TOBS"), ("s", "WSPD"), ("r", "WDIR")):
+        grid = {k: [None] * h_len for k in ("d", "w", "a", "s", "r", "p")}
+        for key, code in (("d", "SNWD"), ("w", "WTEQ"), ("a", "TOBS"), ("s", "WSPD"), ("r", "WDIR"), ("p", "PREC")):
             for t, v in hv.get(code, {}).items():
                 k = int(round((t - h0).total_seconds() / 3600))
                 if 0 <= k < h_len:
                     grid[key][k] = compact(v)
-        for k in ("s", "r"):                       # wind only where the site has it
-            if all(v is None for v in grid[k]):
+        no_depth = all(v is None for v in grid["d"])
+        for k in ("s", "r", "p"):                  # wind only where measured; precip only without snow depth
+            if all(v is None for v in grid[k]) or (k == "p" and not no_depth):
                 del grid[k]
         if any(v is not None for arr in grid.values() for v in arr):
             site["hourly"] = {"start": h0.strftime("%Y-%m-%d %H:%M"), **grid}
@@ -404,14 +411,15 @@ def main(out_dir: str) -> int:
         # Daily
         d0 = today - timedelta(days=DAILY_DAYS)
         d_len = DAILY_DAYS + 1
-        dgrid = {k: [None] * d_len for k in ("d", "w", "a", "s", "r")}
-        for key, code in (("d", "SNWD"), ("w", "WTEQ"), ("a", "TAVG"), ("s", "WSPDV"), ("r", "WDIRV")):
+        dgrid = {k: [None] * d_len for k in ("d", "w", "a", "s", "r", "p")}
+        for key, code in (("d", "SNWD"), ("w", "WTEQ"), ("a", "TAVG"), ("s", "WSPDV"), ("r", "WDIRV"), ("p", "PREC")):
             for t, v in dv.get(code, {}).items():
                 k = (t.date() - d0).days
                 if 0 <= k < d_len:
                     dgrid[key][k] = compact(v)
-        for k in ("s", "r"):
-            if all(v is None for v in dgrid[k]):
+        no_depth_d = all(v is None for v in dgrid["d"])
+        for k in ("s", "r", "p"):
+            if all(v is None for v in dgrid[k]) or (k == "p" and not no_depth_d):
                 del dgrid[k]
         if any(v is not None for arr in dgrid.values() for v in arr):
             site["daily"] = {"start": d0.strftime("%Y-%m-%d"), **dgrid}

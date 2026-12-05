@@ -95,7 +95,8 @@ nav a[aria-current]{color:var(--ink);text-decoration:underline;text-underline-of
 
 .clip{width:44px;height:44px;flex:none;border:1px solid var(--accent);border-radius:8px;background:transparent;color:var(--accent);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .clip.done{background:var(--accent);color:var(--accent-ink)}
-.chead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding-right:6px}
+.chead{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px;padding-right:6px}
+@media(max-width:520px){.chead .ctitle{flex:1 1 100%}.chead .cbtns{margin-left:auto}}
 .chead .clip{width:38px;height:38px}
 .cbtns{display:flex;gap:6px;flex:none;position:relative}
 .dtool{position:static}
@@ -132,7 +133,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
   <nav><a href="./" data-stamp>Map</a><a href="plot.html" aria-current="page" data-stamp>Plots</a></nav>
 
   <div class="chart" id="chartCard">
-    <div class="chead"><div class="ctitle" id="ctitle"></div><span class="cbtns"><span class="dtool"><button class="clip" type="button" id="daysBtn" aria-expanded="false" aria-controls="daysPop" aria-label="Days back to plot" title="Days back to plot"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></button><div class="dpop" id="daysPop" hidden><label for="daysIn">Days back to plot</label><div class="drow"><input id="daysIn" type="number" min="1" max="400" step="1" inputmode="numeric"><button class="btn sm" type="button" id="daysGo">Show</button></div><div class="quick" id="daysQuick"><button type="button" data-d="1">1</button><button type="button" data-d="3">3</button><button type="button" data-d="7">7</button><button type="button" data-d="14">14</button><button type="button" data-d="30">30</button><button type="button" data-d="wy">Water yr</button></div></div></span><button class="clip" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Units: inches (tap for cm)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="8" width="21" height="8" rx="1.5"/><path d="M5.5 8v3M9.5 8v4.5M13.5 8v3M17.5 8v4.5"/></svg></button><button class="clip" type="button" id="refreshBtn" aria-label="Refresh this station from NRCS" title="Get the latest readings for this station from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button class="clip" type="button" id="copyFig" aria-label="Copy plot as an image" title="Copy plot (with dashed line and stats)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button class="clip" type="button" id="shareBtn" aria-label="Copy link to this view" title="Copy link to this view"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button></span></div>
+    <div class="chead"><div class="ctitle" id="ctitle"></div><span class="cbtns"><span class="dtool"><button class="clip" type="button" id="daysBtn" aria-expanded="false" aria-controls="daysPop" aria-label="Days back to plot" title="Days back to plot"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></button><div class="dpop" id="daysPop" hidden><label for="daysIn">Days back to plot</label><div class="drow"><input id="daysIn" type="number" min="1" max="400" step="1" inputmode="numeric"><button class="btn sm" type="button" id="daysGo">Show</button></div><div class="quick" id="daysQuick"><button type="button" data-d="1">1</button><button type="button" data-d="3">3</button><button type="button" data-d="7">7</button><button type="button" data-d="14">14</button><button type="button" data-d="30">30</button><button type="button" data-d="wy">Water yr</button></div></div></span><button class="clip" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Units: inches (tap for cm)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="8" width="21" height="8" rx="1.5"/><path d="M5.5 8v3M9.5 8v4.5M13.5 8v3M17.5 8v4.5"/></svg></button><button class="clip" type="button" id="refreshBtn" aria-label="Refresh this station from NRCS" title="Get the latest readings for this station from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button class="clip" type="button" id="dlBtn" aria-label="Download data as CSV" title="Download data as CSV (with source header)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></button><button class="clip" type="button" id="copyFig" aria-label="Copy plot as an image" title="Copy plot (with dashed line and stats)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button class="clip" type="button" id="shareBtn" aria-label="Copy link to this view" title="Copy link to this view"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button></span></div>
     <div class="msg" id="liveMsg" aria-live="polite"></div>
     <div class="cmeta" id="cmeta"></div>
     <div class="read" id="read" aria-live="polite"></div>
@@ -180,7 +181,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
         </div>
       </div>
     </div>
-    <div class="bar"><button class="btn ghost" type="button" id="copy">Copy data as CSV</button><div class="msg" id="copyMsg"></div></div>
+    <div class="bar"><button class="btn" type="button" id="dlCsv">Download CSV</button><button class="btn ghost" type="button" id="copy">Copy data as CSV</button><div class="msg" id="copyMsg"></div></div>
 
     <details class="sub" id="manual">
       <summary>Can't load? Paste the data instead</summary>
@@ -259,7 +260,7 @@ function parseCSV(text){
   }
   if(!header) throw new Error('No header row found.');
   const find=re=>header.findIndex(h=>re.test(h));
-  const iT=find(/^date|time/i), iD=find(/snow depth/i), iW=find(/water equivalent/i), iA=find(/air temp/i), iS=find(/wind speed/i), iR=find(/wind direction/i);
+  const iT=find(/^date|time/i), iD=find(/snow depth/i), iW=find(/water equivalent/i), iA=find(/air temp/i), iS=find(/wind speed/i), iR=find(/wind direction/i), iP=find(/precipitation accum/i);
   if(iT<0||(iD<0&&iW<0&&iA<0)) throw new Error('Could not find Date, Snow Depth, SWE or Air Temperature columns.');
   const units={depthCm:iD>=0&&/\(cm\)/i.test(header[iD]), sweCm:iW>=0&&/\(cm\)|\(mm\)/i.test(header[iW]), mm:iW>=0&&/\(mm\)/i.test(header[iW]), tempC:iA>=0&&/degC|°C|\(C\)/i.test(header[iA])};
   const out=rows.map(c=>{
@@ -268,7 +269,7 @@ function parseCSV(text){
     if(w!=null&&units.sweCm) w/=units.mm?25.4:2.54;
     if(a!=null&&units.tempC) a=a*9/5+32;
     let ws=iS>=0?num(c[iS]):null; if(ws!=null&&/m\/s/i.test(header[iS])) ws*=2.23694;
-    return {t:parseTime(c[iT]),SNWD:d,WTEQ:w,TEMP:a,WIND:ws,WDIR:iR>=0?num(c[iR]):null};
+    return {t:parseTime(c[iT]),SNWD:d,WTEQ:w,TEMP:a,WIND:ws,WDIR:iR>=0?num(c[iR]):null,PREC:iP>=0?num(c[iP]):null};
   }).filter(r=>Number.isFinite(r.t));
   return {name, rows:out};
 }
@@ -280,11 +281,11 @@ function parseJSON(text){
   const map=new Map();
   for(const el of st.data){
     const code=el.stationElement&&el.stationElement.elementCode;
-    const key=code==='SNWD'?'SNWD':code==='WTEQ'?'WTEQ':/^T(OBS|AVG)$/.test(code)?'TEMP':/^WSPDV?$/.test(code)?'WIND':/^WDIRV?$/.test(code)?'WDIR':null;
+    const key=code==='SNWD'?'SNWD':code==='WTEQ'?'WTEQ':/^T(OBS|AVG)$/.test(code)?'TEMP':/^WSPDV?$/.test(code)?'WIND':/^WDIRV?$/.test(code)?'WDIR':code==='PREC'?'PREC':null;
     if(!key) continue;
     for(const v of el.values||[]){
       const t=parseTime(v.date); if(!Number.isFinite(t)) continue;
-      if(!map.has(t)) map.set(t,{t,SNWD:null,WTEQ:null,TEMP:null,WIND:null,WDIR:null});
+      if(!map.has(t)) map.set(t,{t,SNWD:null,WTEQ:null,TEMP:null,WIND:null,WDIR:null,PREC:null});
       const r=map.get(t); if(r[key]==null) r[key]=num(v.value);
     }
   }
@@ -346,7 +347,7 @@ function fromSiteFile(f, hourly, d0, d1){
   const rows=[];
   for(let i=0;i<b.d.length;i++){
     const t=t0+i*step; if(t<lo||t>hi) continue;
-    rows.push({t,SNWD:b.d[i],WTEQ:b.w[i],TEMP:b.a[i],WIND:b.s?b.s[i]:null,WDIR:b.r?b.r[i]:null});
+    rows.push({t,SNWD:b.d[i],WTEQ:b.w[i],TEMP:b.a[i],WIND:b.s?b.s[i]:null,WDIR:b.r?b.r[i]:null,PREC:b.p?b.p[i]:null});
   }
   while(rows.length&&rows[rows.length-1].SNWD==null&&rows[rows.length-1].WTEQ==null&&rows[rows.length-1].TEMP==null) rows.pop();
   return {rows, covered:lo>=t0, first:t0, generated:f.generated};
@@ -484,7 +485,7 @@ async function liveLoad(){
   }
   // Older than this site keeps: ask NRCS directly (works only if NRCS allows browser requests)
   try{
-    const url=`${API}/data?stationTriplets=${encodeURIComponent(trip)}&elements=SNWD,WTEQ,${hourly?'TOBS':'TAVG'},WSPDV,WDIRV&duration=${hourly?'HOURLY':'DAILY'}&beginDate=${encodeURIComponent(d0+' 00:00')}&endDate=${encodeURIComponent(d1+' 23:59')}`;
+    const url=`${API}/data?stationTriplets=${encodeURIComponent(trip)}&elements=SNWD,WTEQ,${hourly?'TOBS':'TAVG'},WSPDV,WDIRV,PREC&duration=${hourly?'HOURLY':'DAILY'}&beginDate=${encodeURIComponent(d0+' 00:00')}&endDate=${encodeURIComponent(d1+' 23:59')}`;
     const text=await getText(url);
     if(seq!==loadSeq) return;
     if(ingest(text, label, trip, $('liveMsg'))) return;
@@ -521,7 +522,7 @@ async function refreshNow(){
   const seq=++loadSeq; setMsg('liveMsg','','Getting the latest readings from NRCS…');
   updateLink(); syncUrl();
   try{
-    const url=`${API}/data?stationTriplets=${encodeURIComponent(trip)}&elements=SNWD,WTEQ,${hourly?'TOBS':'TAVG'},WSPDV,WDIRV&duration=${hourly?'HOURLY':'DAILY'}&beginDate=${encodeURIComponent(d0+' 00:00')}&endDate=${encodeURIComponent(d1+' 23:59')}`;
+    const url=`${API}/data?stationTriplets=${encodeURIComponent(trip)}&elements=SNWD,WTEQ,${hourly?'TOBS':'TAVG'},WSPDV,WDIRV,PREC&duration=${hourly?'HOURLY':'DAILY'}&beginDate=${encodeURIComponent(d0+' 00:00')}&endDate=${encodeURIComponent(d1+' 23:59')}`;
     const text=await getText(url);
     if(seq!==loadSeq) return;
     if(ingest(text, siteName(trip)||trip, trip, $('liveMsg'))){
@@ -539,7 +540,7 @@ function nrcsLink(){
   const s=currentSite(), d0=$('d0').value, d1=$('d1').value;
   if(!s||!d0||!d1||isSyn(s)) return null;
   const temp=state.res==='hourly'?'TOBS':'TAVG';
-  return `https://wcc.sc.egov.usda.gov/reportGenerator/view_csv/customSingleStationReport/${state.res}/start_of_period/${s}%7Cid=%22%22%7Cname/${d0},${d1}/SNWD::value,WTEQ::value,${temp}::value,WSPDV::value,WDIRV::value`;
+  return `https://wcc.sc.egov.usda.gov/reportGenerator/view_csv/customSingleStationReport/${state.res}/start_of_period/${s}%7Cid=%22%22%7Cname/${d0},${d1}/SNWD::value,WTEQ::value,${temp}::value,WSPDV::value,WDIRV::value,PREC::value`;
 }
 function updateLink(){
   const a=$('open'), url=nrcsLink();
@@ -556,6 +557,7 @@ function derived(){
     let den=(d!=null&&w!=null&&d>=minIn&&w>0)?100*w/d:null; if(den!=null&&den>100) den=null;
     return {t:r.t, SNWD:d==null?null:met?d*2.54:d, WTEQ:w==null?null:met?w*25.4:w, DEN:den,
             TEMP:r.TEMP==null?null:met?(r.TEMP-32)*5/9:r.TEMP,
+            PREC:r.PREC==null||r.PREC<0?null:met?r.PREC*2.54:r.PREC,
             WIND:r.WIND==null||r.WIND<0?null:met?r.WIND*0.44704:r.WIND, WDIR:r.WDIR==null?null:((r.WDIR%360)+360)%360};
   });
 }
@@ -680,10 +682,11 @@ function render(){
   const qa=qaFlags(state.rows);
   const noSwe=rows.length&&rows.every(r=>r.WTEQ==null);   // depth-only sites: no SWE or density panels
   const hasWind=rows.some(r=>r.WIND!=null);   // only sites that measure wind get the wind panel
-  const keys=['SNWD','WTEQ','DEN','TEMP','WIND'].filter(k=>state.panels.includes(k)&&!(noSwe&&(k==='WTEQ'||k==='DEN'))&&(k!=='WIND'||hasWind));
+  const noDepth=rows.every(r=>r.SNWD==null), hasPrec=noDepth&&rows.some(r=>r.PREC!=null);   // no snow depth: plot precipitation instead
+  const keys=['SNWD','WTEQ','DEN','TEMP','WIND'].map(k=>k==='SNWD'&&hasPrec?'PREC':k).filter(k=>(state.panels.includes(k)||(k==='PREC'&&state.panels.includes('SNWD')))&&!(noSwe&&(k==='WTEQ'||k==='DEN'))&&(k!=='WIND'||hasWind)&&(k!=='SNWD'||!noDepth||!hasPrec));
   const su=met?'mm':'in';
   const wu=met?'m/s':'mph';
-  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`,WIND:`Wind [${wu}]`};
+  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`,WIND:`Wind [${wu}]`,PREC:`Precip accum [${lu}]`};
   const site=state.sample?'Sample site':(state.name||state.site||'SNOTEL site');
   $('ctitle').textContent=`Site: ${site}${state.site&&state.name&&!state.sample?` (${state.site})`:''}`;
   $('sampleNote').hidden=!state.sample;
@@ -706,7 +709,7 @@ function render(){
     let lo=vals.length?Math.min(...vals):0, hi=vals.length?Math.max(...vals):1;
     if(k==='TEMP'){lo=Math.min(lo,cold);hi=Math.max(hi,freeze)}
     const pd=(hi-lo)*0.08||1; lo-=pd; hi+=pd;
-    if((k==='SNWD'||k==='WTEQ'||k==='DEN')&&lo<0&&Math.min(...vals,0)>=0) lo=0;
+    if((k==='SNWD'||k==='WTEQ'||k==='DEN'||k==='PREC')&&lo<0&&Math.min(...vals,0)>=0) lo=0;
     if(k==='WIND'){lo=0; hi=Math.max(1,...vals)*1.15}
     const Y=v=>y1-(v-lo)/(hi-lo)*ph;
     panels.push({k,y0,y1,Y});
@@ -753,7 +756,7 @@ function showQa(qa,keys){
 }
 function lastIndex(rows){
   for(let i=rows.length-1;i>=0;i--) if(rows[i].SNWD!=null) return i;
-  for(let i=rows.length-1;i>=0;i--) if(rows[i].WTEQ!=null||rows[i].TEMP!=null) return i;
+  for(let i=rows.length-1;i>=0;i--) if(rows[i].WTEQ!=null||rows[i].TEMP!=null||rows[i].PREC!=null||rows[i].WIND!=null) return i;
   return rows.length-1;
 }
 function nearestIndex(rows,t,maxI){
@@ -787,7 +790,7 @@ function drawHover(){
   g.innerHTML=s;
   // readout
   const lu=geo.lu, tu=geo.tu, su=geo.su;
-  const spec={SNWD:['Depth',0,' '+lu],WTEQ:['SWE',su==='mm'?0:1,' '+su],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+tu],WIND:['Wind',1,' '+geo.wu]};
+  const spec={SNWD:['Depth',0,' '+lu],WTEQ:['SWE',su==='mm'?0:1,' '+su],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+tu],WIND:['Wind',1,' '+geo.wu],PREC:['Precip',geo.lu==='cm'?1:2,' '+geo.lu]};
   const keys=geo.panels.map(p=>p.k);
   const parts=keys.map(k=>{
     if(k==='WIND'){
@@ -805,8 +808,11 @@ function drawHover(){
   });
   rd.innerHTML=`<div><span class="rh">${hoursText(hrs)} back</span> <span class="rt">${esc(fmtTime(tRef))} → ${esc(fmtTime(tEnd))}</span></div><div class="rg">${parts.join('')}</div>`;
   const dA=valNear(rows,iRef,'SNWD',-1), dB=valNear(rows,iEnd,'SNWD',-1);
+  const pA=valNear(rows,iRef,'PREC',-1), pB=valNear(rows,iEnd,'PREC',-1);
   $('cmeta').textContent=dA&&dB
     ?`${hoursText(hrs)} depth change: ${(dB.v-dA.v>=0?'+':'−')+Math.abs(Math.round((dB.v-dA.v)*10)/10)} ${lu} (${Math.round(dA.v)} → ${Math.round(dB.v)} ${lu}) · Updated ${fmtTime(tEnd)}`
+    :pA&&pB&&geo.panels.some(p=>p.k==='PREC')
+    ?`${hoursText(hrs)} precipitation: ${(pB.v-pA.v>=0?'+':'−')+Math.abs(+(pB.v-pA.v).toFixed(2))} ${lu} (${+pA.v.toFixed(2)} → ${+pB.v.toFixed(2)} ${lu} accumulated) · Updated ${fmtTime(tEnd)}`
     :`Updated ${fmtTime(tEnd)}`;
 }
 function pick(ev){
@@ -822,13 +828,40 @@ let urlTimer=null;
 
 // ---------- copy CSV ----------
 function fmtISO(t){const d=new Date(t);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`}
-async function copyCSV(){
+function buildCSV(withHeader){
   const rows=derived(), met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F', f=v=>v==null?'':(+v.toFixed(2));
-  const qa=qaFlags(state.rows);
-  const csv=[`time_local_standard,snow_depth_${lu},swe_${met?'mm':'in'},density_pct,air_temp_${tu},snow_depth_qc,swe_qc,wind_speed_${met?'m_s':'mph'},wind_from_deg`]
-    .concat(rows.map((r,i)=>[fmtISO(r.t),f(r.SNWD),f(r.WTEQ),f(r.DEN),f(r.TEMP),(state.removedFlags&&state.removedFlags.SNWD[i])?'removed (no-data code)':qa.SNWD[i]?'suspect':'',(state.removedFlags&&state.removedFlags.WTEQ[i])?'removed (no-data code)':qa.WTEQ[i]?'suspect':'',f(r.WIND),r.WDIR==null?'':Math.round(r.WDIR)].join(','))).join('\n');
-  try{await navigator.clipboard.writeText(csv);setMsg('copyMsg','ok',`Copied ${rows.length.toLocaleString()} rows.`)}
+  const qa=qaFlags(state.rows), rf=state.removedFlags;
+  const qc=(k,i)=>(rf&&rf[k][i])?'removed (no-data code)':qa[k][i]?'suspect':'';
+  const cols=[`time_local_standard`,`snow_depth_${lu}`,`swe_${met?'mm':'in'}`,`density_pct`,`air_temp_${tu}`,`snow_depth_qc`,`swe_qc`,`wind_speed_${met?'m_s':'mph'}`,`wind_from_deg`,`precip_accum_${lu}`];
+  const lines=rows.map((r,i)=>[fmtISO(r.t),f(r.SNWD),f(r.WTEQ),f(r.DEN),f(r.TEMP),qc('SNWD',i),qc('WTEQ',i),f(r.WIND),r.WDIR==null?'':Math.round(r.WDIR),f(r.PREC)].join(','));
+  const out=[cols.join(',')].concat(lines);
+  if(!withHeader) return out.join('\n');
+  const syn=isSyn(state.site), id=state.site||'', stn=stations.get(id)||{};
+  const rng=rows.length?`${fmtISO(rows[0].t)} to ${fmtISO(rows[rows.length-1].t)}`:'';
+  const head=[
+    `# SNOTEL Snow Plotter data export`,
+    `# Site: ${state.name||id}${id?` (${id})`:''}${stn.e?`, elevation ${Math.round(stn.e)} ft`:''}`,
+    `# Period: ${rng} (${state.res}), times in station local standard time`,
+    `# Units: depth ${lu}, SWE ${met?'mm':'in'}, air temperature deg ${tu}, wind speed ${met?'m/s':'mph'}, wind direction degrees the wind blows from, precipitation accumulation ${lu}`,
+    syn
+      ?`# Data source: Synoptic Data PBC, Synoptic Weather API (https://synopticdata.com), station ${id.split(':')[0]}; observations reduced to the reading nearest each hour. Provisional data, subject to revision.`
+      :`# Data source: USDA Natural Resources Conservation Service (NRCS), National Water and Climate Center, SNOTEL network, Air and Water Database (AWDB) REST API (https://wcc.sc.egov.usda.gov/awdbRestApi/). Provisional data, subject to revision.`,
+    `# Derived: density_pct = SWE / snow depth x 100 where depth >= ${$('mind').value||2} ${lu}. QA: 'suspect' = reading jumps away and straight back (depth 3 in, SWE 0.3 in); 'removed (no-data code)' = repeated maximum value treated as missing and blanked.`,
+    `# Exported ${new Date().toISOString().replace(/\.\d+Z$/,'Z')} from ${location.origin}${location.pathname}`,
+  ];
+  return head.concat(out).join('\n');
+}
+async function copyCSV(){
+  const csv=buildCSV(false), n=csv.split('\n').length-1;
+  try{await navigator.clipboard.writeText(csv);setMsg('copyMsg','ok',`Copied ${n.toLocaleString()} rows.`)}
   catch(e){setMsg('copyMsg','err','Copy was blocked by the browser.')}
+}
+function downloadCSV(){
+  const csv=buildCSV(true), site=(state.site||'snotel').replace(/:/g,'-');
+  const name=`snotel_${site}_${state.res}_${$('d0').value}_${$('d1').value}.csv`;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download=name;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove()},2000);
+  setMsg('liveMsg','ok',`Downloaded ${name}`);
 }
 
 // ---------- controls ----------
@@ -886,6 +919,8 @@ $('daysGo').addEventListener('click',()=>goDays($('daysIn').value));
 $('daysIn').addEventListener('keydown',e=>{if(e.key==='Enter') goDays($('daysIn').value)});
 $('shareCopy').addEventListener('click',copyShare);
 $('copy').addEventListener('click',copyCSV);
+$('dlCsv').addEventListener('click',downloadCSV);
+$('dlBtn').addEventListener('click',downloadCSV);
 // Plot colors: auto follows the device; light/dark fixes the chart (and copied image) regardless
 function setScheme(v){
   if(!['auto','light','dark'].includes(v)) v='auto';
