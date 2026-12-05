@@ -1164,7 +1164,7 @@ $('copyFig').addEventListener('click',copyFigure);
 // Days back: quick way to set how far back the plot starts (ends today)
 function showDays(){
   const d0=$('d0').value, d1=$('d1').value;
-  $('daysIn').value=d0&&d1?Math.max(1,Math.round((new Date(d1)-new Date(d0))/864e5)):7;
+  $('daysIn').value=d0&&d1?Math.max(1,Math.round((new Date(d1)-new Date(d0))/864e5)):14;
 }
 function setDaysPop(open){ $('daysPop').hidden=!open; $('daysBtn').setAttribute('aria-expanded',String(open)); if(open) showDays() }
 $('daysBtn').addEventListener('click',e=>{e.stopPropagation(); setDaysPop($('daysPop').hidden)});
@@ -1172,7 +1172,7 @@ $('daysPop').addEventListener('click',e=>e.stopPropagation());
 document.addEventListener('click',()=>setDaysPop(false));
 document.addEventListener('keydown',e=>{if(e.key==='Escape') setDaysPop(false)});
 function goDays(n){
-  if(n==='wy') setDays('wy'); else { n=Math.max(1,Math.min(400,Math.round(+n||7))); if(n>366&&state.res==='hourly'){state.res='daily';setSeg('res','daily')} setDays(n) }
+  if(n==='wy') setDays('wy'); else { n=Math.max(1,Math.min(400,Math.round(+n||14))); if(n>366&&state.res==='hourly'){state.res='daily';setSeg('res','daily')} setDays(n) }
   setDaysPop(false); scheduleLoad();
 }
 $('daysQuick').addEventListener('click',e=>{const b=e.target.closest('button'); if(b) goDays(b.dataset.d==='wy'?'wy':+b.dataset.d)});
@@ -1282,7 +1282,7 @@ async function copyFigure(){
 }
 
 // ---------- init: shared link > last view > defaults ----------
-setDays(7);
+setDays(14);
 const urlP=new URLSearchParams(location.search);
 const legacy=location.hash.slice(1).match(/^(\d+-[A-Za-z]{2}(?:-[A-Za-z]+)?)$/);
 let startSite=null;

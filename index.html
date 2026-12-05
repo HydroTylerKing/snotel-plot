@@ -261,7 +261,7 @@ const TRI_SVG='<svg viewBox="0 0 12 11" width="12" height="11" aria-hidden="true
 const COMPASS16=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
 const compass16=d=>COMPASS16[Math.round(((d%360)+360)%360/22.5)%16];
 function plotLink(st){
-  const end=new Date(), start=new Date(end.getTime()-Math.max(3,Math.ceil(opt.hours/24)+2)*864e5);
+  const end=new Date(), start=new Date(end.getTime()-Math.max(14,Math.ceil(opt.hours/24)+2)*864e5);
   const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
   const p=new URLSearchParams({site:st.t,res:'hourly',start:ymd(start),end:ymd(end),chg:String(opt.hours),units:opt.units==='cm'?'met':'imp'});
   if(BUILD!=='dev') p.set('b',BUILD);
