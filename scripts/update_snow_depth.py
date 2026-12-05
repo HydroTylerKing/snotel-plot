@@ -369,9 +369,30 @@ def main(out_dir: str) -> int:
     utc_now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0, tzinfo=None)
     generated = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    print("Loading station list…", flush=True)
-    raw = get_json("stations", {"stationTriplets": "*:*:SNTL", "activeOnly": "true"})
-    print(f"  {len(raw)} stations returned", flush=True)
+    # Decide full vs incremental first: incremental runs reuse the cached station list
+    c_hourly, full_h = load_cache("nrcs_hourly", 1)
+    c_daily, full_d = load_cache("nrcs_daily", 24)
+    c_syn, full_s = load_cache("syn_hourly", 1)
+    full = (c_hourly is None or c_daily is None or full_h is None
+            or utc_now - full_h > timedelta(days=FULL_REFRESH_DAYS))
+    raw = None
+    if not full:
+        try:
+            raw = json.loads(gzip.decompress((CACHE_DIR / "nrcs_stations.json.gz").read_bytes()))
+            print(f"Station list: {len(raw)} stations from cache", flush=True)
+        except Exception:  # noqa: BLE001
+            raw = None
+    if raw is None:
+        print("Loading station list…", flush=True)
+        raw = get_json("stations", {"stationTriplets": "*:*:SNTL", "activeOnly": "true"})
+        print(f"  {len(raw)} stations returned", flush=True)
+        try:
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            keep = ("stationTriplet", "name", "stateCode", "elevation", "latitude", "longitude", "dataTimeZone")
+            (CACHE_DIR / "nrcs_stations.json.gz").write_bytes(gzip.compress(json.dumps(
+                [{k: st.get(k) for k in keep} for st in raw]).encode()))
+        except Exception as e:  # noqa: BLE001
+            print(f"Cache: could not save station list: {e}", flush=True)
     stations = []
     for s in raw:
         trip = s.get("stationTriplet") or ""
@@ -393,11 +414,6 @@ def main(out_dir: str) -> int:
 
     # Ranges are interpreted in each station's local standard time; pad generously.
     today = utc_now.date()
-    c_hourly, full_h = load_cache("nrcs_hourly", 1)
-    c_daily, full_d = load_cache("nrcs_daily", 24)
-    c_syn, full_s = load_cache("syn_hourly", 1)
-    full = (c_hourly is None or c_daily is None or full_h is None
-            or utc_now - full_h > timedelta(days=FULL_REFRESH_DAYS))
     print(f"Cache: {'full download' if full else f'incremental (last full download {full_h:%Y-%m-%d %H:%M} UTC)'}", flush=True)
     h_days, d_days = (HOURLY_DAYS, DAILY_DAYS) if full else (3, 10)
     h_begin = (utc_now - timedelta(days=h_days, hours=12)).strftime("%Y-%m-%d %H:%M")
