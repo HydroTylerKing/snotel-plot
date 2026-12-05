@@ -117,6 +117,14 @@ tbody tr{cursor:pointer}
 .leaflet-popup-content{font:14px/1.45 "Public Sans",system-ui,sans-serif;margin:10px 12px}
 .leaflet-popup-content b{font-size:15px}
 .leaflet-popup-content a{color:#1b4f7a;font-weight:600}
+.pc{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:6px;padding-top:6px;border-top:1px solid #d5dade}
+.cmpb{font:600 13px "Public Sans",system-ui,sans-serif;min-height:30px;padding:0 10px;border-radius:999px;border:1px solid #1b4f7a;background:#fff;color:#1b4f7a;cursor:pointer}
+.cmpb[aria-pressed=true]{background:#1b4f7a;color:#fff}
+.cmpb:disabled{opacity:.5;cursor:default}
+.cmpctl{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:999px;box-shadow:0 1px 4px rgba(0,0,0,.2);display:flex;align-items:center;font:600 13px "Public Sans",system-ui,sans-serif;overflow:hidden}
+.cmpctl[hidden]{display:none}
+.cmpctl a{color:var(--accent);text-decoration:none;padding:0 6px 0 12px;min-height:34px;display:flex;align-items:center;gap:6px}
+.cmpctl button{border:0;background:none;color:var(--mute);font-size:17px;min-height:34px;padding:0 11px 0 6px;cursor:pointer}
 .foot{color:var(--mute);font-size:13px}
 .share{display:none;margin-top:10px;gap:8px}.share.show{display:flex}.share input{font-size:13px;min-height:40px}
 
@@ -259,6 +267,33 @@ function plotLink(st){
   if(BUILD!=='dev') p.set('b',BUILD);
   return 'plot.html?'+p.toString();
 }
+// ---------- comparison list (shared with the Plots page, up to 5 sites) ----------
+const CMP_MAX=5;
+const cmpList={get(){try{const v=JSON.parse(localStorage.getItem('snotel:compare')||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string').slice(0,CMP_MAX):[]}catch(e){return []}},
+  set(v){try{localStorage.setItem('snotel:compare',JSON.stringify(v.slice(0,CMP_MAX)))}catch(e){}}};
+function cmpLink(list){
+  const p=new URLSearchParams(plotLink({t:list[0]}).split('?')[1]); p.set('cmp',list.join(','));
+  return 'plot.html?'+p.toString();
+}
+function fillCmp(el){
+  const t=el.dataset.t, list=cmpList.get(), on=list.includes(t), full=!on&&list.length>=CMP_MAX;
+  const n=list.length;
+  el.innerHTML=`<button type="button" class="cmpb" aria-pressed="${on}"${full?' disabled':''} title="${full?'The comparison holds up to 5 sites':on?'Remove from the comparison':'Add to the sites plotted together'}">${on?'✓ In comparison':full?'Comparison full (5)':'+ Compare'}</button>`
+    +(n?`<a href="${esc(cmpLink(list))}">${n===1?'Plot comparison':`Plot ${n} sites together`} →</a>`:'');
+}
+let cmpCtl=null;
+function drawCmpCtl(){
+  if(!map) return;
+  if(!cmpCtl){
+    cmpCtl=L.control({position:'topleft'});
+    cmpCtl.onAdd=()=>{const d=L.DomUtil.create('div','cmpctl'); L.DomEvent.disableClickPropagation(d); return d};
+    cmpCtl.addTo(map);
+    cmpCtl.getContainer().addEventListener('click',e=>{ if(e.target.closest('button')){ cmpList.set([]); drawCmpCtl(); for(const el of document.querySelectorAll('.pc')) fillCmp(el) } });
+  }
+  const list=cmpList.get(), d=cmpCtl.getContainer(), n=list.length;
+  d.hidden=!n;
+  if(n) d.innerHTML=`<a href="${esc(cmpLink(list))}" title="${esc(list.map(t=>{const st=(DATA&&[...DATA.stations,...(DATA.other||[])].find(x=>x.t===t));return st?st.n:t}).join(', '))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 17l5-6 4 4 4-7 5 5"/></svg>Compare ${n} site${n===1?'':'s'} →</a><button type="button" aria-label="Clear the comparison" title="Clear the comparison">×</button>`;
+}
 
 // ---------- QA: "no data" codes reported as a site's maximum ----------
 // Some sensors report a fixed value (often the series maximum) in place of a missing reading.
@@ -325,7 +360,7 @@ function draw(){
       ?`${opt.hours}-hr change: <b>${fmtCh(c.ch)}</b><br>Depth now: ${fmtD(c.now)} (was ${fmtD(c.then)})<br><span style="color:#5b6670">As of ${esc(fmtLocal(timeAt(c.iEnd)))}</span>`
       :`<span style="color:#5b6670">No recent reading for this window.</span>`;
     const idLabel=st.src==='syn'?`Synoptic ${esc(st.t.split(':')[0])}`:`SNOTEL ${esc(st.t)}`;
-    m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${idLabel}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br>${body}<br><a href="${esc(plotLink(st))}">Plot this site →</a>`);
+    m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${idLabel}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br>${body}<br><a href="${esc(plotLink(st))}">Plot this site →</a><div class="pc" data-t="${esc(st.t)}"></div>`);
     m.bindTooltip(`${st.n}${c?': '+fmtCh(c.ch):''}`,{direction:'top',offset:[0,-6]});
     m.addTo(layer); markers.set(st.t,m);
   }
@@ -339,7 +374,7 @@ function draw(){
     if(la.s!=null) bits.push(`Wind: ${met?(la.s*0.44704).toFixed(1)+' m/s':la.s.toFixed(1)+' mph'}${la.r!=null?' from '+compass16(la.r):''}`);
     if(la.p!=null) bits.push(`Precip accum: ${met?(la.p*2.54).toFixed(1)+' cm':la.p.toFixed(2)+' in'}${la.p24!=null?` (${la.p24>=0?'+':'−'}${met?Math.abs(la.p24*2.54).toFixed(1)+' cm':Math.abs(la.p24).toFixed(2)+' in'} over 24 hr)`:''}`);
     const idLabel=st.src==='syn'?`Synoptic ${esc(st.t.split(':')[0])}`:`SNOTEL ${esc(st.t)}`;
-    m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${idLabel}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br><span style="color:#5b6670">No snow depth sensor</span><br>${bits.map(esc).join('<br>')}${la.at?`<br><span style="color:#5b6670">As of ${esc(fmtLocal(new Date(la.at)))}</span>`:''}<br><a href="${esc(plotLink(st))}">Plot this site →</a>`);
+    m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${idLabel}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br><span style="color:#5b6670">No snow depth sensor</span><br>${bits.map(esc).join('<br>')}${la.at?`<br><span style="color:#5b6670">As of ${esc(fmtLocal(new Date(la.at)))}</span>`:''}<br><a href="${esc(plotLink(st))}">Plot this site →</a><div class="pc" data-t="${esc(st.t)}"></div>`);
     m.bindTooltip(`${st.n} (no snow depth)`,{direction:'top',offset:[0,-5]});
     m.addTo(layer); markers.set(st.t,m);
   }
@@ -557,6 +592,16 @@ function setBase(b){
 setBase(base);
 $('baseBtn').addEventListener('click',()=>setBase(base==='light'?'dark':'light'));
 map.on('moveend',()=>{if(DATA) syncUrl()});
+map.on('popupopen',e=>{const el=e.popup.getElement()&&e.popup.getElement().querySelector('.pc'); if(el) fillCmp(el)});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.cmpb'); if(!b||b.disabled) return;
+  const el=b.closest('.pc'), t=el.dataset.t; let list=cmpList.get();
+  list=list.includes(t)?list.filter(x=>x!==t):list.concat(t).slice(0,CMP_MAX);
+  cmpList.set(list); fillCmp(el); drawCmpCtl();
+});
+window.addEventListener('storage',e=>{if(e.key==='snotel:compare'){drawCmpCtl(); for(const el of document.querySelectorAll('.pc')) fillCmp(el)}});
+window.addEventListener('pageshow',()=>drawCmpCtl());
+drawCmpCtl();
 
 function applyData(j, first, liveNote){
   cleanStations(j.stations);

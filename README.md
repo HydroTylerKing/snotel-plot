@@ -8,6 +8,9 @@ Two pages for NRCS SNOTEL snow data:
   Pick a site by state and name, star favorites, and tap the paperclip to copy a link that
   reproduces the exact view. Data comes from files the hourly job publishes; older periods
   are requested from NRCS directly, with a paste fallback.
+- **Compare** up to 5 sites on the same plots, one color per site: tap **+ Compare** in a map
+  popup (or **+ Compare with other sites** on the plot page), then **Plot N sites together**.
+  The list is shared between pages; links carry it as `cmp=978:ID:SNTL,BSU01:ID:SYN,…`.
 
 Density (%) = SWE ÷ snow depth × 100, shown only where depth ≥ the minimum (default 2 in).
 Times are station local standard time; data are provisional.

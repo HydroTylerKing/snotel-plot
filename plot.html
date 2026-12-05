@@ -20,7 +20,16 @@ LAYOUT: site + period selection on top, favorites under it, plots below, setting
 --panel:light-dark(#f6f7f8,#1b2025);--line:light-dark(#d5dade,#30373e);--grid:light-dark(#e3e6e9,#2a3036);
 --trace:light-dark(#111,#f2f4f6);--accent:light-dark(#1b4f7a,#7fb8e6);--accent-ink:light-dark(#fff,#0c1a26);
 --warm:light-dark(#fbf0dc,#3a3020);--cool:light-dark(#9ffcfc,#13484c);--cold:light-dark(#e3e3fb,#262645);--freeze:#e0312b;
---card:light-dark(#fff,#161a1e);--star:#e0a100}
+--card:light-dark(#fff,#161a1e);--star:#e0a100;
+--c2:light-dark(#1f6fc5,#6cb4ff);--c3:light-dark(#d06a00,#ffad4d);--c4:light-dark(#13865c,#4fd6a2);--c5:light-dark(#a2349a,#ec86e2)}
+.cbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:2px 8px 6px}
+.cbar .chip i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-left:10px}
+.cbar .chip button:first-of-type{padding-left:6px}
+.cadd{min-height:34px;border:1px solid var(--accent);border-radius:999px;background:transparent;color:var(--accent);font:600 13px "Public Sans",system-ui,sans-serif;padding:0 12px;cursor:pointer}
+.cbar input{width:min(240px,100%);min-height:34px;padding:4px 10px;font-size:14px;border-radius:999px}
+.read .crow{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}
+.read .crow i{display:inline-block;width:16px;height:4px;border-radius:2px;align-self:center}
+.read .crow b.n{font-weight:600}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif;overflow-x:clip}
@@ -134,6 +143,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
 
   <div class="chart" id="chartCard">
     <div class="chead"><div class="ctitle" id="ctitle"></div><span class="cbtns"><span class="dtool"><button class="clip" type="button" id="daysBtn" aria-expanded="false" aria-controls="daysPop" aria-label="Days back to plot" title="Days back to plot"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></button><div class="dpop" id="daysPop" hidden><label for="daysIn">Days back to plot</label><div class="drow"><input id="daysIn" type="number" min="1" max="400" step="1" inputmode="numeric"><button class="btn sm" type="button" id="daysGo">Show</button></div><div class="quick" id="daysQuick"><button type="button" data-d="1">1</button><button type="button" data-d="3">3</button><button type="button" data-d="7">7</button><button type="button" data-d="14">14</button><button type="button" data-d="30">30</button><button type="button" data-d="wy">Water yr</button></div></div></span><button class="clip" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Units: inches (tap for cm)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="8" width="21" height="8" rx="1.5"/><path d="M5.5 8v3M9.5 8v4.5M13.5 8v3M17.5 8v4.5"/></svg></button><button class="clip" type="button" id="refreshBtn" aria-label="Refresh this station from NRCS" title="Get the latest readings for this station from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button class="clip" type="button" id="dlBtn" aria-label="Download data as CSV" title="Download data as CSV (with source header)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></button><button class="clip" type="button" id="copyFig" aria-label="Copy plot as an image" title="Copy plot (with dashed line and stats)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button class="clip" type="button" id="shareBtn" aria-label="Copy link to this view" title="Copy link to this view"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button></span></div>
+    <div class="cbar" id="cbar"></div><datalist id="stList"></datalist>
     <div class="msg" id="liveMsg" aria-live="polite"></div>
     <div class="cmeta" id="cmeta"></div>
     <div class="read" id="read" aria-live="polite"></div>
@@ -203,7 +213,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
   </details>
 
 
-  <p class="foot">Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. Data on this site are refreshed hourly; it keeps 31 days of hourly and 400 days of daily data. Times are station local standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. The dashed line marks the start of the change window. Move the mouse, or tap or drag, across the chart to move the dashed line; the readout gives the hours back, the values then and now, and the change. Long-press the chart to copy the figure. Wind: speed is the height of each point and the V points the way the wind is blowing (downwind), so a north wind points down; the readout gives the direction it comes from. When the points would overlap, they're averaged over equal windows (direction as a vector) and the window is shown on the panel. Quality check: a snow depth reading that jumps 3 in or more and comes straight back (within 1 in), or a SWE reading that jumps 0.3 in or more and comes back (within 0.1 in), is marked suspect; a sensor flip-flopping between two values gets every reading in the run marked. A site's highest value that keeps appearing as separate jumps above its other readings is treated as a \u201cno data\u201d code and removed. Favorites are saved in this browser.</p>
+  <p class="foot">Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. Data on this site are refreshed hourly; it keeps 31 days of hourly and 400 days of daily data. Times are station local standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. The dashed line marks the start of the change window. Move the mouse, or tap or drag, across the chart to move the dashed line; the readout gives the hours back, the values then and now, and the change. Long-press the chart to copy the figure. Wind: speed is the height of each point and the V points the way the wind is blowing (downwind), so a north wind points down; the readout gives the direction it comes from. When the points would overlap, they're averaged over equal windows (direction as a vector) and the window is shown on the panel. Quality check: a snow depth reading that jumps 3 in or more and comes straight back (within 1 in), or a SWE reading that jumps 0.3 in or more and comes back (within 0.1 in), is marked suspect; a sensor flip-flopping between two values gets every reading in the run marked. A site's highest value that keeps appearing as separate jumps above its other readings is treated as a \u201cno data\u201d code and removed. Compare: up to 5 sites can be plotted together, each in its own color; add sites with + Compare in a map popup or the Add a site box above the chart. When the sites are in different time zones, hourly readings are shifted to the first site’s standard time so they line up. Favorites and the comparison list are saved in this browser.</p>
 </div>
 <script>
 {
@@ -222,7 +232,12 @@ const sharedUnits={get(){try{const v=localStorage.getItem('snotel:units:shared')
 const DEFAULT_SITE='978:ID:SNTL';
 const ALL_PANELS=['SNWD','WTEQ','DEN','TEMP','WIND'];
 
-const state = {res:'hourly', units:'imp', site:'', name:'', rows:[], sample:true, panels:[...ALL_PANELS], hover:null, live:false};
+const state = {res:'hourly', units:'imp', site:'', name:'', rows:[], sample:true, panels:[...ALL_PANELS], hover:null, live:false,
+               cmpMode:false, cmp:[], series:null};
+// Comparison: up to 5 sites plotted together; the list is shared with the map page
+const CMP_MAX=5, CMP_COLORS=['var(--trace)','var(--c2)','var(--c3)','var(--c4)','var(--c5)'];
+const cmpStore={get(){const v=store.get('compare',[]);return Array.isArray(v)?v.map(normSite).filter(Boolean).slice(0,CMP_MAX):[]},
+  set(v){store.set('compare',v.slice(0,CMP_MAX))}};
 
 function makeSample(){
   const rows=[], t0=Date.UTC(2026,3,1,0,0);
@@ -421,6 +436,7 @@ function drawFavs(){
 function viewParams(){
   const p=new URLSearchParams();
   const t=currentSite(); if(t) p.set('site',t);
+  if(state.cmpMode&&state.cmp.length) p.set('cmp',state.cmp.join(','));
   p.set('res',state.res); p.set('start',$('d0').value); p.set('end',$('d1').value);
   p.set('chg',$('chg').value||'24'); p.set('min',$('mind').value||'2'); p.set('units',state.units);
   p.set('panels',(state.panels.includes('WIND')?state.panels:[...state.panels,'NOWIND']).join(','));
@@ -437,7 +453,11 @@ function applyParams(p){
   if(+p.get('chg')>0) $('chg').value=+p.get('chg');
   if(p.get('min')!=null&&+p.get('min')>=0) $('mind').value=+p.get('min');
   if(p.get('panels')!=null){const raw=p.get('panels').split(','), v=raw.filter(x=>ALL_PANELS.includes(x)); if(!raw.includes('NOWIND')&&!v.includes('WIND')) v.push('WIND'); state.panels=v}
-  return normSite(p.get('site'));
+  if(p.get('cmp')){
+    const list=[...new Set(p.get('cmp').split(',').map(normSite).filter(Boolean))].slice(0,CMP_MAX);
+    if(list.length){ state.cmp=list; state.cmpMode=true; cmpStore.set(list) }
+  } else state.cmpMode=false;
+  return normSite(p.get('site'))||(state.cmpMode?state.cmp[0]:null);
 }
 // Paperclip: copy a link that reopens this exact view
 async function share(){
@@ -457,7 +477,8 @@ function setMsg(id,cls,text){const m=$(id);m.className='msg '+cls;m.textContent=
 let loadSeq=0, loadTimer=null;
 function scheduleLoad(){clearTimeout(loadTimer);loadTimer=setTimeout(liveLoad,250)}
 async function liveLoad(){
-  updateLink(); syncUrl(); updateStar();
+  updateLink(); syncUrl(); updateStar(); drawCmpBar();
+  if(state.cmpMode&&state.cmp.length) return cmpLoad();
   if(!state.live) return;
   const trip=currentSite(), d0=$('d0').value, d1=$('d1').value;
   if(!trip){setMsg('liveMsg','err','Pick a site.');return}
@@ -503,6 +524,11 @@ async function liveLoad(){
 }
 // Refresh: pull this station straight from NRCS now, instead of the site's hourly copy
 async function refreshNow(){
+  if(state.cmpMode&&state.cmp.length){
+    const b=$('refreshBtn'); b.classList.add('busy'); b.disabled=true;
+    siteFiles.clear(); try{ await cmpLoad(true) } finally{ b.classList.remove('busy'); b.disabled=false }
+    return;
+  }
   if(!state.live&&!currentSite()) return;
   const trip=currentSite(); if(!trip){setMsg('liveMsg','err','Pick a site.');return}
   if(isSyn(trip)){
@@ -536,6 +562,107 @@ async function refreshNow(){
     const m=$('liveMsg'); if(m.className.includes('ok')) m.textContent='NRCS could not be reached, so this is the site’s hourly copy. '+m.textContent;
   }finally{ b.classList.remove('busy'); b.disabled=false; }
 }
+// ---------- comparison: load and manage up to 5 sites ----------
+function nrcsUrl(trip,d0,d1,hourly){
+  return `${API}/data?stationTriplets=${encodeURIComponent(trip)}&elements=SNWD,WTEQ,${hourly?'TOBS':'TAVG'},WSPDV,WDIRV,PREC&duration=${hourly?'HOURLY':'DAILY'}&beginDate=${encodeURIComponent(d0+' 00:00')}&endDate=${encodeURIComponent(d1+' 23:59')}`;
+}
+// Rows for one site: the site's published file, or NRCS directly when the file doesn't cover the period (or on refresh)
+async function loadSiteRows(trip,d0,d1,hourly,live){
+  let f=null, local=null;
+  try{ f=await siteFile(trip); local=fromSiteFile(f,hourly,d0,d1) }catch(e){}
+  let rows=null, partial=false;
+  if(!live&&local&&local.covered&&local.rows.length) rows=local.rows;
+  else if(!isSyn(trip)){
+    try{ const p=parseJSON(await getText(nrcsUrl(trip,d0,d1,hourly))); if(p.rows.length) rows=p.rows }catch(e){}
+  }
+  if(!rows&&local&&local.rows.length){ rows=local.rows; partial=!local.covered }
+  rows=(rows||[]).slice().sort((a,b)=>a.t-b.t);
+  rows=removeSentinels(rows).rows;
+  const st=stations.get(trip)||{};
+  return {t:trip, name:(f&&f.n)||st.n||trip.split(':')[0], s:(f&&f.s)||st.s||trip.split(':')[1], tz:f&&typeof f.tz==='number'?f.tz:null, rows, partial};
+}
+async function cmpLoad(live){
+  const d0=$('d0').value, d1=$('d1').value, hourly=state.res==='hourly';
+  if(!d0||!d1||d0>d1){setMsg('liveMsg','err','Check the start and end dates.');return}
+  if(hourly&&(new Date(d1)-new Date(d0))/864e5>366){setMsg('liveMsg','err','Hourly data is limited to one year. Choose Daily for longer periods.');return}
+  const seq=++loadSeq, list=state.cmp.slice();
+  setMsg('liveMsg','',live?`Getting the latest readings for ${list.length} sites…`:`Loading ${list.length} site${list.length===1?'':'s'}…`);
+  const got=await Promise.all(list.map(t=>loadSiteRows(t,d0,d1,hourly,live)));
+  if(seq!==loadSeq) return;
+  // Line the sites up in one time zone: the first site's standard time
+  const base=got.find(g=>g.tz!=null), tz0=base?base.tz:null;
+  if(hourly&&tz0!=null) for(const g of got) if(g.tz!=null&&g.tz!==tz0){ const sh=(tz0-g.tz)*3600e3; g.rows=g.rows.map(r=>({...r,t:r.t+sh})) }
+  state.series=got.map((g,i)=>({...g,color:CMP_COLORS[i]})); state.tz0=tz0;
+  state.sample=false; state.rows=got[0].rows; state.site=list[0]; state.name=`${got.length} sites`;
+  state.removed=[]; state.removedFlags=null;
+  const empty=got.filter(g=>!g.rows.length).map(g=>g.name), part=got.filter(g=>g.partial&&g.rows.length).map(g=>g.name);
+  const notes=[];
+  if(empty.length) notes.push(`No data in this period for ${empty.join(', ')}.`);
+  if(part.length) notes.push(`Only the stored period is shown for ${part.join(', ')}.`);
+  const tzs=new Set(got.filter(g=>g.tz!=null).map(g=>g.tz));
+  if(hourly&&tzs.size>1) notes.push(`Times are in ${got[0].name}\u2019s standard time (UTC${tz0<0?'\u2212':'+'}${Math.abs(tz0)}).`);
+  setMsg('liveMsg',empty.length===got.length?'err':'ok',(empty.length===got.length?'':live?`Refreshed ${got.length} sites at ${new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}. `:`Loaded ${got.length} site${got.length===1?'':'s'}. `)+notes.join(' '));
+  render();
+}
+function cmpName(t){ const g=(state.series||[]).find(x=>x.t===t); return g?g.name:(stations.get(t)||{}).n||t.split(':')[0] }
+function drawCmpBar(){
+  const bar=$('cbar'); if(!bar) return;
+  if(!state.cmpMode){
+    const list=cmpStore.get(), n=list.length, cur=currentSite();
+    const others=list.filter(t=>t!==cur).length;
+    bar.innerHTML=`<button type="button" class="cadd" id="cmpStart" title="Plot up to 5 sites together">${others?`Compare with ${others} other site${others===1?'':'s'} →`:'+ Compare with other sites'}</button>`;
+    return;
+  }
+  const list=state.cmp;
+  bar.innerHTML=list.map((t,i)=>`<span class="chip"><i style="background:${CMP_COLORS[i]}"></i><button type="button" data-solo="${esc(t)}" title="Plot only this site">${esc(cmpName(t))}</button><button type="button" class="x" data-crm="${esc(t)}" aria-label="Remove ${esc(cmpName(t))} from the comparison">×</button></span>`).join('')
+    +(list.length<CMP_MAX?`<input id="cmpAdd" list="stList" placeholder="+ Add a site (${list.length}/${CMP_MAX})" autocomplete="off" spellcheck="false" aria-label="Add a site to the comparison">`:`<span class="empty">${CMP_MAX} sites max</span>`)
+    +`<button type="button" class="cadd" id="cmpExit" title="Back to one site">Single site</button>`;
+}
+function fillStList(){
+  const dl=$('stList'); if(!dl) return;
+  stList=new Map();
+  const opts=[...stations.values()].sort((a,b)=>a.s.localeCompare(b.s)||a.n.localeCompare(b.n)).map(st=>{
+    const v=`${st.n}, ${st.s} (${st.src==='syn'?'Synoptic '+st.t.split(':')[0]:st.t.replace(/:SNTL$/,'')})`; stList.set(v.toLowerCase(),st.t);
+    return `<option value="${esc(v)}"></option>`;
+  });
+  dl.innerHTML=opts.join('');
+}
+let stList=new Map();
+function enterCmp(list){
+  state.cmp=list.slice(0,CMP_MAX); state.cmpMode=true; cmpStore.set(state.cmp);
+  if(state.live&&state.cmp.length) selectSite(state.cmp[0]);
+  scheduleLoad();
+}
+function addCmp(t){
+  if(!t) return;
+  if(state.cmp.includes(t)){ setMsg('liveMsg','',`${cmpName(t)} is already in the comparison.`); return }
+  if(state.cmp.length>=CMP_MAX){ setMsg('liveMsg','err',`The comparison holds up to ${CMP_MAX} sites. Remove one first.`); return }
+  enterCmp(state.cmp.concat(t));
+}
+function exitCmp(solo){
+  state.cmpMode=false; state.series=null;
+  if(solo&&state.live) selectSite(solo);
+  scheduleLoad();
+}
+$('cbar').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.id==='cmpStart'){ const cur=currentSite(); let list=cmpStore.get(); if(cur&&!list.includes(cur)&&list.length<CMP_MAX) list=[cur,...list]; enterCmp(list.length?list:[cur].filter(Boolean)); return }
+  if(b.id==='cmpExit'){ exitCmp(state.cmp[0]); return }
+  if(b.dataset.solo){ exitCmp(b.dataset.solo); return }
+  if(b.dataset.crm){
+    const t=b.dataset.crm; state.cmp=state.cmp.filter(x=>x!==t); cmpStore.set(state.cmp);
+    if(!state.cmp.length){ exitCmp(currentSite()); return }
+    if(state.series){ state.series=state.series.filter(g=>g.t!==t).map((g,i)=>({...g,color:CMP_COLORS[i]})); state.rows=state.series[0].rows; state.site=state.cmp[0] }
+    if(state.live) selectSite(state.cmp[0]);
+    drawCmpBar(); syncUrl(); render();
+  }
+});
+$('cbar').addEventListener('change',e=>{
+  if(e.target.id!=='cmpAdd') return;
+  const v=e.target.value.trim(), t=stList.get(v.toLowerCase())||normSite(v);
+  if(t) addCmp(t); else if(v) setMsg('liveMsg','err','Pick a site from the list, or type a site ID like 978:ID.');
+});
+window.addEventListener('storage',e=>{ if(e.key==='snotel:compare'&&!state.cmpMode) drawCmpBar() });
 function nrcsLink(){
   const s=currentSite(), d0=$('d0').value, d1=$('d1').value;
   if(!s||!d0||!d1||isSyn(s)) return null;
@@ -549,10 +676,11 @@ function updateLink(){
 }
 
 // ---------- derived data ----------
-function derived(){
+function derived(){ return derivedOf(state.rows) }
+function derivedOf(src){
   const met=state.units==='met', minD=Math.max(0,parseFloat($('mind').value)||0);
   const minIn=met?minD/2.54:minD;
-  return state.rows.map(r=>{
+  return src.map(r=>{
     const d=r.SNWD!=null&&r.SNWD>=0?r.SNWD:null, w=r.WTEQ!=null&&r.WTEQ>=0?r.WTEQ:null;
     let den=(d!=null&&w!=null&&d>=minIn&&w>0)?100*w/d:null; if(den!=null&&den>100) den=null;
     return {t:r.t, SNWD:d==null?null:met?d*2.54:d, WTEQ:w==null?null:met?w*25.4:w, DEN:den,
@@ -633,16 +761,16 @@ function windPoints(rows,X,pw,med){
   }
   return {pts:out,win};
 }
-function windSymbols(rows,X,Y,pw,mL,y0,med){
+function windSymbols(rows,X,Y,pw,mL,y0,med,color='var(--trace)',showLabel=true){
   const {pts,win}=windPoints(rows,X,pw,med);
   let s='';
   for(const p of pts){
     const x=X(p.t).toFixed(1), y=Y(p.v).toFixed(1);
-    if(p.d==null){ s+=`<circle cx="${x}" cy="${y}" r="2" fill="var(--trace)"/>`; continue }
+    if(p.d==null){ s+=`<circle cx="${x}" cy="${y}" r="2" fill="${color}"/>`; continue }
     const to=(p.d+180)%360;   // downwind
-    s+=`<path d="M-4,3.5 L0,-4.5 L4,3.5" transform="translate(${x} ${y}) rotate(${to.toFixed(0)})" fill="none" stroke="var(--trace)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`;
+    s+=`<path d="M-4,3.5 L0,-4.5 L4,3.5" transform="translate(${x} ${y}) rotate(${to.toFixed(0)})" fill="none" stroke="${color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`;
   }
-  if(win>1){
+  if(win>1&&showLabel){
     const hrs=Math.round(win*med/3600e3), lab=hrs>=48&&hrs%24===0?`${hrs/24}-day average`:`${hrs}-hr average`;
     s+=`<text x="${mL+pw}" y="${y0-6}" text-anchor="end" font-size="11.5" fill="var(--mute)">${lab}</text>`;
   }
@@ -677,6 +805,7 @@ function fmtTime(t){const d=new Date(t);return `${MON[d.getUTCMonth()]} ${pad(d.
 
 let geo=null;
 function render(){
+  if(state.cmpMode&&state.series&&state.series.length) return renderCmp();
   const svg=$('svg'), W=Math.max(300,$('fig').clientWidth), narrow=W<520;
   const rows=derived(), met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F';
   const qa=qaFlags(state.rows);
@@ -740,6 +869,114 @@ function render(){
   showQa(qa,keys);
   drawHover(); scheduleFigure(); if(typeof updateSummary==='function') updateSummary();
 }
+function renderCmp(){
+  const svg=$('svg'), W=Math.max(300,$('fig').clientWidth), narrow=W<520;
+  const met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F', su=met?'mm':'in', wu=met?'m/s':'mph';
+  const S=state.series.map(g=>{
+    const d=derivedOf(g.rows), st=[]; for(let i=1;i<d.length;i++) st.push(d[i].t-d[i-1].t); st.sort((a,b)=>a-b);
+    return {...g, d, med:st[Math.floor(st.length/2)]||3600e3, noDepth:d.every(r=>r.SNWD==null)};
+  });
+  const has=(k,f)=>S.some(x=>(!f||f(x))&&x.d.some(r=>r[k]!=null));
+  const want=state.panels, keys=[];
+  if(want.includes('SNWD')){ if(has('SNWD')) keys.push('SNWD'); if(has('PREC',x=>x.noDepth)) keys.push('PREC') }
+  for(const k of ['WTEQ','DEN','TEMP','WIND']) if(want.includes(k)&&has(k)) keys.push(k);
+  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`,WIND:`Wind [${wu}]`,PREC:`Precip accum [${lu}]`};
+  $('ctitle').textContent=`Comparing ${S.length} site${S.length===1?'':'s'}`;
+  $('sampleNote').hidden=true; showQa({},[]);
+  const withData=S.filter(x=>x.d.length);
+  if(!withData.length||!keys.length){$('cmeta').textContent='';$('read').textContent='';svg.setAttribute('viewBox',`0 0 ${W} 60`);svg.style.height='60px';svg.innerHTML=`<text x="${W/2}" y="34" text-anchor="middle" fill="currentColor" font-size="14">${keys.length?'No data':'Choose at least one panel'}</text>`;geo=null;return}
+  const mL=narrow?46:56, mR=10, ph=narrow?118:140, gap=narrow?40:44;
+  // legend across the top (part of the figure, so copies keep it)
+  let lg='', lx=mL, ly=14;
+  for(const x of S){
+    const txt=`${x.name}, ${x.s}${x.d.length?'':' (no data)'}`, w=34+txt.length*7;
+    if(lx+w>W-mR&&lx>mL){lx=mL; ly+=20}
+    lg+=`<line x1="${lx}" x2="${lx+22}" y1="${ly-4}" y2="${ly-4}" stroke="${x.color}" stroke-width="3" stroke-linecap="round"/><text x="${lx+28}" y="${ly}" font-size="12.5" fill="var(--ink)">${esc(txt)}</text>`;
+    lx+=w+10;
+  }
+  const top=ly+14;
+  const H=top+keys.length*(ph+gap);
+  const t0=Math.min(...withData.map(x=>x.d[0].t)), t1=Math.max(...withData.map(x=>x.d[x.d.length-1].t)), tpad=(t1-t0)*0.01||3600e3;
+  const xa=t0-tpad, xb=t1+tpad, pw=W-mL-mR, X=t=>mL+(t-xa)/(xb-xa)*pw;
+  const tt=timeTicks(xa,xb,narrow?4:6), freeze=met?0:32, cold=met?-6.7:20;
+  const src=(x,k)=>k==='PREC'&&!x.noDepth?[]:x.d;
+  let s=lg; const panels=[];
+  keys.forEach((k,i)=>{
+    const y0=top+i*(ph+gap), y1=y0+ph;
+    const vals=[]; for(const x of S) for(const r of src(x,k)) if(r[k]!=null) vals.push(r[k]);
+    let lo=vals.length?Math.min(...vals):0, hi=vals.length?Math.max(...vals):1;
+    if(k==='TEMP'){lo=Math.min(lo,cold);hi=Math.max(hi,freeze)}
+    const pd=(hi-lo)*0.08||1; lo-=pd; hi+=pd;
+    if((k==='SNWD'||k==='WTEQ'||k==='DEN'||k==='PREC')&&lo<0&&Math.min(...vals,0)>=0) lo=0;
+    if(k==='WIND'){lo=0; hi=Math.max(1,...vals)*1.15}
+    const Y=v=>y1-(v-lo)/(hi-lo)*ph;
+    panels.push({k,y0,y1,Y});
+    s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${ph}" fill="var(--panel)"/>`;
+    if(k==='TEMP'){
+      const yf=Math.max(y0,Math.min(y1,Y(freeze))), yc=Math.max(y0,Math.min(y1,Y(cold)));
+      s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${yf-y0}" fill="var(--warm)"/><rect x="${mL}" y="${yf}" width="${pw}" height="${yc-yf}" fill="var(--cool)"/><rect x="${mL}" y="${yc}" width="${pw}" height="${y1-yc}" fill="var(--cold)"/>`;
+    }
+    for(const v of niceTicks(lo,hi,narrow?3:4)){const y=Y(v);s+=`<line x1="${mL}" x2="${mL+pw}" y1="${y}" y2="${y}" stroke="var(--grid)" opacity="${k==='TEMP'?.6:1}"/><text x="${mL-6}" y="${y+4}" text-anchor="end" font-size="12" fill="var(--mute)">${+v.toFixed(2)}</text>`}
+    for(const t of tt.ticks){const x=X(t);s+=`<line x1="${x}" x2="${x}" y1="${y0}" y2="${y1}" stroke="var(--grid)" opacity="${k==='TEMP'?.6:1}"/><text x="${x}" y="${y1+16}" text-anchor="middle" font-size="12" fill="var(--mute)">${esc(tt.fmt(t))}</text>`}
+    if(k==='TEMP'){const y=Y(freeze);if(y>=y0&&y<=y1)s+=`<line x1="${mL}" x2="${mL+pw}" y1="${y}" y2="${y}" stroke="var(--freeze)" stroke-width="1.5" stroke-dasharray="2 3"/>`}
+    let first=true;
+    for(const x of S){
+      if(k==='WIND'){ if(x.d.some(r=>r.WIND!=null)){ s+=windSymbols(x.d,X,Y,pw,mL,y0,x.med,x.color,first); first=false } continue }
+      let d='',pen=false,prev=null;
+      for(const r of src(x,k)){
+        const v=r[k];
+        if(v==null||(prev!=null&&r.t-prev>3*x.med)) pen=false;
+        if(v!=null){d+=(pen?'L':'M')+X(r.t).toFixed(1)+' '+Y(v).toFixed(1);pen=true;prev=r.t}
+      }
+      if(d) s+=`<path d="${d}" fill="none" stroke="${x.color}" stroke-width="1.7" stroke-linejoin="round"/>`;
+    }
+    s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${ph}" fill="none" stroke="var(--mute)" stroke-width="1"/>`;
+    s+=`<text transform="translate(14 ${(y0+y1)/2}) rotate(-90)" text-anchor="middle" font-size="13" fill="var(--ink)">${esc(label[k])}</text>`;
+  });
+  s+=`<g id="hov"></g>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.style.height=H+'px'; svg.innerHTML=s;
+  // the series that ends last drives the dashed line
+  const ref=withData.reduce((a,x)=>x.d[lastIndex(x.d)].t>a.d[lastIndex(a.d)].t?x:a);
+  geo={rows:ref.d,X,xa,xb,mL,pw,panels,H,lu,tu,su,wu,qa:null,cmp:S};
+  drawHover(); scheduleFigure(); if(typeof updateSummary==='function') updateSummary();
+}
+function drawHoverCmp(){
+  const g=document.getElementById('hov'), rd=$('read'), S=geo.cmp;
+  const rows=geo.rows, iEnd=lastIndex(rows), tEnd=rows[iEnd].t;
+  const want=Math.max(0,parseFloat($('chg').value)||24);
+  const iRef=Math.min(nearestIndex(rows,tEnd-want*3600e3,iEnd),Math.max(0,iEnd-1));
+  const tRef=rows[iRef].t, hrs=(tEnd-tRef)/3600e3, x0=geo.X(tRef), x1=geo.X(tEnd);
+  const spec={SNWD:['Depth',0,' '+geo.lu],WTEQ:['SWE',geo.su==='mm'?0:1,' '+geo.su],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+geo.tu],WIND:['Wind',1,' '+geo.wu],PREC:['Precip',geo.lu==='cm'?1:2,' '+geo.lu]};
+  let s='';
+  for(const p of geo.panels){
+    s+=`<rect x="${x0}" y="${p.y0}" width="${Math.max(0,x1-x0)}" height="${p.y1-p.y0}" fill="var(--accent)" opacity=".08"/>`;
+    s+=`<line x1="${x0}" x2="${x0}" y1="${p.y0}" y2="${p.y1}" stroke="var(--trace)" stroke-width="1.6" stroke-dasharray="6 4"/>`;
+  }
+  const lines=[];
+  for(const x of S){
+    if(!x.d.length){ lines.push(`<div class="crow" data-color="${x.color}"><i style="background:${x.color}"></i><b class="n">${esc(x.name)}</b><span>no data</span></div>`); continue }
+    const je=lastIndex(x.d), jr=Math.min(nearestIndex(x.d,tRef,je),Math.max(0,je-1));
+    const near=Math.abs(x.d[jr].t-tRef)<=Math.max(3*x.med,3600e3*1.5);
+    const parts=[];
+    for(const p of geo.panels){
+      const k=p.k; if(k==='PREC'&&!x.noDepth) continue;
+      const a=near?valNear(x.d,jr,k,-1):null, b=valNear(x.d,je,k,-1);
+      if(b) s+=`<circle cx="${geo.X(x.d[b.i].t)}" cy="${p.Y(b.v)}" r="3.6" fill="${x.color}" stroke="var(--card)" stroke-width="1.3"/>`;
+      if(a) s+=`<circle cx="${geo.X(x.d[a.i].t)}" cy="${p.Y(a.v)}" r="3.6" fill="${x.color}" stroke="var(--card)" stroke-width="1.3"/>`;
+      if(!b) continue;
+      const [name,dg,u]=spec[k], r=v=>(+v.toFixed(dg)).toLocaleString(undefined,{minimumFractionDigits:dg,maximumFractionDigits:dg});
+      if(k==='WIND'){ const f=z=>`${r(z.v)}${u}${x.d[z.i].WDIR!=null?' from '+compass(x.d[z.i].WDIR):''}`; parts.push(`<span>Wind: ${a?f(a)+' → ':''}${f(b)}</span>`); continue }
+      if(!a){ parts.push(`<span>${name}: ${r(b.v)}${u}</span>`); continue }
+      const ch=b.v-a.v, cls=ch>0?'up':ch<0?'dn':'';
+      parts.push(`<span>${name}: ${r(a.v)} → ${r(b.v)}${u} <b class="${cls}">(${ch>0?'+':ch<0?'−':'±'}${r(Math.abs(ch))})</b></span>`);
+    }
+    lines.push(`<div class="crow" data-color="${x.color}"><i style="background:${x.color}"></i><b class="n">${esc(x.name)}</b>${parts.join('')||'<span>–</span>'}</div>`);
+  }
+  g.innerHTML=s;
+  rd.innerHTML=`<div><span class="rh">${hoursText(hrs)} back</span> <span class="rt">${esc(fmtTime(tRef))} → ${esc(fmtTime(tEnd))}</span></div>${lines.join('')}`;
+  const tzs=new Set(S.filter(x=>x.tz!=null).map(x=>x.tz));
+  $('cmeta').textContent=`Updated ${fmtTime(tEnd)}`+(state.res==='hourly'&&tzs.size>1&&state.tz0!=null?` · times in UTC${state.tz0<0?'−':'+'}${Math.abs(state.tz0)} (${S[0].name} standard time)`:'');
+}
 // ---------- reference (dashed) line: follows the mouse or finger ----------
 // It sits a number of hours before the latest reading; the readout gives the
 // values then and now and the change between them.
@@ -774,6 +1011,7 @@ function hoursText(h){h=Math.round(h);return h>=48?`${h} hr (${+(h/24).toFixed(1
 function drawHover(){
   const g=document.getElementById('hov'), rd=$('read');
   if(!geo||!g||!geo.rows.length){if(rd) rd.textContent='';return}
+  if(geo.cmp) return drawHoverCmp();
   const rows=geo.rows, iEnd=lastIndex(rows), tEnd=rows[iEnd].t;
   const want=Math.max(0,parseFloat($('chg').value)||24);
   const iRef=Math.min(nearestIndex(rows,tEnd-want*3600e3,iEnd),Math.max(0,iEnd-1));
@@ -829,6 +1067,7 @@ let urlTimer=null;
 // ---------- copy CSV ----------
 function fmtISO(t){const d=new Date(t);return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`}
 function buildCSV(withHeader){
+  if(state.cmpMode&&state.series&&state.series.length) return buildCSVCmp(withHeader);
   const rows=derived(), met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F', f=v=>v==null?'':(+v.toFixed(2));
   const qa=qaFlags(state.rows), rf=state.removedFlags;
   const qc=(k,i)=>(rf&&rf[k][i])?'removed (no-data code)':qa[k][i]?'suspect':'';
@@ -851,13 +1090,34 @@ function buildCSV(withHeader){
   ].map(l=>l.replace(/,/g,';'));   // no commas in the metadata block, so CSV readers keep each line in one cell
   return head.concat(out).join('\n');
 }
+function buildCSVCmp(withHeader){
+  const met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F', f=v=>v==null?'':(+v.toFixed(2));
+  const cols=['site_id','site_name','time_local_standard',`snow_depth_${lu}`,`swe_${met?'mm':'in'}`,'density_pct',`air_temp_${tu}`,`wind_speed_${met?'m_s':'mph'}`,'wind_from_deg',`precip_accum_${lu}`];
+  const out=[cols.join(',')];
+  for(const g of state.series) for(const r of derivedOf(g.rows))
+    out.push([g.t,`"${g.name.replace(/"/g,"'")}"`,fmtISO(r.t),f(r.SNWD),f(r.WTEQ),f(r.DEN),f(r.TEMP),f(r.WIND),r.WDIR==null?'':Math.round(r.WDIR),f(r.PREC)].join(','));
+  if(!withHeader) return out.join('\n');
+  const anySyn=state.series.some(g=>isSyn(g.t)), anyN=state.series.some(g=>!isSyn(g.t));
+  const tzs=new Set(state.series.filter(g=>g.tz!=null).map(g=>g.tz));
+  const head=[
+    `# SNOTEL Snow Plotter data export - comparison of ${state.series.length} sites`,
+    ...state.series.map(g=>{const st=stations.get(g.t)||{}; return `# Site: ${g.name} (${g.s}) [${g.t}]${st.e?` - elevation ${Math.round(st.e)} ft`:''} - ${isSyn(g.t)?'Synoptic Data PBC':'USDA NRCS SNOTEL'}`}),
+    `# Period: ${$('d0').value} to ${$('d1').value} (${state.res}) - ${state.res==='hourly'&&tzs.size>1&&state.tz0!=null?`times shifted to UTC${state.tz0<0?'-':'+'}${Math.abs(state.tz0)} (standard time of ${state.series[0].name}) so the sites line up`:'times in station local standard time'}`,
+    `# Units: depth ${lu}; SWE ${met?'mm':'in'}; air temperature deg ${tu}; wind speed ${met?'m/s':'mph'}; wind direction in degrees the wind blows from; precipitation accumulation ${lu}`,
+    ...(anyN?[`# Data source: USDA Natural Resources Conservation Service (NRCS) National Water and Climate Center - SNOTEL network - Air and Water Database (AWDB) REST API (https://wcc.sc.egov.usda.gov/awdbRestApi/). Provisional data subject to revision.`]:[]),
+    ...(anySyn?[`# Data source: Synoptic Data PBC - Synoptic Weather API (https://synopticdata.com); observations reduced to the reading nearest each hour. Provisional data subject to revision.`]:[]),
+    `# Derived: density_pct = SWE / snow depth x 100 where depth >= ${$('mind').value||2} ${lu}. Repeated maximum values treated as no-data codes were blanked.`,
+    `# Exported ${new Date().toISOString().replace(/\.\d+Z$/,'Z')} from ${location.origin}${location.pathname}`,
+  ].map(l=>l.replace(/,/g,';'));
+  return head.concat(out).join('\n');
+}
 async function copyCSV(){
   const csv=buildCSV(false), n=csv.split('\n').length-1;
   try{await navigator.clipboard.writeText(csv);setMsg('copyMsg','ok',`Copied ${n.toLocaleString()} rows.`)}
   catch(e){setMsg('copyMsg','err','Copy was blocked by the browser.')}
 }
 function downloadCSV(){
-  const csv=buildCSV(true), site=(state.site||'snotel').replace(/:/g,'-');
+  const csv=buildCSV(true), site=state.cmpMode&&state.series?`compare-${state.series.length}-sites`:(state.site||'snotel').replace(/:/g,'-');
   const name=`snotel_${site}_${state.res}_${$('d0').value}_${$('d1').value}.csv`;
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download=name;
   document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove()},2000);
@@ -876,13 +1136,14 @@ function syncControls(){
   setSeg('res',state.res); setSeg('units',state.units);
   for(const i of $('panels').querySelectorAll('input')) i.checked=state.panels.includes(i.value);
 }
-$('state').addEventListener('change',()=>{fillSites($('state').value);scheduleLoad()});
-$('site').addEventListener('change',scheduleLoad);
+$('state').addEventListener('change',()=>{fillSites($('state').value);if(!state.cmpMode) scheduleLoad()});
+$('site').addEventListener('change',()=>{ if(state.cmpMode) addCmp($('site').value); else scheduleLoad() });
 $('manualSite').addEventListener('input',()=>{updateLink();updateStar();syncUrl()});
 $('star').addEventListener('click',toggleFav);
 $('favs').addEventListener('click',e=>{
   const go=e.target.closest('[data-go]'), rm=e.target.closest('[data-rm]');
   if(rm){store.set('favs',favs().filter(f=>f.t!==rm.dataset.rm));updateStar();return}
+  if(go&&state.cmpMode){ addCmp(go.dataset.go); return }
   if(go&&selectSite(go.dataset.go)) scheduleLoad();
 });
 $('res').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;state.res=b.dataset.v;setSeg('res',state.res);scheduleLoad()});
@@ -939,7 +1200,8 @@ svgEl.addEventListener('pointerdown',pick); svgEl.addEventListener('pointermove'
 // ---------- settings section (below the chart) ----------
 function updateSummary(){
   const d0=$('d0').value, d1=$('d1').value, f=v=>{const [y,m,d]=v.split('-');return `${MON[+m-1]} ${+d}`};
-  $('ctlSum').textContent=d0&&d1?`${state.name||siteName(currentSite())||currentSite()||''} · ${f(d0)}–${f(d1)} · ${state.res}`:'';
+  const who=state.cmpMode&&state.series?`Comparing ${state.series.length} sites`:(state.name||siteName(currentSite())||currentSite()||'');
+  $('ctlSum').textContent=d0&&d1?`${who} · ${f(d0)}–${f(d1)} · ${state.res}`:'';
 }
 $('settingsAll').addEventListener('toggle',()=>store.set('settingsOpen',$('settingsAll').open));
 
@@ -962,6 +1224,7 @@ function figureCanvas(){
     // stats from the readout
     const rd=$('read'), headLine=rd.querySelector('div')?rd.querySelector('div').textContent.trim():'';
     const stats=[...rd.querySelectorAll('.rg>span')].map(sp=>({text:sp.textContent.trim(),cls:(sp.querySelector('b')||{}).className||''}));
+    const crows=[...rd.querySelectorAll('.crow')].map(el=>({color:cssColor(el.dataset.color),text:[...el.children].filter(c=>c.tagName!=='I').map(c=>c.textContent.trim()).join('  ')}));
     const cols=Math.max(1,Math.min(4,stats.length||1,Math.floor((W-20)/200))), rows=Math.ceil(stats.length/cols);
     const meas=document.createElement('canvas').getContext('2d');
     const wrap=(text,font,maxW)=>{meas.font=font; const out=[]; let line='';
@@ -969,7 +1232,8 @@ function figureCanvas(){
       if(line) out.push(line); return out};
     const F={t:'600 16px Helvetica, Arial, sans-serif',m:'13px Helvetica, Arial, sans-serif',h:'600 13px Helvetica, Arial, sans-serif'};
     const tl=wrap($('ctitle').textContent,F.t,W-20), ml=wrap($('cmeta').textContent,F.m,W-20), hl=headLine?wrap(headLine,F.h,W-20):[];
-    const head=12+tl.length*20+ml.length*17+hl.length*17+rows*18+12, foot=24;
+    const cl=crows.map(c=>({color:c.color,lines:wrap(c.text,F.m,W-40)}));
+    const head=12+tl.length*20+ml.length*17+hl.length*17+(crows.length?cl.reduce((a,c)=>a+c.lines.length*17+3,0)+6:rows*18)+12, foot=24;
     const img=new Image();
     img.onload=()=>{
       const k=2, c=document.createElement('canvas'); c.width=W*k; c.height=(H+head+foot)*k;
@@ -980,7 +1244,8 @@ function figureCanvas(){
       g.fillStyle=mute; g.font=F.m; for(const l of ml){y+=17; g.fillText(l,10,y)}
       g.fillStyle=ink; g.font=F.h; for(const l of hl){y+=17; g.fillText(l,10,y)}
       g.font=F.m;
-      stats.forEach((st,i)=>{
+      if(cl.length){ let yy=y+4; for(const c of cl){ g.fillStyle=c.color; g.fillRect(10,yy+17-8,20,4); g.fillStyle=ink; for(const l of c.lines){yy+=17; g.fillText(l,36,yy)} yy+=3 } }
+      else stats.forEach((st,i)=>{
         const col=i%cols, row=Math.floor(i/cols), x=10+col*((W-20)/cols), yy=y+18+row*18;
         const cut=st.text.lastIndexOf(' ('), base=cut>0?st.text.slice(0,cut+1):st.text, chg=cut>0?st.text.slice(cut+1):'';
         g.fillStyle=ink; g.fillText(base,x,yy);
@@ -988,7 +1253,8 @@ function figureCanvas(){
       });
       g.drawImage(img,0,head,W,H);
       g.fillStyle=mute; g.font='11px Helvetica, Arial, sans-serif';
-      g.fillText((isSyn(state.site)?'Data: Synoptic Data PBC (provisional) · ':'Data: USDA NRCS SNOTEL (provisional) · ')+location.host+location.pathname,10,H+head+16);
+      const ser=state.cmpMode&&state.series?state.series.map(x=>x.t):[state.site], sy=ser.some(isSyn), nr=ser.some(t=>!isSyn(t));
+      g.fillText((sy&&nr?'Data: USDA NRCS SNOTEL and Synoptic Data PBC (provisional) · ':sy?'Data: Synoptic Data PBC (provisional) · ':'Data: USDA NRCS SNOTEL (provisional) · ')+location.host+location.pathname,10,H+head+16);
       resolve(c);
     };
     img.onerror=()=>reject(new Error('render failed'));
@@ -1008,7 +1274,7 @@ async function copyFigure(){
     // Fallback: save the PNG instead
     try{
       const bl=await blob(), a=document.createElement('a'), site=(state.site||'snotel').replace(/:/g,'-');
-      a.href=URL.createObjectURL(bl); a.download=`snotel_${site}.png`; document.body.appendChild(a); a.click();
+      a.href=URL.createObjectURL(bl); a.download=`snotel_${state.cmpMode&&state.series?'compare':site}.png`; document.body.appendChild(a); a.click();
       setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
       setMsg('liveMsg','','This browser can\'t copy images, so the plot was saved as a PNG instead.');
     }catch(e2){setMsg('liveMsg','err','Could not copy the plot. Long-press the chart to copy it instead.')}
@@ -1020,11 +1286,11 @@ setDays(7);
 const urlP=new URLSearchParams(location.search);
 const legacy=location.hash.slice(1).match(/^(\d+-[A-Za-z]{2}(?:-[A-Za-z]+)?)$/);
 let startSite=null;
-if(urlP.has('site')||urlP.has('start')) startSite=applyParams(urlP);
+if(urlP.has('site')||urlP.has('start')||urlP.has('cmp')) startSite=applyParams(urlP);
 else if(legacy) startSite=normSite(legacy[1]);
 else if(store.get('last',null)) startSite=applyParams(new URLSearchParams(store.get('last','')));
 startSite=startSite||DEFAULT_SITE;
-{ const fromLink=urlP.has('units')&&(urlP.has('site')||urlP.has('start')), su=sharedUnits.get();
+{ const fromLink=urlP.has('units')&&(urlP.has('site')||urlP.has('start')||urlP.has('cmp')), su=sharedUnits.get();
   if(!fromLink&&su) state.units=su==='cm'?'met':'imp'; }
 syncControls(); setUnits(state.units,false);   // a shared link's units don't change your own preference
 state.rows=makeSample(); state.removed=[]; state.removedFlags=null;
@@ -1033,8 +1299,9 @@ render(); drawFavs();
 $('settingsAll').open=store.get('settingsOpen',false);
 setScheme(store.get('scheme','auto'));
 
+drawCmpBar();
 loadStations().then(()=>{
-  state.live=true;
+  state.live=true; fillStList();
   if(!selectSite(startSite)) selectSite(DEFAULT_SITE);
   liveLoad();
 }).catch(()=>{
