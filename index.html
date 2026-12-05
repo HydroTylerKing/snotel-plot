@@ -282,6 +282,8 @@ function plotLink(st){
 }
 // ---------- comparison list (shared with the Plots page, up to 5 sites) ----------
 const CMP_MAX=5;
+// Same order as the plot lines: black (white on the dark map), blue, orange, green, pink
+const cmpColor=i=>(document.getElementById('map').classList.contains('darkbase')?['#f2f4f6','#6cb4ff','#ffad4d','#4fd6a2','#ec86e2']:['#15191d','#1f6fc5','#d06a00','#13865c','#a2349a'])[i]||'#888';
 const cmpList={get(){try{const v=JSON.parse(localStorage.getItem('snotel:compare')||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string').slice(0,CMP_MAX):[]}catch(e){return []}},
   set(v){try{localStorage.setItem('snotel:compare',JSON.stringify(v.slice(0,CMP_MAX)))}catch(e){}}};
 function cmpLink(list){
@@ -291,7 +293,7 @@ function cmpLink(list){
 function fillCmp(el){
   const t=el.dataset.t, list=cmpList.get(), on=list.includes(t), full=!on&&list.length>=CMP_MAX;
   const n=list.length;
-  el.innerHTML=`<button type="button" class="cmpb" aria-pressed="${on}"${full?' disabled':''} title="${full?'The comparison holds up to 5 sites':on?'Remove from the comparison':'Add to the sites plotted together'}">${on?'✓ In comparison':full?'Comparison full (5)':'+ Compare'}</button>`
+  el.innerHTML=`<button type="button" class="cmpb" aria-pressed="${on}"${full?' disabled':''} title="${full?'The comparison holds up to 5 sites':on?'Remove from the comparison':'Add to the sites plotted together'}">${on?`<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${cmpColor(list.indexOf(t))};box-shadow:0 0 0 1.5px #fff"></span>✓ In comparison`:full?'Comparison full (5)':'+ Compare'}</button>`
     +(n?`<a href="${esc(cmpLink(list))}">${n===1?'Plot comparison':`Plot ${n} sites together`} →</a>`:'');
 }
 let cmpCtl=null;
@@ -303,6 +305,7 @@ function drawCmpCtl(){
     cmpCtl.addTo(map);
     cmpCtl.getContainer().addEventListener('click',e=>{ if(e.target.closest('button')){ cmpList.set([]); drawCmpCtl(); for(const el of document.querySelectorAll('.pc')) fillCmp(el) } });
   }
+  drawHalos();
   const list=cmpList.get(), d=cmpCtl.getContainer(), n=list.length;
   d.hidden=!n;
   if(n) d.innerHTML=`<a href="${esc(cmpLink(list))}" title="${esc(list.map(t=>{const st=(DATA&&[...DATA.stations,...(DATA.other||[])].find(x=>x.t===t));return st?st.n:t}).join(', '))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 17l5-6 4 4 4-7 5 5"/></svg>Compare ${n} site${n===1?'':'s'} →</a><button type="button" aria-label="Clear the comparison" title="Clear the comparison">×</button>`;
@@ -561,6 +564,9 @@ function drawHalos(){
     const ll=m.getLatLng();
     L.circleMarker(ll,{pane:'halo',renderer:r,radius:13,color:'#f2b705',weight:3.5,opacity:.95,fillColor:'#f2b705',fillOpacity:.22,interactive:false}).addTo(haloLayer);
   }
+  cmpList.get().forEach((t,i)=>{ const m=markers.get(t); if(!m) return;
+    L.circleMarker(m.getLatLng(),{pane:'halo',renderer:r,radius:sel.has(t)?10.5:12,color:cmpColor(i),weight:3,opacity:1,fill:false,interactive:false}).addTo(haloLayer);
+  });
   haloLayer.addTo(map);
 }
 function selName(t){ const st=DATA&&[...DATA.stations,...(DATA.other||[])].find(x=>x.t===t); return st?st.n:t.split(':')[0] }
@@ -682,6 +688,7 @@ let base=['light','dark'].includes(store.get('base2',''))?store.get('base2',''):
 function setBase(b){
   for(const k in BASES){ if(map.hasLayer(BASES[k])) map.removeLayer(BASES[k]); if(map.hasLayer(LABELS[k])) map.removeLayer(LABELS[k]); }
   base=b; BASES[b].addTo(map); $('map').classList.toggle('darkbase',b==='dark'); ROADS.setOpacity(b==='dark'?0.45:0.7); if(!map.hasLayer(ROADS)) ROADS.addTo(map); LABELS[b].addTo(map); store.set('base2',b);
+  if(typeof drawHalos==='function'&&markers.size) drawHalos();
   $('baseBtn').innerHTML=ICON[b]; $('baseBtn').ariaLabel=b==='light'?'Switch to dark map':'Switch to light map';
 }
 setBase(base);
