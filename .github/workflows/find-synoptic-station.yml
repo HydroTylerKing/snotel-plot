@@ -52,8 +52,8 @@ jobs:
           if hits:
               from datetime import datetime, timedelta, timezone
               now = datetime.now(timezone.utc)
-              q = urllib.parse.urlencode({"stid": hits[0]["STID"], "start": (now - timedelta(days=31)).strftime("%Y%m%d%H%M"),
-                                          "end": now.strftime("%Y%m%d%H%M"), "vars": "air_temp", "token": tok})
+              q = urllib.parse.urlencode({"stid": ",".join(h["STID"] for h in hits[:5]), "start": (now - timedelta(days=31)).strftime("%Y%m%d%H%M"),
+                                          "end": now.strftime("%Y%m%d%H%M"), "token": tok})
               with urllib.request.urlopen(f"https://api.synopticdata.com/v2/stations/timeseries?{q}", timeout=120) as r:
                   j = json.load(r)
               summ = j.get("SUMMARY") or {}
@@ -64,4 +64,10 @@ jobs:
               for st in j.get("STATION") or []:
                   dt = (st.get("OBSERVATIONS") or {}).get("date_time") or []
                   print(f"    {st.get('STID')}: {len(dt)} observations, first {dt[0] if dt else None}, last {dt[-1] if dt else None}")
+                  obs = st.get("OBSERVATIONS") or {}
+                  for k in sorted(obs):
+                      if k == "date_time":
+                          continue
+                      vals = [v for v in obs[k] if v is not None]
+                      print(f"      reports {k}: {len(vals)} values, latest {vals[-1] if vals else None} {(j.get('UNITS') or {}).get(k.split('_set_')[0], '')}")
           PY
