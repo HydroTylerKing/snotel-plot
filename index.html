@@ -516,10 +516,10 @@ async function share(){
 }
 async function copyShare(){try{await navigator.clipboard.writeText($('shareUrl').value);toast('Link copied.','ok')}catch(e){$('shareUrl').select()}}
 let toastTimer=null, baseMsg={text:'Loading…',cls:''};
-function toast(text,cls,keep){
+function toast(text,cls,keep,ms){
   const m=$('msg'); clearTimeout(toastTimer); m.className='toast '+(cls||''); m.textContent=text; m.hidden=false;
   if(keep){baseMsg={text,cls}; return}
-  toastTimer=setTimeout(()=>{m.className='toast '+baseMsg.cls; m.textContent=baseMsg.text; m.hidden=!baseMsg.text},2500);
+  toastTimer=setTimeout(()=>{m.className='toast '+baseMsg.cls; m.textContent=baseMsg.text; m.hidden=!baseMsg.text},ms||2500);
 }
 
 // ---------- controls ----------
@@ -760,6 +760,8 @@ async function refreshLive(auto){
     const oldStart=Date.parse(DATA.start), shift=Math.round((start-oldStart)/3600e3);
     const sts=DATA.stations.map(s=>{const d=new Array(n).fill(null); for(let i=0;i<n;i++){const j=i+shift; if(j>=0&&j<s.d.length) d[i]=s.d[j]} return {...s,d}});
     const byT=new Map(sts.map(s=>[s.t,s]));
+    const lastOf=s=>{for(let i=s.d.length-1;i>=0;i--) if(s.d[i]!=null) return i; return -1};
+    const before=new Map(sts.map(s=>[s.t,lastOf(s)]));
     const nrcs=sts.filter(s=>s.src!=='syn');   // Synoptic sites need the job's token; they keep their data
     const BATCH=40, chunks=[]; for(let i=0;i<nrcs.length;i+=BATCH) chunks.push(nrcs.slice(i,i+BATCH));
     const begin=isoMin(start-12*3600e3), end=isoMin(now+3600e3);
@@ -786,13 +788,21 @@ async function refreshLive(auto){
     };
     toast(auto?`Data is over an hour old · getting the latest from NRCS… 0 of ${chunks.length}`:`Refreshing from NRCS… 0 of ${chunks.length}`);
     const queue=[...chunks]; await Promise.all(Array.from({length:4},async()=>{while(queue.length) await one(queue.shift())}));
-    if(failed>chunks.length/2) throw new Error('NRCS unavailable');
+    if(failed>chunks.length/2) throw new Error(`${failed} of ${chunks.length} NRCS requests failed`);
+    let newer=0, newest=-1;
+    for(const s of nrcs){ const L2=lastOf(s); if(L2>before.get(s.t)) newer++; if(L2>newest) newest=L2 }
+    const tm=ms=>new Date(ms).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+    const newestTxt=newest>=0?tm(start+newest*3600e3):'';
     const fresh={...DATA,stations:sts,start:new Date(start).toISOString().replace('.000',''),generated:new Date().toISOString()};
     applyData(fresh,false,true); saveLive(fresh);
-    toast(failed?`Refreshed from NRCS (${failed} of ${chunks.length} requests failed; those sites keep earlier data).`:'Refreshed from NRCS.','ok');
+    const nextPost=new Date(); nextPost.setMinutes(45,0,0); if(nextPost<=Date.now()) nextPost.setHours(nextPost.getHours()+1);
+    const what=newer?`${newer} site${newer===1?' has':'s have'} newer readings (latest ${newestTxt}).`
+                    :`No newer readings yet: the latest is ${newestTxt}. NRCS posts each hour's readings about 40 minutes later, so check again after ${tm(nextPost)}.`;
+    toast(`Checked NRCS at ${tm(Date.now())}. ${what}`+(failed?` ${failed} of ${chunks.length} requests failed; those sites keep earlier data.`:''),'ok',false,auto?5000:9000);
+    $('updated').textContent=`Checked NRCS ${tm(Date.now())} · latest reading ${newestTxt}`;
   }catch(e){
-    if(auto){ toast('Could not reach NRCS for newer data; showing the latest published data.','err'); return }
-    try{await loadFile(false); toast('NRCS could not be reached, so this is the latest published data.','err')}
+    if(auto){ toast('Could not reach NRCS for newer data; showing the latest published data.','err',false,8000); return }
+    try{await loadFile(false); toast(`Could not get data from NRCS (${e.message||'no response'}). Showing the latest published data instead. Try again in a few minutes.`,'err',false,10000)}
     catch(e2){toast('Refresh failed. Try again in a few minutes.','err')}
   }finally{refreshing=false; btn.classList.remove('busy'); btn.disabled=false}
 }

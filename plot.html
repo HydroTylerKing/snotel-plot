@@ -545,6 +545,7 @@ async function refreshNow(){
   const d0=$('d0').value, d1=$('d1').value, hourly=state.res==='hourly';
   if(!d0||!d1||d0>d1){setMsg('liveMsg','err','Check the start and end dates.');return}
   const b=$('refreshBtn'); b.classList.add('busy'); b.disabled=true;
+  const prevLast=state.rows.length&&state.site===trip?state.rows[state.rows.length-1].t:null;
   const seq=++loadSeq; setMsg('liveMsg','','Getting the latest readings from NRCS…');
   updateLink(); syncUrl();
   try{
@@ -553,7 +554,8 @@ async function refreshNow(){
     if(seq!==loadSeq) return;
     if(ingest(text, siteName(trip)||trip, trip, $('liveMsg'))){
       const last=state.rows.length?state.rows[state.rows.length-1].t:null;
-      setMsg('liveMsg','ok',`Refreshed from NRCS at ${new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}`+(last?` · latest reading ${fmtTime(last)}`:'')+'.');
+      setMsg('liveMsg','ok',`Refreshed from NRCS at ${new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}`+(last?` · latest reading ${fmtTime(last)}`:'')+'.'
+        +(prevLast&&last&&last<=prevLast?' Nothing newer yet: NRCS posts each hour\u2019s readings about 40 minutes after the hour.':''));
     }
   }catch(e){
     if(seq!==loadSeq) return;
