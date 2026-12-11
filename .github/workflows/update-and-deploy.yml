@@ -35,7 +35,7 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site/data
-          cp index.html plot.html map.html _site/
+          cp index.html plot.html map.html stability.html _site/
           touch _site/.nojekyll
           # Stamp a build id so links between pages always fetch the newest version
           sed -i "s|<meta name=\"build\" content=\"dev\">|<meta name=\"build\" content=\"${GITHUB_RUN_ID}\">|" _site/index.html _site/plot.html

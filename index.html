@@ -37,6 +37,8 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .selbar a.pri{background:var(--accent);color:var(--accent-ink)}
 .selbar button:disabled{opacity:.5;cursor:default}
 .selbar .hint{color:var(--mute)}
+.sdot{display:inline-block;width:9px;height:9px;border-radius:50%;border:.7px solid #222;margin-right:5px;vertical-align:baseline}
+.lgsw{display:inline-block;width:12px;height:12px;border-radius:50%;border:.7px solid #222;margin-right:6px;vertical-align:-2px}
 #tbl tr.sel td:first-child{box-shadow:inset 3px 0 0 #f2b705}
 .toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:1000;background:var(--card);color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.2);white-space:nowrap;max-width:calc(100% - 140px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .toast[hidden]{display:none}
@@ -168,6 +170,8 @@ tbody tr{cursor:pointer}
       <div class="tool">
         <button class="tb" type="button" data-pop="pFilter" aria-expanded="false" aria-label="Filters" title="Filters"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg><span class="dot" id="filterDot" hidden></span></button>
         <div class="pop" id="pFilter" hidden>
+          <label for="colorSel">Color sites by</label>
+          <select id="colorSel"><option value="change">Snow depth change</option><option value="stab">Stability (experimental)</option></select>
           <label for="stateSel">State</label>
           <select id="stateSel"><option value="">All states</option></select>
           <label class="chk"><input type="checkbox" id="hideZero"> Hide sites with no snow</label>
@@ -208,6 +212,7 @@ tbody tr{cursor:pointer}
         <th class="n" aria-sort="descending"><button type="button" data-k="ch">Change</button></th>
         <th class="n" aria-sort="none"><button type="button" data-k="now">Depth</button></th>
         <th class="n" aria-sort="none"><button type="button" data-k="e">Elev ft</button></th>
+        <th class="n" aria-sort="none"><button type="button" data-k="sv" title="Experimental weather-based stability score (higher = more stable)">Stab.</button></th>
       </tr></thead>
       <tbody id="tbody"></tbody>
     </table>
@@ -245,9 +250,18 @@ function colorOf(chIn){
   }
   return `rgb(${RAMP[RAMP.length-1][1].join(',')})`;
 }
+// Experimental weather-based stability score (0-100, higher = more stable), computed by the data job
+const STAB_COL={stable:'#e6dcf3',some:'#b896de',unstable:'#7a48b6',very:'#3d1569'};
+const STAB_LBL={stable:'Mostly stable',some:'Some concern',unstable:'Unstable signs',very:'Very unstable signs'};
+const STAB_F={storm:'storm load',rate:'heavy snowfall rate',rain:'rain on snow',wet:'warm spell',nofreeze:'no overnight refreeze',warm:'warming on new snow',facet:'faceted base',pwl:'new load on faceted base'};
+function stabLine(st){
+  const b=st.stab; if(!b) return '';
+  const f=(b.f||[]).map(k=>STAB_F[k]).filter(Boolean);
+  return `<br>Stability <b>${b.v}</b>/100 · ${esc(STAB_LBL[b.c]||'')}${f.length?`<br><span style="color:#5b6670">${esc(f.join(', '))}</span>`:''} <a href="stability.html" title="How the experimental stability score works" style="font-weight:400">(how?)</a>`;
+}
 const rampCss=()=>`linear-gradient(to right, ${RAMP.map(([x,c])=>`rgb(${c.join(',')}) ${((x+RAMP_MAX)/(2*RAMP_MAX)*100).toFixed(1)}%`).join(', ')})`;
 
-const opt={hours:24,units:'in',state:'',smooth:true,hideZero:false,daily:false,syn:true,nodepth:true};
+const opt={hours:24,units:'in',state:'',smooth:true,hideZero:false,daily:false,syn:true,nodepth:true,color:'change'};
 let DATA=null, layer=null, map=null, legend=null;
 const markers=new Map();
 
@@ -363,7 +377,16 @@ function draw(){
     if(opt.hideZero&&(!c||(c.now<=0&&c.then<=0))) continue;
     shown++;
     let m;
-    if(!c){
+    if(opt.color==='stab'){
+      if(c) rows.push({st,c});
+      if(st.stab){
+        const fill=STAB_COL[st.stab.c]||'#ccc', big=st.stab.c==='unstable'||st.stab.c==='very';
+        m=st.src==='syn'?square(st,fill,big):L.circleMarker([st.lat,st.lon],{radius:big?8:6.5,color:'#222',weight:.7,fillColor:fill,fillOpacity:.95});
+      }else{
+        noData++;
+        m=st.src==='syn'?square(st,null,false):L.circleMarker([st.lat,st.lon],{radius:4,color:'#8a8f94',weight:1.2,fillOpacity:0,opacity:.8});
+      }
+    }else if(!c){
       noData++;
       m=st.src==='syn'?square(st,null,false):L.circleMarker([st.lat,st.lon],{radius:4,color:'#8a8f94',weight:1.2,fillOpacity:0,opacity:.8});
     }else{
@@ -376,8 +399,8 @@ function draw(){
       ?`${opt.hours}-hr change: <b>${fmtCh(c.ch)}</b><br>Depth now: ${fmtD(c.now)} (was ${fmtD(c.then)})<br><span style="color:#5b6670">As of ${esc(fmtLocal(timeAt(c.iEnd)))}</span>`
       :`<span style="color:#5b6670">No recent reading for this window.</span>`;
     const idLabel=st.src==='syn'?`Synoptic ${esc(st.t.split(':')[0])}`:`SNOTEL ${esc(st.t)}`;
-    m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${idLabel}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br>${body}<br><a href="${esc(plotLink(st))}">Plot this site →</a><div class="pc" data-t="${esc(st.t)}"></div>`);
-    m.bindTooltip(`${st.n}${c?': '+fmtCh(c.ch):''}`,{direction:'top',offset:[0,-6]});
+    m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${idLabel}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br>${body}${stabLine(st)}<br><a href="${esc(plotLink(st))}">Plot this site →</a><div class="pc" data-t="${esc(st.t)}"></div>`);
+    m.bindTooltip(opt.color==='stab'?`${st.n}${st.stab?': stability '+st.stab.v:''}`:`${st.n}${c?': '+fmtCh(c.ch):''}`,{direction:'top',offset:[0,-6]});
     m.on('click',()=>{ if(selMode){ m.closePopup(); toggleSel(st.t) } });
     m.addTo(layer); markers.set(st.t,m);
   }
@@ -420,13 +443,13 @@ function drawTable(){
     const c=change(s);
     if(!c){noData++;continue}
     if(opt.hideZero&&c.now<=0&&c.then<=0) continue;
-    rows.push({t:s.t,n:s.n,s:s.s,src:s.src,e:s.e??-1,ch:c.ch,now:c.now,then:c.then});
+    rows.push({t:s.t,n:s.n,s:s.s,src:s.src,e:s.e??-1,ch:c.ch,now:c.now,then:c.then,sv:s.stab?s.stab.v:null,sc:s.stab?s.stab.c:null});
   }
   const k=tsort.k, d=tsort.dir;
-  rows.sort((a,b)=>k==='n'?d*a.n.localeCompare(b.n):d*((a[k]??-1e9)-(b[k]??-1e9))||a.n.localeCompare(b.n));
+  rows.sort((a,b)=>k==='n'?d*a.n.localeCompare(b.n):((a[k]==null)-(b[k]==null))||d*((a[k]??0)-(b[k]??0))||a.n.localeCompare(b.n));   // blanks last
   for(const th of $('tbl').querySelectorAll('th')){const bk=th.querySelector('button').dataset.k; th.setAttribute('aria-sort',bk===k?(d>0?'ascending':'descending'):'none')}
-  $('tbody').innerHTML=rows.length?rows.map(r=>`<tr data-t="${esc(r.t)}"${sel.has(r.t)?' class="sel"':''}><td><button type="button" class="go" data-t="${esc(r.t)}">${esc(r.n)}</button> <span class="st">${esc(r.s)}${r.src==='syn'?' · <span class="syn">Synoptic</span>':''}</span></td><td class="n">${fmtCh(r.ch)}</td><td class="n">${fmtD(r.now)}</td><td class="n">${r.e>=0?r.e.toLocaleString():'–'}</td></tr>`).join('')
-    :'<tr><td colspan="4" style="color:var(--mute)">No sites with readings for this window.</td></tr>';
+  $('tbody').innerHTML=rows.length?rows.map(r=>`<tr data-t="${esc(r.t)}"${sel.has(r.t)?' class="sel"':''}><td><button type="button" class="go" data-t="${esc(r.t)}">${esc(r.n)}</button> <span class="st">${esc(r.s)}${r.src==='syn'?' · <span class="syn">Synoptic</span>':''}</span></td><td class="n">${fmtCh(r.ch)}</td><td class="n">${fmtD(r.now)}</td><td class="n">${r.e>=0?r.e.toLocaleString():'–'}</td><td class="n">${r.sv!=null?`<span class="sdot" style="background:${STAB_COL[r.sc]}"></span>${r.sv}`:'–'}</td></tr>`).join('')
+    :'<tr><td colspan="5" style="color:var(--mute)">No sites with readings for this window.</td></tr>';
   $('tState').value=st||'';
   $('sheetTitle').textContent=`${opt.hours}-hr change · ${rows.length}${only?' selected':''} site${rows.length===1?'':'s'}`;
   const up=rows.filter(r=>r.ch>=2).length, down=rows.filter(r=>r.ch<=-2).length;
@@ -435,7 +458,7 @@ function drawTable(){
 }
 $('tbl').querySelector('thead').addEventListener('click',e=>{
   const b=e.target.closest('button[data-k]'); if(!b) return;
-  if(tsort.k===b.dataset.k) tsort.dir=-tsort.dir; else {tsort.k=b.dataset.k; tsort.dir=b.dataset.k==='n'?1:-1}
+  if(tsort.k===b.dataset.k) tsort.dir=-tsort.dir; else {tsort.k=b.dataset.k; tsort.dir=b.dataset.k==='n'||b.dataset.k==='sv'?1:-1}   // stability: least stable first
   drawTable();
 });
 $('tState').addEventListener('change',()=>{tState=$('tState').value; drawTable()});
@@ -475,12 +498,15 @@ function drawLegend(){
     const d=L.DomUtil.create('div','legend'); L.DomEvent.disableClickPropagation(d);
     const open=store.get('legendOpen',true), u=opt.units, k=u==='cm'?2.54:1, hasSyn=opt.syn&&!!(DATA&&DATA.stations.some(x=>x.src==='syn')), hasOther=opt.nodepth&&!opt.hideZero&&!!(DATA&&(DATA.other||[]).length);
     const ticks=[-12,-6,0,6,12].map(v=>{const n=Math.round(v*k);return `<span style="left:${(v+RAMP_MAX)/(2*RAMP_MAX)*100}%">${n>0?'+'+n:n<0?'−'+Math.abs(n):'0'}</span>`}).join('');
-    d.innerHTML=`<button type="button" class="lgtoggle" aria-expanded="${open}"><span>${opt.hours}-hr change (${u})</span><span class="chev" aria-hidden="true">▾</span></button>
+    const stabMode=opt.color==='stab';
+    d.innerHTML=`<button type="button" class="lgtoggle" aria-expanded="${open}"><span>${stabMode?'Stability (experimental)':`${opt.hours}-hr change (${u})`}</span><span class="chev" aria-hidden="true">▾</span></button>
       <div class="lgbody"${open?'':' hidden'}>
-        <div class="ramp" style="background:${rampCss()}"></div>
+        ${stabMode?['stable','some','unstable','very'].map(k=>`<div class="lgnd"><span class="lgsw" style="background:${STAB_COL[k]}"></span>${STAB_LBL[k]}</div>`).join('')
+          +'<div class="lgnd"><i></i>no score</div><div class="lgnote" style="display:block;max-width:190px;white-space:normal">Weather signals only, not an avalanche forecast. <a href="stability.html">How it works</a></div>'
+        :`<div class="ramp" style="background:${rampCss()}"></div>
         <div class="ticks">${ticks}</div>
         <div class="lgnote"><span>loss</span><span>gain</span></div>
-        <div class="lgnd"><i></i>no recent data</div>
+        <div class="lgnd"><i></i>no recent data</div>`}
         ${hasSyn?'<div class="lgnd"><i class="ci"></i>SNOTEL<i class="sq" style="margin-left:10px"></i>Synoptic</div>':''}
         ${hasOther?'<div class="lgnd"><span class="tri">'+TRI_SVG+'</span>no snow depth sensor</div>':''}
       </div>`;
@@ -498,6 +524,7 @@ function params(){
   if(opt.state) p.set('state',opt.state);
   if(!opt.smooth) p.set('smooth','0');
   if(opt.hideZero) p.set('hidezero','1');
+  if(opt.color==='stab') p.set('color','stab');
   if(opt.daily) p.set('daily','1');
   if(!opt.syn) p.set('syn','0');
   if(!opt.nodepth) p.set('nodepth','0');
@@ -539,6 +566,7 @@ $('smooth').addEventListener('change',()=>{opt.smooth=$('smooth').checked;draw()
 $('hideZero').addEventListener('change',()=>{opt.hideZero=$('hideZero').checked;draw()});
 $('showDaily').addEventListener('change',()=>{opt.daily=$('showDaily').checked;draw()});
 $('showNoDepth').addEventListener('change',()=>{opt.nodepth=$('showNoDepth').checked;draw()});
+$('colorSel').addEventListener('change',()=>{opt.color=$('colorSel').value==='stab'?'stab':'change';draw();drawLegend();syncUrl()});
 $('showSyn').addEventListener('change',()=>{opt.syn=$('showSyn').checked;$('showDaily').disabled=!opt.syn;draw()});
 $('shareBtn').addEventListener('click',share);
 $('shareCopy').addEventListener('click',copyShare);
@@ -664,6 +692,7 @@ showUnits();
 opt.smooth=q.get('smooth')!=='0'; $('smooth').checked=opt.smooth;
 opt.hideZero=q.get('hidezero')==='1'; $('hideZero').checked=opt.hideZero;
 opt.daily=q.get('daily')==='1'; $('showDaily').checked=opt.daily;
+opt.color=q.get('color')==='stab'?'stab':'change'; $('colorSel').value=opt.color;
 opt.syn=q.get('syn')!=='0'; $('showSyn').checked=opt.syn; $('showDaily').disabled=!opt.syn;
 opt.nodepth=q.get('nodepth')!=='0'; $('showNoDepth').checked=opt.nodepth;
 const view=q.has('lat')&&q.has('lon')&&q.has('z')?{c:[+q.get('lat'),+q.get('lon')],z:+q.get('z')}:null;

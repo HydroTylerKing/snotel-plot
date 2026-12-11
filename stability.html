@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How the stability score works · SNOTEL Snow Plotter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#111417);--ink:light-dark(#15191d,#e8ecef);--mute:light-dark(#5b6670,#9aa6b0);
+--panel:light-dark(#f6f7f8,#1b2025);--line:light-dark(#d5dade,#30373e);--accent:light-dark(#1b4f7a,#7fb4e0)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:clamp(14px,3vw,28px) max(4vw,14px) 48px}
+nav{display:flex;gap:16px;font-size:15px;margin-bottom:10px}
+nav a{color:var(--accent);text-decoration:none;font-weight:600;min-height:32px;display:inline-flex;align-items:center}
+h1{font-size:clamp(24px,4.5vw,32px);line-height:1.1;margin:6px 0 10px;text-wrap:balance}
+h2{font-size:19px;margin:28px 0 8px}
+p,li{max-width:70ch}
+a{color:var(--accent)}
+.warn{border:1px solid var(--line);border-left:4px solid #b26b00;background:var(--panel);padding:10px 14px;border-radius:8px;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:8px 0}
+th,td{text-align:left;vertical-align:top;padding:8px 8px;border-bottom:1px solid var(--line)}
+th{font-weight:600;background:var(--panel)}
+td.n{white-space:nowrap;text-align:right}
+.sw{display:inline-block;width:14px;height:14px;border-radius:50%;border:.7px solid #222;vertical-align:-2px;margin-right:6px}
+.ev{display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:6px;vertical-align:1px}
+.refs li{margin:6px 0;font-size:14.5px}
+.mute{color:var(--mute)}
+@media(max-width:560px){table{font-size:13.5px}th,td{padding:6px 5px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav><a href="./">Map</a><a href="plot.html">Plots</a></nav>
+  <h1>How the stability score works</h1>
+  <p>Each SNOTEL or Synoptic site with hourly snow depth gets an experimental <b>stability score from 0 to 100</b> (higher is more stable). It reads the station's snow depth, snow water equivalent (SWE) and air temperature the way an avalanche forecaster reads a weather plot, looking for the weather "red flags" that the avalanche literature links to unstable snow.</p>
+  <div class="warn"><b>Not an avalanche forecast.</b> A single weather station can't see wind loading, slope angle, aspect, or the layers buried in the snowpack, and those control most avalanches. Use this to see what the weather has been doing to the snow, then check your local avalanche center at <a href="https://avalanche.org" target="_blank" rel="noopener">avalanche.org</a> before going into avalanche terrain.</div>
+
+  <h2>The signals</h2>
+  <p>The index works on the last 31 days of hourly data, after smoothing depth and SWE with a 5-hour running median to remove sensor jitter. Each signal adds instability points; the score is 100 − 15 × points (points capped at 10).</p>
+  <table>
+    <thead><tr><th>Signal</th><th>What it looks for</th><th class="n">Points</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td><span class="ev" style="background:#2f7ed8"></span>Storm load</td><td>New snow in 24 h (depth gain above the 24-h low): 10, 20, 30 and 50 cm. Or SWE gain of 8, 15, 25 and 45 mm, counted only when depth also rose at least 5 cm.</td><td class="n">1 – 4</td><td>About 30 cm of new snow, or 25 mm (1 in) of water, in 24 h is the usual critical-loading rule of thumb, and 1–3 day totals of 30–50 cm sharply raise avalanche likelihood (Schweizer et al. 2003). The load counts fully for 12 h, then 60% to 36 h, 30% to 60 h and 15% to 72 h, because storm snow settles and bonds within a day or two.</td></tr>
+      <tr><td><span class="ev" style="background:#0b3c8c"></span>Loading rate</td><td>2.5 cm (about 1 in) of depth or 2.5 mm of water per hour, averaged over 3 h, in the last 6 h.</td><td class="n">1</td><td>Alta's early forecasters found hazard rose once snowfall passed about 1 in/h or about 2.5 mm of water per hour, when loading outpaces settlement.</td></tr>
+      <tr><td><span class="ev" style="background:#0f9d8f"></span>Rain on snow</td><td>SWE up 5 mm or more in 6 h with no depth gain, air above 0.5 °C, gain still there 3 h later. Counts for 24 h, then half for another 24 h.</td><td class="n">3 / 1.5</td><td>Avalanche activity often begins soon after rain starts on new snow and fades after about 15 h once drainage is established (Conway &amp; Raymond 1993). Two 0.1-in pillow steps are required so a single sensor tick doesn't count.</td></tr>
+      <tr><td><span class="ev" style="background:#e3a008"></span>Warm spell</td><td>3-day sum of above-freezing air temperature of 3 °C·days or more, or 6 or more. Needs at least 20 cm of snow.</td><td class="n">1 / 2</td><td>3- and 5-day sums of positive air temperature were associated with wet-snow avalanche days in a 20-year Swiss record (Baggi &amp; Schweizer 2009), and air temperature and settlement mattered most for wet slabs in Glacier National Park (Peitzsch et al. 2012). Air temperature alone gives many false alarms, so it carries modest weight.</td></tr>
+      <tr><td>No refreeze</td><td>Coldest hour of the last 24 h above 0 °C, with at least 20 cm of snow.</td><td class="n">1.5</td><td>Without an overnight crust the wet surface stays weak, and stability drops quickly with daytime warming.</td></tr>
+      <tr><td>Warming on new snow</td><td>At least 15 cm of new snow in 72 h and either a 24-h high of 0 °C or more, or an 8 °C rise in 24 h.</td><td class="n">1</td><td>A rapid rise in temperature is a common teaching rule; the evidence is mixed (Schweizer &amp; Jamieson 2010), so it counts for little.</td></tr>
+      <tr><td><span class="ev" style="background:#8b5cf6"></span>Faceted base</td><td>Days in the last 30 when (0 °C − 24-h mean air temperature) ÷ snow depth exceeds 10 °C/m, with depth under 150 cm. Five or more days counts.</td><td class="n">1</td><td>Gradients above about 10 °C/m, typical of a thin snowpack under cold air, grow weak faceted grains and depth hoar (Colbeck 1982). Air temperature stands in for the colder snow surface, so this is conservative.</td></tr>
+      <tr><td>Load on faceted base</td><td>A faceted base plus 25 cm of new snow in 72 h, 20 mm of new water (with a depth gain), or rain in 48 h.</td><td class="n">1</td><td>Shallow, cold early-season snowpacks followed by loading or rain are the setup for persistent and deep slab avalanches (Marienthal et al. 2015).</td></tr>
+    </tbody>
+  </table>
+  <p class="mute">Shown but not scored: <span class="ev" style="background:#3fa34d"></span><b>settling</b>, when depth drops more than 2 cm in 24 h while the 24-h high stays below freezing, which means the snowpack is compacting and gaining strength.</p>
+
+  <h2>Score categories</h2>
+  <table>
+    <tbody>
+      <tr><td><span class="sw" style="background:#e6dcf3"></span>80 – 100</td><td><b>Mostly stable</b>: no or minor red flags in the last few days.</td></tr>
+      <tr><td><span class="sw" style="background:#b896de"></span>60 – 79</td><td><b>Some concern</b>: one moderate signal, such as 20–30 cm of new snow, a warm night or a faceted base with a small load.</td></tr>
+      <tr><td><span class="sw" style="background:#7a48b6"></span>40 – 59</td><td><b>Unstable signs</b>: a critical load (about 30 cm or 25 mm of water in 24 h), rain on snow, or a warm spell without refreeze.</td></tr>
+      <tr><td><span class="sw" style="background:#3d1569"></span>0 – 39</td><td><b>Very unstable signs</b>: several red flags at once, such as a big storm at a heavy rate, rain on new snow, or a load on a faceted base.</td></tr>
+    </tbody>
+  </table>
+  <p class="mute">These words are deliberately different from the North American Avalanche Danger Scale (Low, Moderate, Considerable, High, Extreme) so the two aren't confused. A site needs at least 10 cm of snow and a reading in the last 7 hours to get a score.</p>
+
+  <h2>Limits</h2>
+  <ul>
+    <li><b>Wind</b> is the biggest missing piece: wind-drifted slabs form where the station sees little new snow. Most SNOTEL sites sit in sheltered clearings.</li>
+    <li><b>Elevation and aspect</b>: the station describes one spot. Start zones are often higher, colder and windier.</li>
+    <li><b>Buried layers</b>: surface hoar, crusts and old facets can't be seen in a depth or temperature record.</li>
+    <li><b>Sensors</b>: depth sensors jitter by an inch or two, pillows report in 0.1-in steps and can drift with temperature, and Synoptic sites often have no SWE (so no rain or SWE-based load signal).</li>
+    <li><b>Thresholds</b> come from studies in particular snow climates; maritime, intermountain and continental snowpacks respond differently to the same weather.</li>
+  </ul>
+
+  <h2>References</h2>
+  <ol class="refs">
+    <li>Schweizer, J., Jamieson, J.B., and Schneebeli, M. (2003). Snow avalanche formation. <i>Reviews of Geophysics</i> 41(4), 1016. <a href="https://doi.org/10.1029/2002RG000123" target="_blank" rel="noopener">doi:10.1029/2002RG000123</a></li>
+    <li>Conway, H., and Raymond, C.F. (1993). Snow stability during rain. <i>Journal of Glaciology</i> 39(133), 635–642. <a href="https://doi.org/10.1017/S0022143000016531" target="_blank" rel="noopener">doi:10.1017/S0022143000016531</a></li>
+    <li>Baggi, S., and Schweizer, J. (2009). Characteristics of wet-snow avalanche activity: 20 years of observations from a high alpine valley (Dischma, Switzerland). <i>Natural Hazards</i> 50, 97–108. <a href="https://doi.org/10.1007/s11069-008-9322-7" target="_blank" rel="noopener">doi:10.1007/s11069-008-9322-7</a></li>
+    <li>Peitzsch, E.H., Hendrikx, J., Fagre, D.B., and Reardon, B. (2012). Examining spring wet slab and glide avalanche occurrence along the Going-to-the-Sun Road corridor, Glacier National Park, Montana, USA. <i>Cold Regions Science and Technology</i> 78. <a href="https://doi.org/10.1016/j.coldregions.2012.01.012" target="_blank" rel="noopener">doi:10.1016/j.coldregions.2012.01.012</a></li>
+    <li>Marienthal, A., Hendrikx, J., Birkeland, K.W., and Irvine, K.M. (2015). Meteorological variables to aid forecasting deep slab avalanches on persistent weak layers. <i>Cold Regions Science and Technology</i> 120, 227–236. <a href="https://doi.org/10.1016/j.coldregions.2015.08.007" target="_blank" rel="noopener">doi:10.1016/j.coldregions.2015.08.007</a></li>
+    <li>Schweizer, J., and Jamieson, B. (2010). On surface warming and snow instability. <i>Proceedings, International Snow Science Workshop</i>, Squaw Valley. <a href="https://www.slf.ch/fileadmin/user_upload/WSL/Mitarbeitende/schweizj/Schweizer_Jamieson_Warming__instability_ISSW2010.pdf" target="_blank" rel="noopener">PDF</a></li>
+    <li>Colbeck, S.C. (1982). <i>Growth of faceted crystals in a snow cover.</i> CRREL Report 82-29. <a href="https://www.inscc.utah.edu/~campbell/snowdynamics/reading/colbeck_facetedsnow_1982.pdf" target="_blank" rel="noopener">PDF</a></li>
+    <li>Conlan, M.J.W., and Jamieson, B. (2016). Naturally triggered persistent deep slab avalanches, part 1: avalanche characteristics and weather. <i>Journal of Glaciology</i>. <a href="https://doi.org/10.1017/jog.2016.1" target="_blank" rel="noopener">doi:10.1017/jog.2016.1</a></li>
+    <li>LaChapelle, E.R., and Atwater, M.M. (1961). <i>Avalanche Research at Alta, Utah</i> (precipitation intensity and new snow depth). University of Utah digital collections.</li>
+    <li>Avalanche Canada glossary: <a href="https://avalanche.ca/glossary/terms/critical-loading" target="_blank" rel="noopener">critical loading</a>; avalanche.org encyclopedia: <a href="https://avalanche.org/avalanche-encyclopedia/snowpack/snowpack-observations/signs-of-instability-red-flags/heavy-snowfall-or-rain/loading-loading-rate/snowfall-rates/" target="_blank" rel="noopener">snowfall rates</a>, <a href="https://avalanche.org/avalanche-encyclopedia/settlement/" target="_blank" rel="noopener">settlement</a>.</li>
+  </ol>
+  <p class="mute">The rules are in <a href="https://github.com/HydroTylerKing/snotel-plot/blob/main/scripts/stability.py" target="_blank" rel="noopener">scripts/stability.py</a> (map scores) and plot.html (plots); both give the same result for the same data.</p>
+</div>
+</body>
+</html>

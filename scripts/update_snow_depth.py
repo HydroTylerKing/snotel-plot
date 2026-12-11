@@ -29,6 +29,10 @@ import time
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path as _P
+
+sys.path.insert(0, str(_P(__file__).resolve().parent))
+import stability  # noqa: E402  experimental weather-based stability index (same rules as plot.html)
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -510,6 +514,12 @@ def main(out_dir: str) -> int:
                 del grid[k]
         if any(v is not None for arr in grid.values() for v in arr):
             site["hourly"] = {"start": h0.strftime("%Y-%m-%d %H:%M"), **grid}
+        stab = None
+        if not no_depth and not s.get("daily"):
+            try:
+                stab = stability.analyze(grid["d"], grid["w"], grid["a"], latest_only=True)["latest"]
+            except Exception as e:  # noqa: BLE001  never let the index break the data job
+                print(f"Stability: {s['t']}: {e}", flush=True)
 
         # Daily
         d0 = today - timedelta(days=DAILY_DAYS)
@@ -541,7 +551,8 @@ def main(out_dir: str) -> int:
                 md[k] = compact(v)
         if any(v is not None for v in md):
             map_rows.append({k: s[k] for k in ("t", "n", "s", "lat", "lon", "e", "tz")} | {"d": md}
-                            | ({"src": s["src"]} if s.get("src") else {}) | ({"daily": True} if s.get("daily") else {}))
+                            | ({"src": s["src"]} if s.get("src") else {}) | ({"daily": True} if s.get("daily") else {})
+                            | ({"stab": stab} if stab else {}))
         elif not hv.get("SNWD"):
             # No snow depth at all: keep the latest temperature, wind and precipitation (last 3 days)
             recent = utc_now + timedelta(hours=s["tz"]) - timedelta(days=3)

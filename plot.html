@@ -107,6 +107,19 @@ nav a[aria-current]{color:var(--ink);text-decoration:underline;text-underline-of
 .chead{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:8px;padding-right:6px}
 @media(max-width:520px){.chead .ctitle{flex:1 1 100%}.chead .cbtns{margin-left:auto}}
 .chead .clip{width:38px;height:38px}
+.stabbox{margin:6px 8px 4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px;line-height:1.45}
+.stabbox[hidden]{display:none}
+.stabbox .shead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.stabbox .sscore{font:700 22px/1 "Public Sans",system-ui,sans-serif;min-width:52px;text-align:center;padding:6px 8px;border-radius:8px;color:#1b1030}
+.stabbox .sscore.c-unstable,.stabbox .sscore.c-very{color:#fff}
+.stabbox ul,.stabbox ol{margin:6px 0 4px;padding-left:20px}
+.stabbox li{margin:3px 0}
+.stabbox .ev i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:6px;vertical-align:0}
+.stabbox .when{color:var(--mute);font-size:13px}
+.stabbox .cav{color:var(--mute);font-size:12.5px;margin:6px 0 0}
+.stabbox summary{cursor:pointer;font-weight:600;margin-top:4px}
+.stabbox .srow{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin:3px 0}
+.stabbox .srow i{display:inline-block;width:16px;height:4px;border-radius:2px;align-self:center}
 .clip:disabled{opacity:.4;cursor:default}
 .clip[aria-pressed=true]{background:var(--accent);color:var(--accent-ink,#fff)}
 .cbar:empty{display:none}
@@ -148,13 +161,14 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
   <nav><a href="./" data-stamp>Map</a><a href="plot.html" aria-current="page" data-stamp>Plots</a></nav>
 
   <div class="chart" id="chartCard">
-    <div class="chead"><div class="ctitle" id="ctitle"></div><span class="cbtns"><button class="clip" type="button" id="sliderBtn" aria-pressed="true" aria-label="Time slider" title="Time slider: dashed line and change readout"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2.5M12 9v2.5M12 15v2.5M12 21v0"/><path d="M7 9l-3 3 3 3M17 9l3 3-3 3"/></svg></button><button class="clip" type="button" id="deltaBtn" aria-pressed="false" aria-label="Show change from the slider time to the latest reading" title="Δ: change from the slider time to the latest reading"><span aria-hidden="true" style="font:700 19px/1 'Public Sans',system-ui,sans-serif">Δ</span></button><button class="clip" type="button" id="cmpBtn" aria-pressed="false" aria-label="Compare sites" title="Compare up to 5 sites"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16l5-6 4 4 4-7 5 5"/><path d="M3 20l5-3 4 1 4-3 5 1" opacity=".55"/></svg></button><span class="dtool"><button class="clip" type="button" id="daysBtn" aria-expanded="false" aria-controls="daysPop" aria-label="Days back to plot" title="Days back to plot"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></button><div class="dpop" id="daysPop" hidden><label for="daysIn">Days back to plot</label><div class="drow"><input id="daysIn" type="number" min="1" max="400" step="1" inputmode="numeric"><button class="btn sm" type="button" id="daysGo">Show</button></div><div class="quick" id="daysQuick"><button type="button" data-d="1">1</button><button type="button" data-d="3">3</button><button type="button" data-d="7">7</button><button type="button" data-d="14">14</button><button type="button" data-d="30">30</button><button type="button" data-d="wy">Water yr</button></div></div></span><button class="clip" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Units: inches (tap for cm)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="8" width="21" height="8" rx="1.5"/><path d="M5.5 8v3M9.5 8v4.5M13.5 8v3M17.5 8v4.5"/></svg></button><button class="clip" type="button" id="refreshBtn" aria-label="Refresh this station from NRCS" title="Get the latest readings for this station from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button class="clip" type="button" id="dlBtn" aria-label="Download data as CSV" title="Download data as CSV (with source header)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></button><button class="clip" type="button" id="copyFig" aria-label="Copy plot as an image" title="Copy plot (with dashed line and stats)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button class="clip" type="button" id="shareBtn" aria-label="Copy link to this view" title="Copy link to this view"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button></span></div>
+    <div class="chead"><div class="ctitle" id="ctitle"></div><span class="cbtns"><button class="clip" type="button" id="sliderBtn" aria-pressed="true" aria-label="Time slider" title="Time slider: dashed line and change readout"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2.5M12 9v2.5M12 15v2.5M12 21v0"/><path d="M7 9l-3 3 3 3M17 9l3 3-3 3"/></svg></button><button class="clip" type="button" id="deltaBtn" aria-pressed="false" aria-label="Show change from the slider time to the latest reading" title="Δ: change from the slider time to the latest reading"><span aria-hidden="true" style="font:700 19px/1 'Public Sans',system-ui,sans-serif">Δ</span></button><button class="clip" type="button" id="stabBtn" aria-pressed="true" aria-label="Stability index and snowpack notes (experimental)" title="Stability index and snowpack notes (experimental)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M3 13.5c3-1.5 6 1 9-.5s6-2 9-.5M3 9c3-1.5 6 1 9-.5s6-2 9-.5"/><path d="M14 4l-2 5 3 2-2 5" stroke-width="1.6"/></svg></button><button class="clip" type="button" id="cmpBtn" aria-pressed="false" aria-label="Compare sites" title="Compare up to 5 sites"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16l5-6 4 4 4-7 5 5"/><path d="M3 20l5-3 4 1 4-3 5 1" opacity=".55"/></svg></button><span class="dtool"><button class="clip" type="button" id="daysBtn" aria-expanded="false" aria-controls="daysPop" aria-label="Days back to plot" title="Days back to plot"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></button><div class="dpop" id="daysPop" hidden><label for="daysIn">Days back to plot</label><div class="drow"><input id="daysIn" type="number" min="1" max="400" step="1" inputmode="numeric"><button class="btn sm" type="button" id="daysGo">Show</button></div><div class="quick" id="daysQuick"><button type="button" data-d="1">1</button><button type="button" data-d="3">3</button><button type="button" data-d="7">7</button><button type="button" data-d="14">14</button><button type="button" data-d="30">30</button><button type="button" data-d="wy">Water yr</button></div></div></span><button class="clip" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Units: inches (tap for cm)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="8" width="21" height="8" rx="1.5"/><path d="M5.5 8v3M9.5 8v4.5M13.5 8v3M17.5 8v4.5"/></svg></button><button class="clip" type="button" id="refreshBtn" aria-label="Refresh this station from NRCS" title="Get the latest readings for this station from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button class="clip" type="button" id="dlBtn" aria-label="Download data as CSV" title="Download data as CSV (with source header)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></button><button class="clip" type="button" id="copyFig" aria-label="Copy plot as an image" title="Copy plot (with dashed line and stats)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button class="clip" type="button" id="shareBtn" aria-label="Copy link to this view" title="Copy link to this view"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button></span></div>
     <div class="cbar" id="cbar"></div><datalist id="stList"></datalist>
     <div class="msg" id="liveMsg" aria-live="polite"></div>
     <div class="cmeta" id="cmeta"></div>
     <div class="read" id="read" aria-live="polite"></div>
     <div class="fig" id="fig"><svg id="svg" aria-hidden="true"></svg><img id="figImg" alt="Stacked time series of snow depth, SWE, snow density and air temperature" draggable="true"></div>
     <div class="qanote" id="qaNote" hidden></div>
+    <div class="stabbox" id="stabBox" hidden aria-live="polite"></div>
     <div class="sample" id="sampleNote">Showing sample data until a site loads.</div>
   </div>
 
@@ -218,7 +232,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
   </details>
 
 
-  <p class="foot">Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. The site keeps 31 days of hourly and 400 days of daily data. Times are station local standard time; in a comparison, sites in other time zones are shifted to the first site’s standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. Time slider: drag across the chart to read the values at that time; with Δ on, the readout gives the change from that time to the latest reading. Wind: the V points downwind (a north wind points down); crowded points are averaged and the window is shown on the panel. Quality check: a depth reading that jumps 3 in or more (SWE 0.3 in) and comes straight back is marked suspect, and a site’s repeated maximum value is treated as a “no data” code and removed. Favorites, the comparison list and the slider setting are saved in this browser.</p>
+  <p class="foot">Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. The site keeps 31 days of hourly and 400 days of daily data. Times are station local standard time; in a comparison, sites in other time zones are shifted to the first site’s standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. Time slider: drag across the chart to read the values at that time; with Δ on, the readout gives the change from that time to the latest reading. Wind: the V points downwind (a north wind points down); crowded points are averaged and the window is shown on the panel. Quality check: a depth reading that jumps 3 in or more (SWE 0.3 in) and comes straight back is marked suspect, and a site’s repeated maximum value is treated as a “no data” code and removed. Stability (experimental): a 0–100 score from weather red flags in the depth, SWE and temperature record (new-snow load, loading rate, rain on snow, melt, faceting); it is not an avalanche forecast. <a href="stability.html">How it works</a>. Favorites, the comparison list and these settings are saved in this browser.</p>
 </div>
 <script>
 {
@@ -339,6 +353,7 @@ function ingestRows(rows, label, trip, msg, note){
   if(rows.every(r=>r.SNWD==null&&r.WTEQ==null&&r.TEMP==null)) throw new Error('No values for this site and period. Some sites do not measure every element.');
   state.rows=rows; state.sample=false; state.hover=null;
   state.site=trip||currentSite()||'';
+  try{ state.stab=state.res==='hourly'?stabFor(state.site,rows):null }catch(e){ state.stab=null }
   state.name=label||siteName(state.site)||state.site;
   msg.className=note?'msg':'msg'; msg.textContent=note||'';
   render(); return true;
@@ -353,11 +368,11 @@ function ingest(text, label, trip, msgEl){
 }
 
 // ---------- per-site files published by the hourly GitHub job ----------
-const siteFiles=new Map();
+const siteFiles=new Map(), siteFileData=new Map();
 function siteFile(trip){
   if(!siteFiles.has(trip)){
     const [num,st]=trip.split(':');
-    siteFiles.set(trip, fetch(`data/sites/${num}_${st}${isSyn(trip)?'_SYN':''}.json`,{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null));
+    siteFiles.set(trip, fetch(`data/sites/${num}_${st}${isSyn(trip)?'_SYN':''}.json`,{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null).then(f=>{siteFileData.set(trip,f);return f}));
   }
   return siteFiles.get(trip);
 }
@@ -596,9 +611,10 @@ async function cmpLoad(live){
   setMsg('liveMsg','',live?`Getting the latest readings for ${list.length} sites…`:`Loading ${list.length} site${list.length===1?'':'s'}…`);
   const got=await Promise.all(list.map(t=>loadSiteRows(t,d0,d1,hourly,live)));
   if(seq!==loadSeq) return;
+  for(const g of got){ try{ g.stab=hourly?stabFor(g.t,g.rows):null }catch(e){ g.stab=null } }
   // Line the sites up in one time zone: the first site's standard time
   const base=got.find(g=>g.tz!=null), tz0=base?base.tz:null;
-  if(hourly&&tz0!=null) for(const g of got) if(g.tz!=null&&g.tz!==tz0){ const sh=(tz0-g.tz)*3600e3; g.rows=g.rows.map(r=>({...r,t:r.t+sh})) }
+  if(hourly&&tz0!=null) for(const g of got) if(g.tz!=null&&g.tz!==tz0){ const sh=(tz0-g.tz)*3600e3; g.rows=g.rows.map(r=>({...r,t:r.t+sh})); g.stab=shiftStab(g.stab,sh) }
   state.series=got.map((g,i)=>({...g,color:CMP_COLORS[i]})); state.tz0=tz0;
   state.sample=false; state.rows=got[0].rows; state.site=list[0]; state.name=`${got.length} sites`;
   state.removed=[]; state.removedFlags=null;
@@ -671,6 +687,8 @@ $('cmpBtn').addEventListener('click',()=>{
 // Time slider (dashed line + change readout) on/off, remembered in this browser
 state.slider=store.get('slider',true)!==false;
 state.delta=store.get('delta',false)===true;
+state.stabOn=store.get('stab',true)!==false;
+$('stabBtn').addEventListener('click',()=>{ state.stabOn=!state.stabOn; store.set('stab',state.stabOn); $('stabBtn').setAttribute('aria-pressed',String(state.stabOn)); render() });
 function applySlider(){
   $('sliderBtn').setAttribute('aria-pressed',String(state.slider));
   $('deltaBtn').setAttribute('aria-pressed',String(state.delta)); $('deltaBtn').disabled=!state.slider;
@@ -679,6 +697,7 @@ function applySlider(){
 $('deltaBtn').addEventListener('click',()=>{ state.delta=!state.delta; store.set('delta',state.delta); applySlider() });
 $('sliderBtn').addEventListener('click',()=>{ state.slider=!state.slider; store.set('slider',state.slider); applySlider() });
 $('sliderBtn').setAttribute('aria-pressed',String(state.slider)); $('deltaBtn').setAttribute('aria-pressed',String(state.delta)); $('deltaBtn').disabled=!state.slider;
+$('stabBtn').setAttribute('aria-pressed',String(state.stabOn));
 function nrcsLink(){
   const s=currentSite(), d0=$('d0').value, d1=$('d1').value;
   if(!s||!d0||!d1||isSyn(s)) return null;
@@ -706,6 +725,179 @@ function derivedOf(src){
   });
 }
 
+// ---------- experimental weather-based stability index (same rules as scripts/stability.py) ----------
+// Reads hourly snow depth, SWE and air temperature for the meteorological "red flags" linked to
+// avalanche instability: new-snow load, loading rate, rain on snow, melt without refreeze, warming
+// on new snow, and faceting over a shallow pack (and new load on it). See stability.html.
+const STAB_CATS=[[80,'stable','Mostly stable'],[60,'some','Some concern'],[40,'unstable','Unstable signs'],[0,'very','Very unstable signs']];
+function stabCat(v){ for(const c of STAB_CATS) if(v>=c[0]) return c; return STAB_CATS[3] }
+function stabilityOf(dIn,wIn,aF,latestOnly){
+  const n=dIn.length, start=latestOnly?Math.max(0,n-160):0;
+  const med5=x=>x.map((v,i)=>{ if(v==null) return null; const w=x.slice(Math.max(0,i-2),i+3).filter(y=>y!=null).sort((a,b)=>a-b); return w.length>=3?w[Math.floor(w.length/2)]:v });
+  const wmin=(x,i,k)=>{let m=null; for(let j=Math.max(0,i-k);j<=i;j++) if(x[j]!=null&&(m==null||x[j]<m)) m=x[j]; return m};
+  const hs=med5(dIn.map(v=>v==null?null:v*2.54)), swe=med5((wIn||dIn.map(()=>null)).map(v=>v==null?null:v*25.4)), ta=(aF||dIn.map(()=>null)).map(v=>v==null?null:(v-32)*5/9);
+  const A=()=>new Array(n).fill(null), B=()=>new Array(n).fill(false);
+  const hn24=A(),hn72=A(),ds24=A(),ds72=A(),tmax24=A(),tmin24=A(),pdd3=A(),rise24=A(), rate=B(),rain=B(),facet=B();
+  const ps=new Array(n+1).fill(0), pc=new Array(n+1).fill(0);
+  for(let i=0;i<n;i++){ ps[i+1]=ps[i]+(ta[i]!=null?ta[i]:0); pc[i+1]=pc[i]+(ta[i]!=null?1:0) }
+  for(let i=0;i<n;i++){
+    const c=pc[i+1]-pc[Math.max(0,i-23)];
+    if(c>=12&&hs[i]!=null&&hs[i]>=5&&hs[i]<150){ const tm=(ps[i+1]-ps[Math.max(0,i-23)])/c; if((0-tm)/(hs[i]/100)>10) facet[i]=true }
+  }
+  for(let i=start;i<n;i++){
+    if(hs[i]!=null){ hn24[i]=Math.max(0,hs[i]-wmin(hs,i,24)); hn72[i]=Math.max(0,hs[i]-wmin(hs,i,72)) }
+    if(swe[i]!=null){ ds24[i]=Math.max(0,swe[i]-wmin(swe,i,24)); ds72[i]=Math.max(0,swe[i]-wmin(swe,i,72)) }
+    if(i>=3){
+      if(hs[i]!=null&&hs[i-3]!=null&&(hs[i]-hs[i-3])/3>=2.5) rate[i]=true;
+      if(swe[i]!=null&&swe[i-3]!=null&&(swe[i]-swe[i-3])/3>=2.5) rate[i]=true;
+    }
+    if(i>=6&&ta[i]!=null&&ta[i]>0.5&&swe[i]!=null&&swe[i-6]!=null&&swe[i]-swe[i-6]>=5&&hs[i]!=null&&hs[i-6]!=null
+       &&hs[i]-hs[i-6]<=1&&hs[i]>=10&&(i+3>=n||swe[i+3]==null||swe[i+3]>=swe[i-6]+4)) rain[i]=true;
+    const tw=ta.slice(Math.max(0,i-23),i+1).filter(y=>y!=null);
+    if(tw.length>=12){ tmax24[i]=Math.max(...tw); tmin24[i]=Math.min(...tw) }
+    const t3=ta.slice(Math.max(0,i-71),i+1).filter(y=>y!=null);
+    if(t3.length>=36) pdd3[i]=t3.reduce((s,y)=>s+Math.max(y,0),0)/24*(72/t3.length);
+    if(ta[i]!=null){ const lo=wmin(ta,i,24); rise24[i]=lo!=null?ta[i]-lo:null }
+  }
+  const pf=new Array(n+1).fill(0); for(let i=0;i<n;i++) pf[i+1]=pf[i]+(facet[i]?1:0);
+  const dPts=h=>h==null||h<10?0:h<20?1:h<30?2:h<50?3:4, sPts=s=>s==null||s<8?0:s<15?1:s<25?2:s<45?3:4;
+  const decay=a=>a<=12?1:a<=36?0.6:a<=60?0.3:0.15, any=(x,a,b)=>{for(let j=Math.max(0,a);j<=b;j++) if(x[j]) return true; return false};
+  function factors(i){
+    const f={}; let storm=0, peak=null;
+    for(let j=Math.max(0,i-72);j<=i;j++){ const L=Math.max(dPts(hn24[j]),(hn24[j]||0)>=5?sPts(ds24[j]):0); if(L){ const v=L*decay(i-j); if(v>storm){storm=v;peak=j} } }
+    if(storm) f.storm=[storm,peak];
+    if(any(rate,i-6,i)) f.rate=1;
+    if(any(rain,i-24,i)) f.rain=3; else if(any(rain,i-48,i)) f.rain=1.5;
+    if(hs[i]!=null&&hs[i]>=20){
+      if(pdd3[i]!=null&&pdd3[i]>=6) f.wet=2; else if(pdd3[i]!=null&&pdd3[i]>=3) f.wet=1;
+      if(tmin24[i]!=null&&tmin24[i]>0) f.nofreeze=1.5;
+    }
+    if((hn72[i]||0)>=15&&((tmax24[i]!=null&&tmax24[i]>=0)||(rise24[i]||0)>=8)) f.warm=1;
+    const fdays=(pf[i+1]-pf[Math.max(0,i-720)])/24;
+    if(fdays>=5){ f.facet=1; if((hn72[i]||0)>=25||((ds72[i]||0)>=20&&(hn72[i]||0)>=5)||any(rain,i-48,i)) f.pwl=1 }
+    return [f,fdays];
+  }
+  const wt=v=>Array.isArray(v)?v[0]:v;
+  const score=A();
+  for(let i=Math.max(start,latestOnly?n-8:0);i<n;i++){
+    if(hs[i]==null||hs[i]<10) continue;
+    const [f]=factors(i), pts=Math.min(10,Object.values(f).reduce((s,v)=>s+wt(v),0));
+    score[i]=Math.round(Math.max(0,100-15*pts));
+  }
+  const events=[];
+  if(!latestOnly){
+    const flags={
+      storm:hs.map((_,i)=>(hn24[i]||0)>=20||((ds24[i]||0)>=15&&(hn24[i]||0)>=5)),
+      rate, rain,
+      wet:hs.map((_,i)=>hs[i]!=null&&hs[i]>=20&&((tmin24[i]!=null&&tmin24[i]>0)||(pdd3[i]!=null&&pdd3[i]>=3))),
+      facet,
+      settle:hs.map((_,i)=>hs[i]!=null&&i>=24&&hs[i-24]!=null&&hs[i]<hs[i-24]-2&&tmax24[i]!=null&&tmax24[i]<0),
+    };
+    for(const [k,fl] of Object.entries(flags)){
+      let i=0;
+      while(i<n){
+        if(!fl[i]){i++;continue}
+        let j=i;
+        while(j+1<n&&(fl[j+1]||fl.slice(j+1,j+5).some(Boolean))) j++;
+        while(!fl[j]) j--;
+        if(j-i>=1||k==='rain'){
+          const ev={k,i0:i,i1:j};
+          if(k==='storm'){ let m=0; for(let x=i;x<=j;x++) m=Math.max(m,hn24[x]||0); ev.hn=Math.round(m);
+            const sw=[]; for(let x=i;x<=j;x++) if(ds24[x]!=null) sw.push(ds24[x]); if(sw.length) ev.swe=Math.round(Math.max(...sw)) }
+          events.push(ev);
+        }
+        i=j+1;
+      }
+    }
+    events.sort((a,b)=>a.i0-b.i0);
+  }
+  let latest=null, last=null;
+  for(let i=n-1;i>=0;i--) if(score[i]!=null){last=i;break}
+  if(last!=null&&last>=n-7){
+    const [f,fdays]=factors(last), c=stabCat(score[last]);
+    const info={v:score[last],c:c[1],f:Object.keys(f).sort((a,b)=>wt(f[b])-wt(f[a]))};
+    if(f.storm){ info.hn=Math.round(hn24[f.storm[1]]||0); if(ds24[f.storm[1]]!=null) info.swe=Math.round(ds24[f.storm[1]]); info.age=last-f.storm[1] }
+    if(fdays) info.fd=Math.floor(fdays*10+0.5)/10;
+    latest=info;
+  }
+  return {score,events,latest};
+}
+
+// Hourly grid for one site: its published 31-day file plus the rows on screen (rows win), so the
+// 30-day faceting look-back and 3-day storm window have data even when the plot is shorter
+function stabFor(trip,rows){
+  const m=new Map(), f=siteFileData.get(trip), b=f&&f.hourly;
+  if(b){ const t0=parseTime(b.start); for(let i=0;i<b.d.length;i++) m.set(t0+i*3600e3,{d:b.d[i],w:b.w[i],a:b.a[i]}) }
+  for(const r of rows){ m.set(Math.round(r.t/3600e3)*3600e3,{d:r.SNWD,w:r.WTEQ,a:r.TEMP}) }
+  if(!m.size) return null;
+  const ts=[...m.keys()].sort((a,b)=>a-b), t0=ts[0], n=Math.round((ts[ts.length-1]-t0)/3600e3)+1;
+  if(n>24*60) return null;
+  const d=new Array(n).fill(null), w=new Array(n).fill(null), a=new Array(n).fill(null);
+  for(const [t,v] of m){ const i=Math.round((t-t0)/3600e3); d[i]=v.d; w[i]=v.w; a[i]=v.a }
+  if(!d.some(v=>v!=null)) return null;
+  const r=stabilityOf(d,w,a,false), byT=new Map();
+  r.score.forEach((v,i)=>{ if(v!=null) byT.set(t0+i*3600e3,v) });
+  return {byT, latest:r.latest, latestT:r.latest?t0+r.score.reduce((L,v,i)=>v!=null?i:L,0)*3600e3:null,
+          events:r.events.map(e=>({...e,t0:t0+e.i0*3600e3,t1:t0+e.i1*3600e3}))};
+}
+function shiftStab(st,sh){
+  if(!st||!sh) return st;
+  const byT=new Map(); for(const [t,v] of st.byT) byT.set(t+sh,v);
+  return {...st, byT, latestT:st.latestT!=null?st.latestT+sh:null, events:st.events.map(e=>({...e,t0:e.t0+sh,t1:e.t1+sh}))};
+}
+const STAB_COL={stable:'#e6dcf3',some:'#b896de',unstable:'#7a48b6',very:'#3d1569'};
+const EV_STYLE={storm:['#2f7ed8','Storm'],rate:['#0b3c8c','Rate'],rain:['#0f9d8f','Rain'],wet:['#e3a008','Melt'],facet:['#8b5cf6','Facets'],settle:['#3fa34d','Settle']};
+function stabUnits(cm){ return state.units==='met'?`${Math.round(cm)} cm`:`${(cm/2.54).toFixed(cm>=25?0:1)} in` }
+function sweUnits(mm){ return state.units==='met'?`${Math.round(mm)} mm`:`${(mm/25.4).toFixed(1)} in` }
+function stabFactorText(k,L){
+  switch(k){
+    case 'storm': return `Storm load: ${stabUnits(L.hn||0)} of new snow${L.swe?` (${sweUnits(L.swe)} of water)`:''} in 24 h, ending ${L.age<=1?'now':L.age+' h ago'}. New snow needs a day or two to bond, so storm slabs are most likely during and just after loading.`;
+    case 'rate': return 'Heavy snowfall rate (2.5 cm, about 1 in, or more per hour) in the last 6 h: loading is outpacing the settlement that strengthens new snow.';
+    case 'rain': return 'Rain on snow in the last 1\u20132 days: water adds weight and weakens the snow surface; avalanches often start within hours of rain and taper once the water drains through.';
+    case 'wet': return 'Several warm days (3-day sum of above-freezing temperatures): meltwater is likely moving into the snowpack and weakening it.';
+    case 'nofreeze': return 'No overnight refreeze in the last 24 h: the surface stays wet and weak, which favors wet loose and wet slab avalanches.';
+    case 'warm': return 'Warming on recent snow: a quick temperature rise can make a fresh slab stiffer and more reactive for a while.';
+    case 'facet': return `Faceting weather on ${Math.round(L.fd)} of the last 30 days: cold air over a shallow snowpack (gradient above 10 \u00b0C/m) grows weak, sugary facets that can last for weeks as a buried weak layer.`;
+    case 'pwl': return 'New load on that faceted base: the classic setup for persistent slab avalanches, which can stay triggerable long after the storm.';
+  }
+  return '';
+}
+function stabEventText(e){
+  switch(e.k){
+    case 'storm': return `Storm: up to ${stabUnits(e.hn||0)} in 24 h${e.swe?` (${sweUnits(e.swe)} water)`:''}. Loading the snowpack; new-snow instability peaks now and usually eases over 1\u20132 days as the snow settles.`;
+    case 'rate': return 'Heavy snowfall rate: rapid loading leaves little time for the new snow to strengthen.';
+    case 'rain': return 'Rain on snow: added weight and water weaken the surface layers; most unstable in the first hours.';
+    case 'wet': return 'Warm with little or no refreeze: meltwater soaking in; wet loose and wet slab avalanches become possible.';
+    case 'facet': return 'Faceting: cold air over shallow snow is turning grains into weak facets that can persist and be buried.';
+    case 'settle': return 'Settling in cold weather: the snowpack is compacting and gaining strength.';
+  }
+  return '';
+}
+function fmtSpan(t0,t1){ return t1-t0<3600e3*1.5?fmtTime(t0):`${fmtTime(t0)} \u2013 ${fmtTime(t1+3600e3)}` }
+function stabCaveat(){ return '<p class="cav">Experimental index from one station\u2019s snow depth, SWE and air temperature. It can\u2019t see wind loading, slope, aspect or buried layers, so it is not an avalanche forecast: check your local avalanche center (<a href="https://avalanche.org" target="_blank" rel="noopener">avalanche.org</a>) before going into avalanche terrain. <a href="stability.html">How the score works</a></p>' }
+function drawStabBox(xa,xb){
+  const box=$('stabBox');
+  if(!state.stabOn||state.sample){ box.hidden=true; return }
+  if(state.res!=='hourly'){ box.hidden=false; box.innerHTML='<b>Stability index</b>: switch Settings to Hourly to see it (it needs hourly readings).'+stabCaveat(); return }
+  if(state.cmpMode&&state.series){
+    const rowsH=state.series.map(g=>{
+      const L=g.stab&&g.stab.latest;
+      if(!L) return `<div class="srow"><i style="background:${g.color}"></i><b>${esc(g.name)}</b><span class="when">no score (needs recent hourly snow depth of at least 10 cm)</span></div>`;
+      const c=stabCat(L.v);
+      return `<div class="srow"><i style="background:${g.color}"></i><b>${esc(g.name)}</b><span class="sscore c-${c[1]}" style="font-size:15px;min-width:34px;padding:2px 6px;background:${STAB_COL[c[1]]}">${L.v}</span><span>${c[2]}</span><span class="when">${L.f.length?L.f.map(k=>({storm:'storm load',rate:'heavy snowfall rate',rain:'rain on snow',wet:'warm spell',nofreeze:'no refreeze',warm:'warming on new snow',facet:'faceted base',pwl:'load on faceted base'})[k]).join(', '):'no red-flag weather'}</span></div>`;
+    });
+    box.hidden=false; box.innerHTML=`<b>Stability (experimental)</b> \u00b7 latest score, 0\u2013100, higher is more stable${rowsH.join('')}${stabCaveat()}`;
+    return;
+  }
+  const st=state.stab;
+  if(!st||!st.latest){ box.hidden=false; box.innerHTML='<b>Stability index</b>: no score for this site right now (it needs recent hourly snow depth of at least 10 cm).'+stabCaveat(); return }
+  const L=st.latest, c=stabCat(L.v);
+  const fac=L.f.length?`<ul>${L.f.map(k=>`<li>${stabFactorText(k,L)}</li>`).join('')}</ul>`:'<p style="margin:6px 0 0">No red-flag weather in the last few days: no big load, rain, melt or faceting signal.</p>';
+  const evs=st.events.filter(e=>e.t1>=xa&&e.t0<=xb).sort((a,b)=>a.t0-b.t0);
+  const evH=evs.length?`<details${evs.length<=6?' open':''}><summary>What the weather suggests the snowpack did (${evs.length})</summary><ol>${evs.map(e=>`<li class="ev"><i style="background:${EV_STYLE[e.k][0]}"></i><span class="when">${esc(fmtSpan(e.t0,e.t1))}</span><br>${stabEventText(e)}</li>`).join('')}</ol></details>`:'';
+  box.hidden=false;
+  box.innerHTML=`<div class="shead"><span class="sscore c-${c[1]}" style="background:${STAB_COL[c[1]]}">${L.v}</span><div><b>${c[2]}</b> \u00b7 stability (experimental)<br><span class="when">0\u2013100, higher is more stable \u00b7 as of ${esc(fmtTime(st.latestT))}</span></div></div>${fac}${evH}${stabCaveat()}`;
+}
 // ---------- QA: "no data" codes reported as a site's maximum ----------
 // Some sensors report a fixed value (often the series maximum) in place of a missing reading.
 // A site's highest value is treated as such a code when it appears at least twice as separate
@@ -831,15 +1023,21 @@ function render(){
   const keys=['SNWD','WTEQ','DEN','TEMP','WIND'].map(k=>k==='SNWD'&&hasPrec?'PREC':k).filter(k=>(state.panels.includes(k)||(k==='PREC'&&state.panels.includes('SNWD')))&&!(noSwe&&(k==='WTEQ'||k==='DEN'))&&(k!=='WIND'||hasWind)&&(k!=='SNWD'||!noDepth||!hasPrec));
   const su=met?'mm':'in';
   const wu=met?'m/s':'mph';
-  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`,WIND:`Wind [${wu}]`,PREC:`Precip accum [${lu}]`};
+  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`,WIND:`Wind [${wu}]`,PREC:`Precip accum [${lu}]`,STAB:'Stability'};
+  if(state.stabOn&&state.stab&&!state.sample&&state.res==='hourly'){
+    for(const r of rows){ const v=state.stab.byT.get(Math.round(r.t/3600e3)*3600e3); r.STAB=v==null?null:v }
+    if(rows.some(r=>r.STAB!=null)) keys.push('STAB');
+  }
   const site=state.sample?'Sample site':(state.name||state.site||'SNOTEL site');
   $('ctitle').textContent=`${site}${state.site&&state.name&&!state.sample?` (${state.site})`:''}`;
   $('sampleNote').hidden=!state.sample;
-  if(!rows.length||!keys.length){$('cmeta').textContent='';svg.setAttribute('viewBox',`0 0 ${W} 60`);svg.style.height='60px';svg.innerHTML=`<text x="${W/2}" y="34" text-anchor="middle" fill="currentColor" font-size="14">${keys.length?'No data':'Choose at least one panel'}</text>`;geo=null;return}
+  if(!rows.length||!keys.length){$('stabBox').hidden=true;$('cmeta').textContent='';svg.setAttribute('viewBox',`0 0 ${W} 60`);svg.style.height='60px';svg.innerHTML=`<text x="${W/2}" y="34" text-anchor="middle" fill="currentColor" font-size="14">${keys.length?'No data':'Choose at least one panel'}</text>`;geo=null;return}
 
   const mL=narrow?46:56, mR=10, ph=narrow?118:140, gap=narrow?40:44, top=6;
-  const H=top+keys.length*(ph+gap);
   const t0=rows[0].t, t1=rows[rows.length-1].t, tpad=(t1-t0)*0.01||3600e3;
+  const lanes=keys.includes('STAB')?Object.keys(EV_STYLE).filter(k=>state.stab.events.some(e=>e.k===k&&e.t1>=t0-tpad&&e.t0<=t1+tpad)):[];
+  const laneH=lanes.length?lanes.length*11+12:0;
+  const H=top+keys.length*(ph+gap)+laneH;
   const xa=t0-tpad, xb=t1+tpad, pw=W-mL-mR;
   const X=t=>mL+(t-xa)/(xb-xa)*pw;
   const steps=[]; for(let i=1;i<rows.length;i++) steps.push(rows[i].t-rows[i-1].t);
@@ -849,16 +1047,28 @@ function render(){
   let s='';
   const panels=[];
   keys.forEach((k,i)=>{
-    const y0=top+i*(ph+gap), y1=y0+ph;
+    const y0=top+i*(ph+gap)+(k==='STAB'?laneH:0), y1=y0+ph;
     const vals=rows.map(r=>r[k]).filter(v=>v!=null);
     let lo=vals.length?Math.min(...vals):0, hi=vals.length?Math.max(...vals):1;
     if(k==='TEMP'){lo=Math.min(lo,cold);hi=Math.max(hi,freeze)}
     const pd=(hi-lo)*0.08||1; lo-=pd; hi+=pd;
     if((k==='SNWD'||k==='WTEQ'||k==='DEN'||k==='PREC')&&lo<0&&Math.min(...vals,0)>=0) lo=0;
     if(k==='WIND'){lo=0; hi=Math.max(1,...vals)*1.15}
+    if(k==='STAB'){lo=0; hi=100}
     const Y=v=>y1-(v-lo)/(hi-lo)*ph;
     panels.push({k,y0,y1,Y});
     s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${ph}" fill="var(--panel)"/>`;
+    if(k==='STAB'){
+      s+=stabZones(mL,pw,Y);
+      lanes.forEach((lk,li)=>{
+        const ly=y0-laneH+li*11-2, [col,name]=EV_STYLE[lk];
+        s+=`<text x="${mL-5}" y="${ly+8}" text-anchor="end" font-size="9.5" fill="var(--mute)">${name}</text>`;
+        for(const e of state.stab.events) if(e.k===lk&&e.t1>=xa&&e.t0<=xb){
+          const xa1=Math.max(mL,X(e.t0)), xb1=Math.min(mL+pw,X(e.t1+3600e3));
+          s+=`<rect x="${xa1.toFixed(1)}" y="${ly+1}" width="${Math.max(2.5,xb1-xa1).toFixed(1)}" height="8" rx="2" fill="${col}"><title>${esc(EV_STYLE[lk][1])}: ${esc(fmtSpan(e.t0,e.t1))}</title></rect>`;
+        }
+      });
+    }
     if(k==='TEMP'){
       const yf=Math.max(y0,Math.min(y1,Y(freeze))), yc=Math.max(y0,Math.min(y1,Y(cold)));
       s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${yf-y0}" fill="var(--warm)"/><rect x="${mL}" y="${yf}" width="${pw}" height="${yc-yf}" fill="var(--cool)"/><rect x="${mL}" y="${yc}" width="${pw}" height="${y1-yc}" fill="var(--cold)"/>`;
@@ -882,8 +1092,14 @@ function render(){
   s+=`<g id="hov"></g>`;
   svg.setAttribute('viewBox',`0 0 ${W} ${H}`); svg.style.height=H+'px'; svg.innerHTML=s;
   geo={rows,X,xa,xb,mL,pw,panels,H,lu,tu,su,qa,wu};
-  showQa(qa,keys);
+  showQa(qa,keys); drawStabBox(xa,xb);
   drawHover(); scheduleFigure(); if(typeof updateSummary==='function') updateSummary();
+}
+function stabZones(mL,pw,Y){
+  let z='';
+  for(const [lo,hi,c] of [[0,40,'very'],[40,60,'unstable'],[60,80,'some']])
+    z+=`<rect x="${mL}" y="${Y(hi).toFixed(1)}" width="${pw}" height="${(Y(lo)-Y(hi)).toFixed(1)}" fill="${STAB_COL[c]}" opacity="${c==='very'?.28:.3}"/>`;
+  return z;
 }
 function renderCmp(){
   const svg=$('svg'), W=Math.max(300,$('fig').clientWidth), narrow=W<520;
@@ -896,11 +1112,15 @@ function renderCmp(){
   const want=state.panels, keys=[];
   if(want.includes('SNWD')){ if(has('SNWD')) keys.push('SNWD'); if(has('PREC',x=>x.noDepth)) keys.push('PREC') }
   for(const k of ['WTEQ','DEN','TEMP','WIND']) if(want.includes(k)&&has(k)) keys.push(k);
-  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`,WIND:`Wind [${wu}]`,PREC:`Precip accum [${lu}]`};
+  if(state.stabOn&&state.res==='hourly'){
+    for(const x of S){ for(const r of x.d){ const v=x.stab?x.stab.byT.get(Math.round(r.t/3600e3)*3600e3):null; r.STAB=v==null?null:v } }
+    if(has('STAB')) keys.push('STAB');
+  }
+  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`,WIND:`Wind [${wu}]`,PREC:`Precip accum [${lu}]`,STAB:'Stability'};
   $('ctitle').textContent=`Comparing ${S.length} site${S.length===1?'':'s'}`;
   $('sampleNote').hidden=true; showQa({},[]);
   const withData=S.filter(x=>x.d.length);
-  if(!withData.length||!keys.length){$('cmeta').textContent='';$('read').textContent='';svg.setAttribute('viewBox',`0 0 ${W} 60`);svg.style.height='60px';svg.innerHTML=`<text x="${W/2}" y="34" text-anchor="middle" fill="currentColor" font-size="14">${keys.length?'No data':'Choose at least one panel'}</text>`;geo=null;return}
+  if(!withData.length||!keys.length){$('stabBox').hidden=true;$('cmeta').textContent='';$('read').textContent='';svg.setAttribute('viewBox',`0 0 ${W} 60`);svg.style.height='60px';svg.innerHTML=`<text x="${W/2}" y="34" text-anchor="middle" fill="currentColor" font-size="14">${keys.length?'No data':'Choose at least one panel'}</text>`;geo=null;return}
   const mL=narrow?46:56, mR=10, ph=narrow?118:140, gap=narrow?40:44;
   // legend across the top (part of the figure, so copies keep it)
   let lg='', lx=mL, ly=14;
@@ -925,9 +1145,11 @@ function renderCmp(){
     const pd=(hi-lo)*0.08||1; lo-=pd; hi+=pd;
     if((k==='SNWD'||k==='WTEQ'||k==='DEN'||k==='PREC')&&lo<0&&Math.min(...vals,0)>=0) lo=0;
     if(k==='WIND'){lo=0; hi=Math.max(1,...vals)*1.15}
+    if(k==='STAB'){lo=0; hi=100}
     const Y=v=>y1-(v-lo)/(hi-lo)*ph;
     panels.push({k,y0,y1,Y});
     s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${ph}" fill="var(--panel)"/>`;
+    if(k==='STAB') s+=stabZones(mL,pw,Y);
     if(k==='TEMP'){
       const yf=Math.max(y0,Math.min(y1,Y(freeze))), yc=Math.max(y0,Math.min(y1,Y(cold)));
       s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${yf-y0}" fill="var(--warm)"/><rect x="${mL}" y="${yf}" width="${pw}" height="${yc-yf}" fill="var(--cool)"/><rect x="${mL}" y="${yc}" width="${pw}" height="${y1-yc}" fill="var(--cold)"/>`;
@@ -954,6 +1176,7 @@ function renderCmp(){
   // the series that ends last drives the dashed line
   const ref=withData.reduce((a,x)=>x.d[lastIndex(x.d)].t>a.d[lastIndex(a.d)].t?x:a);
   geo={rows:ref.d,X,xa,xb,mL,pw,panels,H,lu,tu,su,wu,qa:null,cmp:S};
+  drawStabBox(xa,xb);
   drawHover(); scheduleFigure(); if(typeof updateSummary==='function') updateSummary();
 }
 function readHead(D,tRef,tEnd,hrs){
@@ -970,7 +1193,7 @@ function drawHoverCmp(){
   const wv=parseFloat($('chg').value), want=isFinite(wv)?Math.max(0,wv):24, D=state.delta===true;
   const iRef=Math.min(nearestIndex(rows,tEnd-want*3600e3,iEnd),Math.max(0,iEnd-(D?1:0)));
   const tRef=rows[iRef].t, hrs=(tEnd-tRef)/3600e3, x0=geo.X(tRef), x1=geo.X(tEnd);
-  const spec={SNWD:['Depth',0,' '+geo.lu],WTEQ:['SWE',geo.su==='mm'?0:1,' '+geo.su],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+geo.tu],WIND:['Wind',1,' '+geo.wu],PREC:['Precip',geo.lu==='cm'?1:2,' '+geo.lu]};
+  const spec={SNWD:['Depth',0,' '+geo.lu],WTEQ:['SWE',geo.su==='mm'?0:1,' '+geo.su],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+geo.tu],WIND:['Wind',1,' '+geo.wu],PREC:['Precip',geo.lu==='cm'?1:2,' '+geo.lu],STAB:['Stability',0,'']};
   let s='';
   for(const p of geo.panels){
     if(D) s+=`<rect x="${x0}" y="${p.y0}" width="${Math.max(0,x1-x0)}" height="${p.y1-p.y0}" fill="var(--accent)" opacity=".08"/>`;
@@ -1059,7 +1282,7 @@ function drawHover(){
   g.innerHTML=s;
   // readout
   const lu=geo.lu, tu=geo.tu, su=geo.su;
-  const spec={SNWD:['Depth',0,' '+lu],WTEQ:['SWE',su==='mm'?0:1,' '+su],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+tu],WIND:['Wind',1,' '+geo.wu],PREC:['Precip',geo.lu==='cm'?1:2,' '+geo.lu]};
+  const spec={SNWD:['Depth',0,' '+lu],WTEQ:['SWE',su==='mm'?0:1,' '+su],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+tu],WIND:['Wind',1,' '+geo.wu],PREC:['Precip',geo.lu==='cm'?1:2,' '+geo.lu],STAB:['Stability',0,'']};
   const keys=geo.panels.map(p=>p.k);
   const parts=keys.map(k=>{
     if(k==='WIND'){
@@ -1072,7 +1295,7 @@ function drawHover(){
     if(!D){
       if(!a) return `<span>${name}: –</span>`;
       const r0=v=>(+v.toFixed(dg)).toLocaleString(undefined,{minimumFractionDigits:dg,maximumFractionDigits:dg}), s0=geo.qa&&geo.qa[k]&&geo.qa[k][a.i];
-      return `<span>${name}: ${r0(a.v)}${u}${s0?' <span class="sus">suspect</span>':''}</span>`;
+      return `<span>${name}: ${r0(a.v)}${u}${k==='STAB'?` (${stabCat(a.v)[2].toLowerCase()})`:''}${s0?' <span class="sus">suspect</span>':''}</span>`;
     }
     if(!a||!b) return `<span>${name}: –</span>`;
     const ch=b.v-a.v, r=v=>(+v.toFixed(dg)).toLocaleString(undefined,{minimumFractionDigits:dg,maximumFractionDigits:dg});
@@ -1101,8 +1324,9 @@ function buildCSV(withHeader){
   const rows=derived(), met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F', f=v=>v==null?'':(+v.toFixed(2));
   const qa=qaFlags(state.rows), rf=state.removedFlags;
   const qc=(k,i)=>(rf&&rf[k][i])?'removed (no-data code)':qa[k][i]?'suspect':'';
-  const cols=[`time_local_standard`,`snow_depth_${lu}`,`swe_${met?'mm':'in'}`,`density_pct`,`air_temp_${tu}`,`snow_depth_qc`,`swe_qc`,`wind_speed_${met?'m_s':'mph'}`,`wind_from_deg`,`precip_accum_${lu}`];
-  const lines=rows.map((r,i)=>[fmtISO(r.t),f(r.SNWD),f(r.WTEQ),f(r.DEN),f(r.TEMP),qc('SNWD',i),qc('WTEQ',i),f(r.WIND),r.WDIR==null?'':Math.round(r.WDIR),f(r.PREC)].join(','));
+  const sb=state.stab&&state.res==='hourly'?state.stab.byT:null, sv=t=>{const v=sb&&sb.get(Math.round(t/3600e3)*3600e3);return v==null?'':v};
+  const cols=[`time_local_standard`,`snow_depth_${lu}`,`swe_${met?'mm':'in'}`,`density_pct`,`air_temp_${tu}`,`snow_depth_qc`,`swe_qc`,`wind_speed_${met?'m_s':'mph'}`,`wind_from_deg`,`precip_accum_${lu}`].concat(sb?['stability_score_experimental']:[]);
+  const lines=rows.map((r,i)=>[fmtISO(r.t),f(r.SNWD),f(r.WTEQ),f(r.DEN),f(r.TEMP),qc('SNWD',i),qc('WTEQ',i),f(r.WIND),r.WDIR==null?'':Math.round(r.WDIR),f(r.PREC)].concat(sb?[sv(r.t)]:[]).join(','));
   const out=[cols.join(',')].concat(lines);
   if(!withHeader) return out.join('\n');
   const syn=isSyn(state.site), id=state.site||'', stn=stations.get(id)||{};
