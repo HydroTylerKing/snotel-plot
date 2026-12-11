@@ -187,6 +187,7 @@ tbody tr{cursor:pointer}
         <button class="tb" type="button" id="shareBtn" aria-label="Copy link to this map" title="Copy link to this map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
         <div class="pop" id="sharebox" hidden><label for="shareUrl">Copy this link</label><input id="shareUrl" readonly><button class="btn sm" type="button" id="shareCopy">Copy</button></div>
       </div>
+      <div class="tool"><button class="tb" type="button" id="stabMapBtn" aria-pressed="false" aria-label="Map stability (experimental)" title="Color sites by stability (experimental)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M3 13.5c3-1.5 6 1 9-.5s6-2 9-.5M3 9c3-1.5 6 1 9-.5s6-2 9-.5"/><path d="M14 4l-2 5 3 2-2 5" stroke-width="1.6"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="selBtn" aria-pressed="false" aria-label="Select sites: tap sites or drag a box" title="Select sites (tap sites or drag a box)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M13 3h2M3 13v2M8 21H5a2 2 0 0 1-2-2v-1M21 8V5a2 2 0 0 0-2-2h-1"/><path d="M12 12l9 3.5-4 1.5-1.5 4z"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="tableBtn" aria-expanded="false" aria-controls="sheet" aria-label="Table of sites" title="Table of sites"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="refreshBtn" aria-label="Refresh data from NRCS" title="Get the latest readings from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button></div>
@@ -479,7 +480,7 @@ new ResizeObserver(()=>{headerHeight(); if(map) map.invalidateSize()}).observe(d
 
 function drawStatus(){
   // Small print: the change being mapped, plus only the settings that differ from the defaults
-  const bits=[`<b>${opt.hours}-hr change in snow depth (${opt.units==='cm'?'cm':'in'})</b>`];
+  const bits=[opt.color==='stab'?'<b>Stability (experimental)</b>':`<b>${opt.hours}-hr change in snow depth (${opt.units==='cm'?'cm':'in'})</b>`];
   if(opt.state) bits.push(esc(opt.state));
   if(opt.hideZero) bits.push('snow sites only');
   if(!opt.syn) bits.push('SNOTEL only');
@@ -566,7 +567,14 @@ $('smooth').addEventListener('change',()=>{opt.smooth=$('smooth').checked;draw()
 $('hideZero').addEventListener('change',()=>{opt.hideZero=$('hideZero').checked;draw()});
 $('showDaily').addEventListener('change',()=>{opt.daily=$('showDaily').checked;draw()});
 $('showNoDepth').addEventListener('change',()=>{opt.nodepth=$('showNoDepth').checked;draw()});
-$('colorSel').addEventListener('change',()=>{opt.color=$('colorSel').value==='stab'?'stab':'change';draw();drawLegend();syncUrl()});
+function setColorMode(m){
+  opt.color=m==='stab'?'stab':'change'; $('colorSel').value=opt.color;
+  $('stabMapBtn').setAttribute('aria-pressed',String(opt.color==='stab'));
+  if(DATA){ draw(); drawLegend(); syncUrl() }
+  if(typeof drawStatus==='function') drawStatus();
+}
+$('colorSel').addEventListener('change',()=>setColorMode($('colorSel').value));
+$('stabMapBtn').addEventListener('click',()=>{ setColorMode(opt.color==='stab'?'change':'stab'); toast(opt.color==='stab'?'Showing stability (experimental, not an avalanche forecast).':'Showing snow depth change.','ok') });
 $('showSyn').addEventListener('change',()=>{opt.syn=$('showSyn').checked;$('showDaily').disabled=!opt.syn;draw()});
 $('shareBtn').addEventListener('click',share);
 $('shareCopy').addEventListener('click',copyShare);
@@ -692,7 +700,7 @@ showUnits();
 opt.smooth=q.get('smooth')!=='0'; $('smooth').checked=opt.smooth;
 opt.hideZero=q.get('hidezero')==='1'; $('hideZero').checked=opt.hideZero;
 opt.daily=q.get('daily')==='1'; $('showDaily').checked=opt.daily;
-opt.color=q.get('color')==='stab'?'stab':'change'; $('colorSel').value=opt.color;
+opt.color=q.get('color')==='stab'?'stab':'change'; $('colorSel').value=opt.color; $('stabMapBtn').setAttribute('aria-pressed',String(opt.color==='stab'));
 opt.syn=q.get('syn')!=='0'; $('showSyn').checked=opt.syn; $('showDaily').disabled=!opt.syn;
 opt.nodepth=q.get('nodepth')!=='0'; $('showNoDepth').checked=opt.nodepth;
 const view=q.has('lat')&&q.has('lon')&&q.has('z')?{c:[+q.get('lat'),+q.get('lon')],z:+q.get('z')}:null;
