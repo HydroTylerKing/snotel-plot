@@ -37,6 +37,9 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .selbar a.pri{background:var(--accent);color:var(--accent-ink)}
 .selbar button:disabled{opacity:.5;cursor:default}
 .selbar .hint{color:var(--mute)}
+.avyscale{display:flex;height:10px;border-radius:3px;overflow:hidden;border:.5px solid #666;width:170px;margin:2px 0}
+.avyscale span{flex:1}
+.avypop .chip{display:inline-block;padding:1px 8px;border-radius:4px;font-weight:700;border:.5px solid #555}
 .sdot{display:inline-block;width:9px;height:9px;border-radius:50%;border:.7px solid #222;margin-right:5px;vertical-align:baseline}
 .lgsw{display:inline-block;width:12px;height:12px;border-radius:50%;border:.7px solid #222;margin-right:6px;vertical-align:-2px}
 #tbl tr.sel td:first-child{box-shadow:inset 3px 0 0 #f2b705}
@@ -188,6 +191,7 @@ tbody tr{cursor:pointer}
         <div class="pop" id="sharebox" hidden><label for="shareUrl">Copy this link</label><input id="shareUrl" readonly><button class="btn sm" type="button" id="shareCopy">Copy</button></div>
       </div>
       <div class="tool"><button class="tb" type="button" id="stabMapBtn" aria-pressed="false" aria-label="Map stability (experimental)" title="Color sites by stability (experimental)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M3 13.5c3-1.5 6 1 9-.5s6-2 9-.5M3 9c3-1.5 6 1 9-.5s6-2 9-.5"/><path d="M14 4l-2 5 3 2-2 5" stroke-width="1.6"/></svg></button></div>
+      <div class="tool"><button class="tb" type="button" id="avyBtn" aria-pressed="false" aria-label="Avalanche center forecasts" title="Avalanche center forecasts (avalanche.org)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 20L9 8l4 7 2.5-4 6 9z"/><path d="M12 3.5v2.5M12 9.2v.1" stroke-width="2.2"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="selBtn" aria-pressed="false" aria-label="Select sites: tap sites or drag a box" title="Select sites (tap sites or drag a box)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M13 3h2M3 13v2M8 21H5a2 2 0 0 1-2-2v-1M21 8V5a2 2 0 0 0-2-2h-1"/><path d="M12 12l9 3.5-4 1.5-1.5 4z"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="tableBtn" aria-expanded="false" aria-controls="sheet" aria-label="Table of sites" title="Table of sites"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="refreshBtn" aria-label="Refresh data from NRCS" title="Get the latest readings from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button></div>
@@ -510,6 +514,7 @@ function drawLegend(){
         <div class="lgnd"><i></i>no recent data</div>`}
         ${hasSyn?'<div class="lgnd"><i class="ci"></i>SNOTEL<i class="sq" style="margin-left:10px"></i>Synoptic</div>':''}
         ${hasOther?'<div class="lgnd"><span class="tri">'+TRI_SVG+'</span>no snow depth sensor</div>':''}
+        ${avyOn?`<div class="lgnd" style="margin-top:6px;font-weight:600">Avalanche danger</div><div class="avyscale">${AVY_LEVELS.slice(1).map(([lv,n,c])=>`<span title="${lv} ${n}" style="background:${c}"></span>`).join('')}</div><div class="lgnote"><span>Low</span><span>Extreme</span></div><div class="lgnote" style="display:block;max-width:190px;white-space:normal">Zones: avalanche.org forecasts (A3 &amp; USFS NAC). Grey = no rating.</div>`:''}
       </div>`;
     d.querySelector('.lgtoggle').addEventListener('click',()=>{
       const body=d.querySelector('.lgbody'), now=body.hidden; body.hidden=!now;
@@ -526,6 +531,7 @@ function params(){
   if(!opt.smooth) p.set('smooth','0');
   if(opt.hideZero) p.set('hidezero','1');
   if(opt.color==='stab') p.set('color','stab');
+  if(avyOn) p.set('avy','1');
   if(opt.daily) p.set('daily','1');
   if(!opt.syn) p.set('syn','0');
   if(!opt.nodepth) p.set('nodepth','0');
@@ -663,6 +669,59 @@ function selBarClick(e){
   };
   mapEl.addEventListener('pointerup',end); mapEl.addEventListener('pointercancel',end);
 }
+// ---------- avalanche center forecast zones (avalanche.org public map layer) ----------
+// Loaded straight from avalanche.org in the viewer's browser; drawn under the site markers.
+const AVY_URL='https://api.avalanche.org/v2/public/products/map-layer';
+const AVY_LEVELS=[[0,'No rating','#9aa0a6'],[1,'Low','#50b848'],[2,'Moderate','#fff200'],[3,'Considerable','#f7941e'],[4,'High','#ed1c24'],[5,'Extreme','#231f20']];
+let avyOn=false, avyLayer=null, avyData=null, avyAt=0;
+function avyLevel(p){ const v=Number(p.danger_level??(p.danger&&p.danger.level)); return v>=1&&v<=5?v:0 }
+function avyPopup(p){
+  const lv=avyLevel(p), L=AVY_LEVELS[lv], col=(typeof p.color==='string'&&/^#[0-9a-f]{3,8}$/i.test(p.color))?p.color:L[2];
+  const label=lv?L[1]:(p.off_season?'Off season':'No rating');
+  const link=[p.link,p.forecast_url,p.center_link].find(u=>typeof u==='string'&&/^https:\/\//.test(u));
+  const center=typeof p.center==='string'?p.center:(p.center&&p.center.name)||p.center_id||'';
+  const warn=p.warning&&(p.warning.product||p.warning.type)?`<br><b style="color:#b00">${esc(String(p.warning.product||p.warning.type).replace(/_/g,' '))} in effect</b>`:'';
+  const valid=p.end_date?`<br><span style="color:#5b6670">Valid until ${esc(new Date(p.end_date).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</span>`:'';
+  return `<div class="avypop"><b>${esc(p.name||'Forecast zone')}</b>${p.state?' · '+esc(p.state):''}<br>${esc(center)}<br><span class="chip" style="background:${col};color:${lv>=4?'#fff':'#111'}">${lv?lv+' – ':''}${esc(label)}</span>${warn}${valid}`
+    +(p.travel_advice?`<br><span style="font-size:13px">${esc(String(p.travel_advice).slice(0,300))}</span>`:'')
+    +(link?`<br><a href="${esc(link)}" target="_blank" rel="noopener">Read the full forecast →</a>`:'')+'</div>';
+}
+async function loadAvy(force){
+  if(avyData&&!force&&Date.now()-avyAt<15*60e3) return avyData;
+  const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),20000);
+  try{
+    const r=await fetch(AVY_URL,{signal:ctl.signal});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const j=await r.json();
+    if(!j||!Array.isArray(j.features)) throw new Error('unexpected format');
+    avyData=j; avyAt=Date.now(); return j;
+  } finally{ clearTimeout(timer) }
+}
+function drawAvy(){
+  if(avyLayer){ avyLayer.remove(); avyLayer=null }
+  if(!avyOn||!avyData||!map) return;
+  if(!map.getPane('avy')){ const pn=map.createPane('avy'); pn.style.zIndex=350 }
+  avyLayer=L.geoJSON(avyData,{pane:'avy',attribution:'Avalanche forecasts: <a href="https://avalanche.org" target="_blank" rel="noopener">avalanche.org</a> (A3, USFS NAC)',
+    style:f=>{const p=f.properties||{}, lv=avyLevel(p), col=(typeof p.color==='string'&&/^#[0-9a-f]{3,8}$/i.test(p.color))?p.color:AVY_LEVELS[lv][2];
+      return {color:'#444',weight:1,opacity:.8,fillColor:col,fillOpacity:lv?.38:.18}},
+    onEachFeature:(f,l)=>{ l.bindPopup(avyPopup(f.properties||{}),{maxWidth:280}); l.bindTooltip(`${(f.properties||{}).name||''}: ${AVY_LEVELS[avyLevel(f.properties||{})][1]}`,{sticky:true}) }
+  }).addTo(map);
+}
+async function setAvy(on){
+  avyOn=!!on; $('avyBtn').setAttribute('aria-pressed',String(avyOn)); store.set('avy',avyOn);
+  if(!avyOn){ drawAvy(); drawLegend(); if(DATA) syncUrl(); return }
+  const b=$('avyBtn'); b.classList.add('busy');
+  try{
+    await loadAvy();
+    drawAvy(); drawLegend();
+    const n=avyData.features.length, rated=avyData.features.filter(f=>avyLevel(f.properties||{})).length;
+    toast(`Avalanche forecasts: ${n} zones${rated<n?`, ${rated} with a rating today`:''}. Tap a zone for its forecast.`,'ok',false,4500);
+  }catch(e){
+    avyOn=false; $('avyBtn').setAttribute('aria-pressed','false');
+    toast(`Couldn\u2019t load the avalanche center forecasts from avalanche.org (${e.name==='AbortError'?'no response':e.message||'blocked'}). See avalanche.org directly.`,'err',false,9000);
+  }finally{ b.classList.remove('busy'); if(DATA) syncUrl() }
+}
+$('avyBtn').addEventListener('click',()=>setAvy(!avyOn));
 function flyToSite(t){
   if(!markers.get(t)&&opt.state){opt.state='';$('stateSel').value='';draw()}
   const m=markers.get(t); if(!m) return;
@@ -740,6 +799,7 @@ document.addEventListener('click',e=>{
 });
 window.addEventListener('storage',e=>{if(e.key==='snotel:compare'){drawCmpCtl(); for(const el of document.querySelectorAll('.pc')) fillCmp(el)}});
 window.addEventListener('pageshow',()=>drawCmpCtl());
+{ const q0=new URLSearchParams(location.search); if(q0.get('avy')==='1'||(!q0.has('avy')&&store.get('avy',false))) setAvy(true) }
 drawSelBar();
 drawCmpCtl();
 
