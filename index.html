@@ -174,7 +174,7 @@ tbody tr{cursor:pointer}
         <button class="tb" type="button" data-pop="pFilter" aria-expanded="false" aria-label="Filters" title="Filters"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg><span class="dot" id="filterDot" hidden></span></button>
         <div class="pop" id="pFilter" hidden>
           <label for="colorSel">Color sites by</label>
-          <select id="colorSel"><option value="change">Snow depth change</option><option value="stab">Stability (experimental)</option></select>
+          <select id="colorSel"><option value="change">Snow depth change</option><option value="stab">Instability (experimental)</option></select>
           <label for="stateSel">State</label>
           <select id="stateSel"><option value="">All states</option></select>
           <label class="chk"><input type="checkbox" id="hideZero"> Hide sites with no snow</label>
@@ -190,7 +190,7 @@ tbody tr{cursor:pointer}
         <button class="tb" type="button" id="shareBtn" aria-label="Copy link to this map" title="Copy link to this map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
         <div class="pop" id="sharebox" hidden><label for="shareUrl">Copy this link</label><input id="shareUrl" readonly><button class="btn sm" type="button" id="shareCopy">Copy</button></div>
       </div>
-      <div class="tool"><button class="tb" type="button" id="stabMapBtn" aria-pressed="false" aria-label="Map stability (experimental)" title="Color sites by stability (experimental)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M3 13.5c3-1.5 6 1 9-.5s6-2 9-.5M3 9c3-1.5 6 1 9-.5s6-2 9-.5"/><path d="M14 4l-2 5 3 2-2 5" stroke-width="1.6"/></svg></button></div>
+      <div class="tool"><button class="tb" type="button" id="stabMapBtn" aria-pressed="false" aria-label="Map instability (experimental)" title="Color sites by instability (experimental)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M3 13.5c3-1.5 6 1 9-.5s6-2 9-.5M3 9c3-1.5 6 1 9-.5s6-2 9-.5"/><path d="M14 4l-2 5 3 2-2 5" stroke-width="1.6"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="avyBtn" aria-pressed="false" aria-label="Avalanche center forecasts" title="Avalanche center forecasts (avalanche.org)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 20L9 8l4 7 2.5-4 6 9z"/><path d="M12 3.5v2.5M12 9.2v.1" stroke-width="2.2"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="selBtn" aria-pressed="false" aria-label="Select sites: tap sites or drag a box" title="Select sites (tap sites or drag a box)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M13 3h2M3 13v2M8 21H5a2 2 0 0 1-2-2v-1M21 8V5a2 2 0 0 0-2-2h-1"/><path d="M12 12l9 3.5-4 1.5-1.5 4z"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="tableBtn" aria-expanded="false" aria-controls="sheet" aria-label="Table of sites" title="Table of sites"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></svg></button></div>
@@ -217,7 +217,7 @@ tbody tr{cursor:pointer}
         <th class="n" aria-sort="descending"><button type="button" data-k="ch">Change</button></th>
         <th class="n" aria-sort="none"><button type="button" data-k="now">Depth</button></th>
         <th class="n" aria-sort="none"><button type="button" data-k="e">Elev ft</button></th>
-        <th class="n" aria-sort="none"><button type="button" data-k="sv" title="Experimental weather-based stability score (higher = more stable)">Stab.</button></th>
+        <th class="n" aria-sort="none"><button type="button" data-k="sv" title="Experimental weather-based instability score (higher = more unstable)">Instab.</button></th>
       </tr></thead>
       <tbody id="tbody"></tbody>
     </table>
@@ -255,14 +255,14 @@ function colorOf(chIn){
   }
   return `rgb(${RAMP[RAMP.length-1][1].join(',')})`;
 }
-// Experimental weather-based stability score (0-100, higher = more stable), computed by the data job
+// Experimental weather-based instability score (0-100, higher = more unstable), computed by the data job
 const STAB_COL={stable:'#e6dcf3',some:'#b896de',unstable:'#7a48b6',very:'#3d1569'};
-const STAB_LBL={stable:'Mostly stable',some:'Some concern',unstable:'Unstable signs',very:'Very unstable signs'};
+const STAB_LBL={stable:'Few signs',some:'Some concern',unstable:'Unstable signs',very:'Very unstable signs'};
 const STAB_F={storm:'storm load',rate:'heavy snowfall rate',rain:'rain on snow',wet:'warm spell',nofreeze:'no overnight refreeze',warm:'warming on new snow',facet:'faceted base',pwl:'new load on faceted base'};
 function stabLine(st){
   const b=st.stab; if(!b) return '';
   const f=(b.f||[]).map(k=>STAB_F[k]).filter(Boolean);
-  return `<br>Stability <b>${b.v}</b>/100 · ${esc(STAB_LBL[b.c]||'')}${f.length?`<br><span style="color:#5b6670">${esc(f.join(', '))}</span>`:''} <a href="stability.html" title="How the experimental stability score works" style="font-weight:400">(how?)</a>`;
+  return `<br>Instability <b>${b.v}</b>/100 · ${esc(STAB_LBL[b.c]||'')}${f.length?`<br><span style="color:#5b6670">${esc(f.join(', '))}</span>`:''} <a href="stability.html" title="How the experimental instability score works" style="font-weight:400">(how?)</a>`;
 }
 const rampCss=()=>`linear-gradient(to right, ${RAMP.map(([x,c])=>`rgb(${c.join(',')}) ${((x+RAMP_MAX)/(2*RAMP_MAX)*100).toFixed(1)}%`).join(', ')})`;
 
@@ -405,7 +405,7 @@ function draw(){
       :`<span style="color:#5b6670">No recent reading for this window.</span>`;
     const idLabel=st.src==='syn'?`Synoptic ${esc(st.t.split(':')[0])}`:`SNOTEL ${esc(st.t)}`;
     m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${idLabel}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br>${body}${stabLine(st)}<br><a href="${esc(plotLink(st))}">Plot this site →</a><div class="pc" data-t="${esc(st.t)}"></div>`);
-    m.bindTooltip(opt.color==='stab'?`${st.n}${st.stab?': stability '+st.stab.v:''}`:`${st.n}${c?': '+fmtCh(c.ch):''}`,{direction:'top',offset:[0,-6]});
+    m.bindTooltip(opt.color==='stab'?`${st.n}${st.stab?': instability '+st.stab.v:''}`:`${st.n}${c?': '+fmtCh(c.ch):''}`,{direction:'top',offset:[0,-6]});
     m.on('click',()=>{ if(selMode){ m.closePopup(); toggleSel(st.t) } });
     m.addTo(layer); markers.set(st.t,m);
   }
@@ -463,7 +463,7 @@ function drawTable(){
 }
 $('tbl').querySelector('thead').addEventListener('click',e=>{
   const b=e.target.closest('button[data-k]'); if(!b) return;
-  if(tsort.k===b.dataset.k) tsort.dir=-tsort.dir; else {tsort.k=b.dataset.k; tsort.dir=b.dataset.k==='n'||b.dataset.k==='sv'?1:-1}   // stability: least stable first
+  if(tsort.k===b.dataset.k) tsort.dir=-tsort.dir; else {tsort.k=b.dataset.k; tsort.dir=b.dataset.k==='n'?1:-1}   // instability: most unstable first
   drawTable();
 });
 $('tState').addEventListener('change',()=>{tState=$('tState').value; drawTable()});
@@ -484,7 +484,7 @@ new ResizeObserver(()=>{headerHeight(); if(map) map.invalidateSize()}).observe(d
 
 function drawStatus(){
   // Small print: the change being mapped, plus only the settings that differ from the defaults
-  const bits=[opt.color==='stab'?'<b>Stability (experimental)</b>':`<b>${opt.hours}-hr change in snow depth (${opt.units==='cm'?'cm':'in'})</b>`];
+  const bits=[opt.color==='stab'?'<b>Instability (experimental)</b>':`<b>${opt.hours}-hr change in snow depth (${opt.units==='cm'?'cm':'in'})</b>`];
   if(opt.state) bits.push(esc(opt.state));
   if(opt.hideZero) bits.push('snow sites only');
   if(!opt.syn) bits.push('SNOTEL only');
@@ -504,7 +504,7 @@ function drawLegend(){
     const open=store.get('legendOpen',true), u=opt.units, k=u==='cm'?2.54:1, hasSyn=opt.syn&&!!(DATA&&DATA.stations.some(x=>x.src==='syn')), hasOther=opt.nodepth&&!opt.hideZero&&!!(DATA&&(DATA.other||[]).length);
     const ticks=[-12,-6,0,6,12].map(v=>{const n=Math.round(v*k);return `<span style="left:${(v+RAMP_MAX)/(2*RAMP_MAX)*100}%">${n>0?'+'+n:n<0?'−'+Math.abs(n):'0'}</span>`}).join('');
     const stabMode=opt.color==='stab';
-    d.innerHTML=`<button type="button" class="lgtoggle" aria-expanded="${open}"><span>${stabMode?'Stability (experimental)':`${opt.hours}-hr change (${u})`}</span><span class="chev" aria-hidden="true">▾</span></button>
+    d.innerHTML=`<button type="button" class="lgtoggle" aria-expanded="${open}"><span>${stabMode?'Instability (experimental)':`${opt.hours}-hr change (${u})`}</span><span class="chev" aria-hidden="true">▾</span></button>
       <div class="lgbody"${open?'':' hidden'}>
         ${stabMode?['stable','some','unstable','very'].map(k=>`<div class="lgnd"><span class="lgsw" style="background:${STAB_COL[k]}"></span>${STAB_LBL[k]}</div>`).join('')
           +'<div class="lgnd"><i></i>no score</div><div class="lgnote" style="display:block;max-width:190px;white-space:normal">Weather signals only, not an avalanche forecast. <a href="stability.html">How it works</a></div>'
@@ -580,7 +580,7 @@ function setColorMode(m){
   if(typeof drawStatus==='function') drawStatus();
 }
 $('colorSel').addEventListener('change',()=>setColorMode($('colorSel').value));
-$('stabMapBtn').addEventListener('click',()=>{ setColorMode(opt.color==='stab'?'change':'stab'); toast(opt.color==='stab'?'Showing stability (experimental, not an avalanche forecast).':'Showing snow depth change.','ok') });
+$('stabMapBtn').addEventListener('click',()=>{ setColorMode(opt.color==='stab'?'change':'stab'); toast(opt.color==='stab'?'Showing instability (experimental, not an avalanche forecast).':'Showing snow depth change.','ok') });
 $('showSyn').addEventListener('change',()=>{opt.syn=$('showSyn').checked;$('showDaily').disabled=!opt.syn;draw()});
 $('shareBtn').addEventListener('click',share);
 $('shareCopy').addEventListener('click',copyShare);

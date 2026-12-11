@@ -2,7 +2,8 @@
 
 Uses only hourly snow depth, SWE (when measured) and air temperature, the way an avalanche
 forecaster reads a weather-station plot. It looks for the meteorological "red flags" that the
-avalanche literature links to instability, and turns them into a 0-100 score (higher = more stable):
+avalanche literature links to instability, and turns them into a 0-100 instability score (0 = no
+warning signs, counting up as red flags add up):
 
   * new-snow load: 24-h new snow >= ~30 cm, or >= ~25 mm (1 in) SWE, is the classic critical
     amount (Avalanche Canada "critical loading"; avalanche.org loading; Schweizer et al. 2003 found
@@ -33,8 +34,9 @@ def _r(x):
     """Round half up (matches JavaScript Math.round)."""
     return int(math.floor(x + 0.5))
 
-CATS = [(80, "stable", "Mostly stable"), (60, "some", "Some concern"),
-        (40, "unstable", "Unstable signs"), (0, "very", "Very unstable signs")]
+# Instability categories (upper bound inclusive)
+CATS = [(20, "stable", "Few signs"), (40, "some", "Some concern"),
+        (60, "unstable", "Unstable signs"), (100, "very", "Very unstable signs")]
 
 
 def _median5(x):
@@ -70,8 +72,8 @@ def _decay(age):
 
 
 def category(score):
-    for lo, code, label in CATS:
-        if score >= lo:
+    for hi, code, label in CATS:
+        if score <= hi:
             return code, label
     return CATS[-1][1], CATS[-1][2]
 
@@ -173,7 +175,7 @@ def analyze(d_in, w_in, a_f, latest_only=False):
             continue
         f, _ = factors(i)
         pts = min(10.0, sum(v[0] if isinstance(v, tuple) else v for v in f.values()))
-        score[i] = _r(max(0.0, 100 - 15 * pts))
+        score[i] = _r(min(100.0, 15 * pts))
 
     # Events for annotating the plot: runs of flagged hours (gaps <= 3 h merged)
     flags = {

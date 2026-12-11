@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How the stability score works · SNOTEL Snow Plotter</title>
+<title>How the instability score works · SNOTEL Snow Plotter</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -34,12 +34,12 @@ td.n{white-space:nowrap;text-align:right}
 <body>
 <div class="wrap">
   <nav><a href="./">Map</a><a href="plot.html">Plots</a></nav>
-  <h1>How the stability score works</h1>
-  <p>Each SNOTEL or Synoptic site with hourly snow depth gets an experimental <b>stability score from 0 to 100</b> (higher is more stable). It reads the station's snow depth, snow water equivalent (SWE) and air temperature the way an avalanche forecaster reads a weather plot, looking for the weather "red flags" that the avalanche literature links to unstable snow.</p>
+  <h1>How the instability score works</h1>
+  <p>Each SNOTEL or Synoptic site with hourly snow depth gets an experimental <b>instability score from 0 to 100</b>: 0 means no weather warning signs, and it counts up as red flags add up. It reads the station's snow depth, snow water equivalent (SWE) and air temperature the way an avalanche forecaster reads a weather plot, looking for the weather "red flags" that the avalanche literature links to unstable snow.</p>
   <div class="warn"><b>Not an avalanche forecast.</b> A single weather station can't see wind loading, slope angle, aspect, or the layers buried in the snowpack, and those control most avalanches. Use this to see what the weather has been doing to the snow, then check your local avalanche center at <a href="https://avalanche.org" target="_blank" rel="noopener">avalanche.org</a> before going into avalanche terrain.</div>
 
   <h2>The signals</h2>
-  <p>The index works on the last 31 days of hourly data, after smoothing depth and SWE with a 5-hour running median to remove sensor jitter. Each signal adds instability points; the score is 100 − 15 × points (points capped at 10).</p>
+  <p>The index works on the last 31 days of hourly data, after smoothing depth and SWE with a 5-hour running median to remove sensor jitter. Each signal adds points; the score is 15 × points, capped at 100.</p>
   <table>
     <thead><tr><th>Signal</th><th>What it looks for</th><th class="n">Points</th><th>Why</th></tr></thead>
     <tbody>
@@ -58,10 +58,10 @@ td.n{white-space:nowrap;text-align:right}
   <h2>Score categories</h2>
   <table>
     <tbody>
-      <tr><td><span class="sw" style="background:#e6dcf3"></span>80 – 100</td><td><b>Mostly stable</b>: no or minor red flags in the last few days.</td></tr>
-      <tr><td><span class="sw" style="background:#b896de"></span>60 – 79</td><td><b>Some concern</b>: one moderate signal, such as 20–30 cm of new snow, a warm night or a faceted base with a small load.</td></tr>
-      <tr><td><span class="sw" style="background:#7a48b6"></span>40 – 59</td><td><b>Unstable signs</b>: a critical load (about 30 cm or 25 mm of water in 24 h), rain on snow, or a warm spell without refreeze.</td></tr>
-      <tr><td><span class="sw" style="background:#3d1569"></span>0 – 39</td><td><b>Very unstable signs</b>: several red flags at once, such as a big storm at a heavy rate, rain on new snow, or a load on a faceted base.</td></tr>
+      <tr><td><span class="sw" style="background:#e6dcf3"></span>0 – 20</td><td><b>Few signs</b>: no or minor red flags in the last few days.</td></tr>
+      <tr><td><span class="sw" style="background:#b896de"></span>21 – 40</td><td><b>Some concern</b>: one moderate signal, such as 20–30 cm of new snow, a warm night or a faceted base with a small load.</td></tr>
+      <tr><td><span class="sw" style="background:#7a48b6"></span>41 – 60</td><td><b>Unstable signs</b>: a critical load (about 30 cm or 25 mm of water in 24 h), rain on snow, or a warm spell without refreeze.</td></tr>
+      <tr><td><span class="sw" style="background:#3d1569"></span>61 – 100</td><td><b>Very unstable signs</b>: several red flags at once, such as a big storm at a heavy rate, rain on new snow, or a load on a faceted base.</td></tr>
     </tbody>
   </table>
   <p class="mute">These words are deliberately different from the North American Avalanche Danger Scale (Low, Moderate, Considerable, High, Extreme) so the two aren't confused. A site needs at least 10 cm of snow and a reading in the last 7 hours to get a score.</p>
