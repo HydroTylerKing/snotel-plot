@@ -11,8 +11,10 @@ checked on the third. See stability.html for the results.
   big24     >= 30 cm of new snow in 24 h, within the last 48 h
   rate      precipitation >= 1 mm of water an hour (3-h average) in the last 12 h
   gain7     snow depth up >= 20 cm in 7 days
-  facet     faceting weather (gradient > 10 degC/m over a pack < 150 cm) on >= 5 of the last 30 days
-  facetload >= 25 cm of new snow in 72 h on a base with faceting weather on >= 10 of the last 30 days
+  facet     facet-forming conditions (gradient > 10 degC/m over a pack < 150 cm) on >= 5 of the last 30 days
+  facetload >= 25 cm of new snow in 72 h after facet-forming conditions on >= 10 of the last 30 days
+
+The facet flags describe weather favorable for faceting; a station can't show whether facets formed.
 
 Counts line up with forecast danger as: 0-2 flags most often Moderate, 3-5 Considerable, 6-7 High.
 Rain on snow, melt and no-refreeze are still detected for the plot notes but are not counted: in the

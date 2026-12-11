@@ -240,7 +240,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
   </details>
 
 
-  <details class="foot about" id="aboutPlot"><summary>About this data</summary><p>Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. The site keeps 31 days of hourly and 400 days of daily data. Times are station local standard time; in a comparison, sites in other time zones are shifted to the first site’s standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. Time slider: drag across the chart to read the values at that time; with Δ on, the readout gives the change from that time to the latest reading. Wind: the V points downwind (a north wind points down); crowded points are averaged and the window is shown on the panel. Quality check: a depth reading that jumps 3 in or more (SWE 0.3 in) and comes straight back is marked suspect, and a site’s repeated maximum value is treated as a “no data” code and removed. Red flags (experimental): how many of 7 weather red flags in the depth, SWE and temperature record are up (new snow, water load, a big storm, heavy precipitation rate, fast snowpack growth, a faceted base, new load on it), tuned against three winters of avalanche center forecasts; it is not an avalanche forecast. <a href="info.html#red-flags">How it works</a>. Favorites, the comparison list and these settings are saved in this browser.</p><p><a href="info.html">All data sources, methods and references →</a></p></details>
+  <details class="foot about" id="aboutPlot"><summary>About this data</summary><p>Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. The site keeps 31 days of hourly and 400 days of daily data. Times are station local standard time; in a comparison, sites in other time zones are shifted to the first site’s standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. Time slider: drag across the chart to read the values at that time; with Δ on, the readout gives the change from that time to the latest reading. Wind: the V points downwind (a north wind points down); crowded points are averaged and the window is shown on the panel. Quality check: a depth reading that jumps 3 in or more (SWE 0.3 in) and comes straight back is marked suspect, and a site’s repeated maximum value is treated as a “no data” code and removed. Red flags (experimental): how many of 7 weather red flags in the depth, SWE and temperature record are up (new snow, water load, a big storm, heavy precipitation rate, fast snowpack growth, facet-forming conditions, new load after them), tuned against three winters of avalanche center forecasts; it is not an avalanche forecast. <a href="info.html#red-flags">How it works</a>. Favorites, the comparison list and these settings are saved in this browser.</p><p><a href="info.html">All data sources, methods and references →</a></p></details>
 </div>
 <script>
 {
@@ -852,10 +852,10 @@ function shiftStab(st,sh){
   return {...st, byT, latestT:st.latestT!=null?st.latestT+sh:null, events:st.events.map(e=>({...e,t0:e.t0+sh,t1:e.t1+sh}))};
 }
 const STAB_COL={stable:'#e6dcf3',some:'#b896de',unstable:'#7a48b6',very:'#3d1569'};
-const EV_STYLE={storm:['#2f7ed8','Storm'],rate:['#0b3c8c','Rate'],rain:['#0f9d8f','Rain'],wet:['#e3a008','Melt'],facet:['#8b5cf6','Facets'],settle:['#3fa34d','Settle']};
+const EV_STYLE={storm:['#2f7ed8','Storm'],rate:['#0b3c8c','Rate'],rain:['#0f9d8f','Rain'],wet:['#e3a008','Melt'],facet:['#8b5cf6','Facet wx'],settle:['#3fa34d','Settle']};
 function stabUnits(cm){ return state.units==='met'?`${Math.round(cm)} cm`:`${(cm/2.54).toFixed(cm>=25?0:1)} in` }
 function sweUnits(mm){ return state.units==='met'?`${Math.round(mm)} mm`:`${(mm/25.4).toFixed(1)} in` }
-const STAB_SHORT={new72:'10 cm new in 72 h',water72:'15 mm water in 72 h',big24:'30 cm in 24 h',rate:'heavy precipitation rate',gain7:'depth up 20 cm in 7 days',facet:'faceted base',facetload:'load on faceted base'};
+const STAB_SHORT={new72:'10 cm new in 72 h',water72:'15 mm water in 72 h',big24:'30 cm in 24 h',rate:'heavy precipitation rate',gain7:'depth up 20 cm in 7 days',facet:'facet-forming conditions',facetload:'load after facet-forming conditions'};
 function stabFactorText(k,L){
   switch(k){
     case 'new72': return `New snow: ${stabUnits(L.hn||0)} in the last 72 h (flag at 10 cm / 4 in). Recent snow hasn\u2019t had time to bond to the old surface.`;
@@ -863,8 +863,8 @@ function stabFactorText(k,L){
     case 'big24': return `Big storm: ${stabUnits(L.big||30)} in 24 h within the last 2 days (flag at 30 cm / 12 in), the classic critical amount for natural avalanches.`;
     case 'rate': return 'Heavy precipitation rate: at least 1 mm of water an hour in the last 12 h. Loading is outpacing the settlement that strengthens new snow.';
     case 'gain7': return `Fast-growing snowpack: depth up ${stabUnits(L.g7||20)} in 7 days (flag at 20 cm / 8 in). A week of loading builds slabs.`;
-    case 'facet': return `Faceted base: faceting weather on ${L.fd} of the last 30 days (flag at 5). Cold air over a shallow pack grows weak, sugary grains that can persist for weeks.`;
-    case 'facetload': return 'New load on a faceted base: 25 cm or more in 72 h on a base with 10 or more faceting days, the classic setup for persistent slab avalanches.';
+    case 'facet': return `Facet-forming conditions: cold air over a shallow snowpack (a temperature gradient above 10 \u00b0C/m) on ${L.fd} of the last 30 days (flag at 5). These conditions favor weak, sugary faceted grains that can persist for weeks; whether facets actually formed can\u2019t be seen from the station.`;
+    case 'facetload': return 'New load after facet-forming conditions: 25 cm or more of new snow in 72 h after 10 or more days of facet-forming conditions, the classic setup for persistent slab avalanches if a weak layer did form.';
   }
   return '';
 }
@@ -874,7 +874,7 @@ function stabEventText(e){
     case 'rate': return 'Heavy snowfall rate: rapid loading leaves little time for the new snow to strengthen.';
     case 'rain': return 'Rain on snow: added weight and water weaken the surface layers; most unstable in the first hours.';
     case 'wet': return 'Warm with little or no refreeze: meltwater soaking in; wet loose and wet slab avalanches become possible.';
-    case 'facet': return 'Faceting: cold air over shallow snow is turning grains into weak facets that can persist and be buried.';
+    case 'facet': return 'Facet-forming conditions: cold air over shallow snow favors weak faceted grains that can persist and be buried.';
     case 'settle': return 'Settling in cold weather: the snowpack is compacting and gaining strength.';
   }
   return '';
@@ -900,7 +900,7 @@ function drawStabBox(xa,xb){
   const st=state.stab;
   if(!st||!st.latest){ box.hidden=false; box.innerHTML='<b>Red flags</b>: no count for this site right now (it needs recent hourly snow depth of at least 10 cm).'+stabCaveat(); return }
   const L=st.latest, c=stabCat(L.v);
-  const fac=L.f.length?`<ul>${L.f.map(k=>`<li>${stabFactorText(k,L)}</li>`).join('')}</ul>`:'<p style="margin:6px 0 0">None of the 7 red flags is up: no recent load, heavy precipitation, fast snowpack growth or faceted base.</p>';
+  const fac=L.f.length?`<ul>${L.f.map(k=>`<li>${stabFactorText(k,L)}</li>`).join('')}</ul>`:'<p style="margin:6px 0 0">None of the 7 red flags is up: no recent load, heavy precipitation, fast snowpack growth or facet-forming conditions.</p>';
   const evs=st.events.filter(e=>e.t1>=xa&&e.t0<=xb).sort((a,b)=>a.t0-b.t0);
   const evH=evs.length?`<details${evs.length<=6?' open':''}><summary>What the weather suggests the snowpack did (${evs.length})</summary><ol>${evs.map(e=>`<li class="ev"><i style="background:${EV_STYLE[e.k][0]}"></i><span class="when">${esc(fmtSpan(e.t0,e.t1))}</span><br>${stabEventText(e)}</li>`).join('')}</ol></details>`:'';
   box.hidden=false;
