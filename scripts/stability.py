@@ -1,27 +1,23 @@
-"""Experimental weather-based snowpack stability index for one site.
+"""Experimental weather-based instability for one site: a count of avalanche red flags.
 
-Uses only hourly snow depth, SWE (when measured) and air temperature, the way an avalanche
-forecaster reads a weather-station plot. It looks for the meteorological "red flags" that the
-avalanche literature links to instability, and turns them into a 0-100 instability score (0 = no
-warning signs, counting up as red flags add up):
+Uses only hourly snow depth, SWE (when measured) and air temperature. Each red flag is a yes/no test
+on the record; the site's instability is how many are up (0-7). The flags and their thresholds were
+chosen and tuned against three winters (2023-24 to 2025-26) of avalanche center forecasts from the
+avalanche.org map layer, paired with 144 SNOTEL sites: they were fitted on the first two winters and
+checked on the third. See stability.html for the results.
 
-  * new-snow load: 24-h new snow >= ~30 cm, or >= ~25 mm (1 in) SWE, is the classic critical
-    amount (Avalanche Canada "critical loading"; avalanche.org loading; Schweizer et al. 2003 found
-    1-3 d totals of 30-50 cm raise avalanche probability sharply). Load counts less as it ages,
-    because storm snow settles and gains strength within a day or two.
-  * loading rate: >= 2.5 cm/h of snow or >= 2.5 mm/h of water (Atwater/LaChapelle at Alta;
-    avalanche.org snowfall rates).
-  * rain on snow: SWE rising with no depth gain while the air is above freezing; avalanche
-    activity often starts within hours of rain beginning (Conway & Raymond 1993).
-  * warming / melt: 3-day sum of positive air temperature (Baggi & Schweizer 2009; Peitzsch et
-    al. 2012) and nights that stay above freezing (no refreeze).
-  * rapid warming on recent snow (Schweizer & Jamieson 2010 discuss the evidence).
-  * faceting: (0 degC - air temperature) / snow depth > 10 degC/m over a shallow pack grows weak
-    faceted grains (Colbeck 1982; McClung & Schaerer); later loading of that base is the classic
-    persistent-slab setup (Marienthal et al. 2015).
+  new72     >= 10 cm of new snow in 72 h
+  water72   >= 15 mm of water gained in 72 h (with at least 5 cm of new snow)
+  big24     >= 30 cm of new snow in 24 h, within the last 48 h
+  rate      precipitation >= 1 mm of water an hour (3-h average) in the last 12 h
+  gain7     snow depth up >= 20 cm in 7 days
+  facet     faceting weather (gradient > 10 degC/m over a pack < 150 cm) on >= 5 of the last 30 days
+  facetload >= 25 cm of new snow in 72 h on a base with faceting weather on >= 10 of the last 30 days
 
-A point station cannot see wind loading, aspect, terrain or the layers in the snowpack, so this is
-an indicator of weather that tends to make snow unstable, not an avalanche forecast.
+Counts line up with forecast danger as: 0-2 flags most often Moderate, 3-5 Considerable, 6-7 High.
+Rain on snow, melt and no-refreeze are still detected for the plot notes but are not counted: in the
+test they were no better than chance against the forecasts. A point station cannot see wind loading,
+aspect, terrain or buried layers, so this is not an avalanche forecast.
 
 The same rules are implemented in JavaScript in plot.html (stabilityOf); keep the two in step.
 """
@@ -34,9 +30,11 @@ def _r(x):
     """Round half up (matches JavaScript Math.round)."""
     return int(math.floor(x + 0.5))
 
-# Instability categories (upper bound inclusive)
-CATS = [(20, "stable", "Few signs"), (40, "some", "Some concern"),
-        (60, "unstable", "Unstable signs"), (100, "very", "Very unstable signs")]
+FLAGS = ["new72", "water72", "big24", "rate", "gain7", "facet", "facetload"]
+# Count bands (upper bound inclusive) and the forecast danger most often issued at that count
+CATS = [(0, "stable", "No red flags"), (2, "some", "1-2 red flags"),
+        (5, "unstable", "3-5 red flags"), (7, "very", "6-7 red flags")]
+TYPICAL = {0: "Moderate", 1: "Moderate", 2: "Moderate", 3: "Considerable", 4: "Considerable", 5: "Considerable", 6: "High", 7: "High"}
 
 
 def _median5(x):
@@ -136,46 +134,34 @@ def analyze(d_in, w_in, a_f, latest_only=False):
     for i in range(n):
         pf[i + 1] = pf[i] + (1 if facet[i] else 0)
 
-    def factors(i):
-        f = {}
-        storm = 0.0; peak = None
-        for j in range(max(0, i - 72), i + 1):
-            L = max(_depth_pts(hn24[j]), _swe_pts(ds24[j]) if (hn24[j] or 0) >= 5 else 0)
-            if L:
-                v = L * _decay(i - j)
-                if v > storm:
-                    storm, peak = v, j
-        if storm:
-            f["storm"] = (storm, peak)
-        if any(rate[max(0, i - 6): i + 1]):
-            f["rate"] = 1.0
-        if any(rain[max(0, i - 24): i + 1]):
-            f["rain"] = 3.0
-        elif any(rain[max(0, i - 48): i + 1]):
-            f["rain"] = 1.5
-        if hs[i] is not None and hs[i] >= 20:
-            if pdd3[i] is not None and pdd3[i] >= 6:
-                f["wet"] = 2.0
-            elif pdd3[i] is not None and pdd3[i] >= 3:
-                f["wet"] = 1.0
-            if tmin24[i] is not None and tmin24[i] > 0:
-                f["nofreeze"] = 1.5
-        if (hn72[i] or 0) >= 15 and ((tmax24[i] is not None and tmax24[i] >= 0) or (rise24[i] or 0) >= 8):
-            f["warm"] = 1.0
+    def redflags(i):
+        """The red flags up at hour i, in FLAGS order, plus details for the notes."""
+        g = lambda x: x if x is not None else 0
+        hn24max48 = max(g(hn24[j]) for j in range(max(0, i - 48), i + 1))
+        srate12 = 0.0
+        for j in range(max(3, i - 12), i + 1):
+            if swe[j] is not None and swe[j - 3] is not None:
+                srate12 = max(srate12, (swe[j] - swe[j - 3]) / 3)
+        gain7 = hs[i] - hs[i - 168] if i >= 168 and hs[i] is not None and hs[i - 168] is not None else None
         fdays = (pf[i + 1] - pf[max(0, i - 720)]) / 24
-        if fdays >= 5:
-            f["facet"] = 1.0
-            if (hn72[i] or 0) >= 25 or ((ds72[i] or 0) >= 20 and (hn72[i] or 0) >= 5) or any(rain[max(0, i - 48): i + 1]):
-                f["pwl"] = 1.0
-        return f, fdays
+        up = {
+            "new72": g(hn72[i]) >= 10,
+            "water72": g(ds72[i]) >= 15 and g(hn72[i]) >= 5,
+            "big24": hn24max48 >= 30,
+            "rate": srate12 >= 1,
+            "gain7": gain7 is not None and gain7 >= 20,
+            "facet": fdays >= 5,
+            "facetload": fdays >= 10 and g(hn72[i]) >= 25,
+        }
+        det = {"hn72": g(hn72[i]), "ds72": g(ds72[i]), "hn24max48": hn24max48, "srate12": srate12,
+               "gain7": gain7, "fdays": fdays}
+        return [k for k in FLAGS if up[k]], det
 
     score = [None] * n
     for i in range(max(start, 0 if not latest_only else n - 8), n):
         if hs[i] is None or hs[i] < 10:
             continue
-        f, _ = factors(i)
-        pts = min(10.0, sum(v[0] if isinstance(v, tuple) else v for v in f.values()))
-        score[i] = _r(min(100.0, 15 * pts))
+        score[i] = len(redflags(i)[0])
 
     # Events for annotating the plot: runs of flagged hours (gaps <= 3 h merged)
     flags = {
@@ -214,15 +200,15 @@ def analyze(d_in, w_in, a_f, latest_only=False):
     latest = None
     last = max((i for i in range(n) if score[i] is not None), default=None)
     if last is not None and last >= n - 7:
-        f, fdays = factors(last)
+        up, det = redflags(last)
         code, _ = category(score[last])
-        info = {"v": score[last], "c": code, "f": sorted(f, key=lambda k: -(f[k][0] if isinstance(f[k], tuple) else f[k]))}
-        if "storm" in f:
-            info["hn"] = _r(hn24[f["storm"][1]] or 0)
-            if ds24[f["storm"][1]] is not None:
-                info["swe"] = _r(ds24[f["storm"][1]])
-            info["age"] = last - f["storm"][1]
-        if fdays:
-            info["fd"] = math.floor(fdays * 10 + 0.5) / 10
+        info = {"v": score[last], "c": code, "f": up,
+                "hn": _r(det["hn72"]), "fd": _r(det["fdays"])}
+        if swe[last] is not None:
+            info["swe"] = _r(det["ds72"])
+        if "big24" in up:
+            info["big"] = _r(det["hn24max48"])
+        if det["gain7"] is not None:
+            info["g7"] = _r(det["gain7"])
         latest = info
     return {"score": score, "events": events, "latest": latest}

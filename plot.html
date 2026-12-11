@@ -161,7 +161,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
   <nav><a href="./" data-stamp>Map</a><a href="plot.html" aria-current="page" data-stamp>Plots</a></nav>
 
   <div class="chart" id="chartCard">
-    <div class="chead"><div class="ctitle" id="ctitle"></div><span class="cbtns"><button class="clip" type="button" id="sliderBtn" aria-pressed="true" aria-label="Time slider" title="Time slider: dashed line and change readout"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2.5M12 9v2.5M12 15v2.5M12 21v0"/><path d="M7 9l-3 3 3 3M17 9l3 3-3 3"/></svg></button><button class="clip" type="button" id="deltaBtn" aria-pressed="false" aria-label="Show change from the slider time to the latest reading" title="Δ: change from the slider time to the latest reading"><span aria-hidden="true" style="font:700 19px/1 'Public Sans',system-ui,sans-serif">Δ</span></button><button class="clip" type="button" id="stabBtn" aria-pressed="true" aria-label="Instability index and snowpack notes (experimental)" title="Instability index and snowpack notes (experimental)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M3 13.5c3-1.5 6 1 9-.5s6-2 9-.5M3 9c3-1.5 6 1 9-.5s6-2 9-.5"/><path d="M14 4l-2 5 3 2-2 5" stroke-width="1.6"/></svg></button><button class="clip" type="button" id="cmpBtn" aria-pressed="false" aria-label="Compare sites" title="Compare up to 5 sites"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16l5-6 4 4 4-7 5 5"/><path d="M3 20l5-3 4 1 4-3 5 1" opacity=".55"/></svg></button><span class="dtool"><button class="clip" type="button" id="daysBtn" aria-expanded="false" aria-controls="daysPop" aria-label="Days back to plot" title="Days back to plot"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></button><div class="dpop" id="daysPop" hidden><label for="daysIn">Days back to plot</label><div class="drow"><input id="daysIn" type="number" min="1" max="400" step="1" inputmode="numeric"><button class="btn sm" type="button" id="daysGo">Show</button></div><div class="quick" id="daysQuick"><button type="button" data-d="1">1</button><button type="button" data-d="3">3</button><button type="button" data-d="7">7</button><button type="button" data-d="14">14</button><button type="button" data-d="30">30</button><button type="button" data-d="wy">Water yr</button></div></div></span><button class="clip" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Units: inches (tap for cm)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="8" width="21" height="8" rx="1.5"/><path d="M5.5 8v3M9.5 8v4.5M13.5 8v3M17.5 8v4.5"/></svg></button><button class="clip" type="button" id="refreshBtn" aria-label="Refresh this station from NRCS" title="Get the latest readings for this station from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button class="clip" type="button" id="dlBtn" aria-label="Download data as CSV" title="Download data as CSV (with source header)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></button><button class="clip" type="button" id="copyFig" aria-label="Copy plot as an image" title="Copy plot (with dashed line and stats)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button class="clip" type="button" id="shareBtn" aria-label="Copy link to this view" title="Copy link to this view"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button></span></div>
+    <div class="chead"><div class="ctitle" id="ctitle"></div><span class="cbtns"><button class="clip" type="button" id="sliderBtn" aria-pressed="true" aria-label="Time slider" title="Time slider: dashed line and change readout"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2.5M12 9v2.5M12 15v2.5M12 21v0"/><path d="M7 9l-3 3 3 3M17 9l3 3-3 3"/></svg></button><button class="clip" type="button" id="deltaBtn" aria-pressed="false" aria-label="Show change from the slider time to the latest reading" title="Δ: change from the slider time to the latest reading"><span aria-hidden="true" style="font:700 19px/1 'Public Sans',system-ui,sans-serif">Δ</span></button><button class="clip" type="button" id="stabBtn" aria-pressed="true" aria-label="Red flags and snowpack notes (experimental)" title="Red flags and snowpack notes (experimental)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M3 13.5c3-1.5 6 1 9-.5s6-2 9-.5M3 9c3-1.5 6 1 9-.5s6-2 9-.5"/><path d="M14 4l-2 5 3 2-2 5" stroke-width="1.6"/></svg></button><button class="clip" type="button" id="cmpBtn" aria-pressed="false" aria-label="Compare sites" title="Compare up to 5 sites"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16l5-6 4 4 4-7 5 5"/><path d="M3 20l5-3 4 1 4-3 5 1" opacity=".55"/></svg></button><span class="dtool"><button class="clip" type="button" id="daysBtn" aria-expanded="false" aria-controls="daysPop" aria-label="Days back to plot" title="Days back to plot"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></button><div class="dpop" id="daysPop" hidden><label for="daysIn">Days back to plot</label><div class="drow"><input id="daysIn" type="number" min="1" max="400" step="1" inputmode="numeric"><button class="btn sm" type="button" id="daysGo">Show</button></div><div class="quick" id="daysQuick"><button type="button" data-d="1">1</button><button type="button" data-d="3">3</button><button type="button" data-d="7">7</button><button type="button" data-d="14">14</button><button type="button" data-d="30">30</button><button type="button" data-d="wy">Water yr</button></div></div></span><button class="clip" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Units: inches (tap for cm)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="8" width="21" height="8" rx="1.5"/><path d="M5.5 8v3M9.5 8v4.5M13.5 8v3M17.5 8v4.5"/></svg></button><button class="clip" type="button" id="refreshBtn" aria-label="Refresh this station from NRCS" title="Get the latest readings for this station from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button class="clip" type="button" id="dlBtn" aria-label="Download data as CSV" title="Download data as CSV (with source header)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></button><button class="clip" type="button" id="copyFig" aria-label="Copy plot as an image" title="Copy plot (with dashed line and stats)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button class="clip" type="button" id="shareBtn" aria-label="Copy link to this view" title="Copy link to this view"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button></span></div>
     <div class="cbar" id="cbar"></div><datalist id="stList"></datalist>
     <div class="msg" id="liveMsg" aria-live="polite"></div>
     <div class="cmeta" id="cmeta"></div>
@@ -232,7 +232,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
   </details>
 
 
-  <p class="foot">Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. The site keeps 31 days of hourly and 400 days of daily data. Times are station local standard time; in a comparison, sites in other time zones are shifted to the first site’s standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. Time slider: drag across the chart to read the values at that time; with Δ on, the readout gives the change from that time to the latest reading. Wind: the V points downwind (a north wind points down); crowded points are averaged and the window is shown on the panel. Quality check: a depth reading that jumps 3 in or more (SWE 0.3 in) and comes straight back is marked suspect, and a site’s repeated maximum value is treated as a “no data” code and removed. Instability (experimental): a 0–100 score (higher = more unstable) from weather red flags in the depth, SWE and temperature record (new-snow load, loading rate, rain on snow, melt, faceting); it is not an avalanche forecast. <a href="stability.html">How it works</a>. Favorites, the comparison list and these settings are saved in this browser.</p>
+  <p class="foot">Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. The site keeps 31 days of hourly and 400 days of daily data. Times are station local standard time; in a comparison, sites in other time zones are shifted to the first site’s standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. Time slider: drag across the chart to read the values at that time; with Δ on, the readout gives the change from that time to the latest reading. Wind: the V points downwind (a north wind points down); crowded points are averaged and the window is shown on the panel. Quality check: a depth reading that jumps 3 in or more (SWE 0.3 in) and comes straight back is marked suspect, and a site’s repeated maximum value is treated as a “no data” code and removed. Red flags (experimental): how many of 7 weather red flags in the depth, SWE and temperature record are up (new snow, water load, a big storm, heavy precipitation rate, fast snowpack growth, a faceted base, new load on it), tuned against three winters of avalanche center forecasts; it is not an avalanche forecast. <a href="stability.html">How it works</a>. Favorites, the comparison list and these settings are saved in this browser.</p>
 </div>
 <script>
 {
@@ -725,12 +725,15 @@ function derivedOf(src){
   });
 }
 
-// ---------- experimental weather-based stability index (same rules as scripts/stability.py) ----------
-// Reads hourly snow depth, SWE and air temperature for the meteorological "red flags" linked to
-// avalanche instability: new-snow load, loading rate, rain on snow, melt without refreeze, warming
-// on new snow, and faceting over a shallow pack (and new load on it). See stability.html.
-// Instability: 0 = no warning signs, counting up to 100 as red flags add up (upper bound inclusive)
-const STAB_CATS=[[20,'stable','Few signs'],[40,'some','Some concern'],[60,'unstable','Unstable signs'],[100,'very','Very unstable signs']];
+// ---------- experimental red-flag count (same rules as scripts/stability.py) ----------
+// Counts weather red flags in hourly snow depth, SWE and air temperature, tuned against three winters
+// of avalanche center forecasts. Storm, rain, melt, faceting and settling events are still detected for
+// the plot's event strip and notes. See stability.html.
+// Instability = how many of 7 red flags are up (0-7). Count bands (upper bound inclusive) and the
+// forecast danger most often issued at that count in the 3-winter test (see stability.html)
+const STAB_FLAGS=['new72','water72','big24','rate','gain7','facet','facetload'];
+const STAB_CATS=[[0,'stable','No red flags'],[2,'some','1\u20132 red flags'],[5,'unstable','3\u20135 red flags'],[7,'very','6\u20137 red flags']];
+const STAB_TYPICAL=['Moderate','Moderate','Moderate','Considerable','Considerable','Considerable','High','High'];
 function stabCat(v){ for(const c of STAB_CATS) if(v<=c[0]) return c; return STAB_CATS[3] }
 function stabilityOf(dIn,wIn,aF,latestOnly){
   const n=dIn.length, start=latestOnly?Math.max(0,n-160):0;
@@ -763,27 +766,20 @@ function stabilityOf(dIn,wIn,aF,latestOnly){
   const pf=new Array(n+1).fill(0); for(let i=0;i<n;i++) pf[i+1]=pf[i]+(facet[i]?1:0);
   const dPts=h=>h==null||h<10?0:h<20?1:h<30?2:h<50?3:4, sPts=s=>s==null||s<8?0:s<15?1:s<25?2:s<45?3:4;
   const decay=a=>a<=12?1:a<=36?0.6:a<=60?0.3:0.15, any=(x,a,b)=>{for(let j=Math.max(0,a);j<=b;j++) if(x[j]) return true; return false};
-  function factors(i){
-    const f={}; let storm=0, peak=null;
-    for(let j=Math.max(0,i-72);j<=i;j++){ const L=Math.max(dPts(hn24[j]),(hn24[j]||0)>=5?sPts(ds24[j]):0); if(L){ const v=L*decay(i-j); if(v>storm){storm=v;peak=j} } }
-    if(storm) f.storm=[storm,peak];
-    if(any(rate,i-6,i)) f.rate=1;
-    if(any(rain,i-24,i)) f.rain=3; else if(any(rain,i-48,i)) f.rain=1.5;
-    if(hs[i]!=null&&hs[i]>=20){
-      if(pdd3[i]!=null&&pdd3[i]>=6) f.wet=2; else if(pdd3[i]!=null&&pdd3[i]>=3) f.wet=1;
-      if(tmin24[i]!=null&&tmin24[i]>0) f.nofreeze=1.5;
-    }
-    if((hn72[i]||0)>=15&&((tmax24[i]!=null&&tmax24[i]>=0)||(rise24[i]||0)>=8)) f.warm=1;
+  function redflags(i){
+    const g=x=>x==null?0:x;
+    let hn48=0; for(let j=Math.max(0,i-48);j<=i;j++) hn48=Math.max(hn48,g(hn24[j]));
+    let sr=0; for(let j=Math.max(3,i-12);j<=i;j++) if(swe[j]!=null&&swe[j-3]!=null) sr=Math.max(sr,(swe[j]-swe[j-3])/3);
+    const gain7=i>=168&&hs[i]!=null&&hs[i-168]!=null?hs[i]-hs[i-168]:null;
     const fdays=(pf[i+1]-pf[Math.max(0,i-720)])/24;
-    if(fdays>=5){ f.facet=1; if((hn72[i]||0)>=25||((ds72[i]||0)>=20&&(hn72[i]||0)>=5)||any(rain,i-48,i)) f.pwl=1 }
-    return [f,fdays];
+    const up={new72:g(hn72[i])>=10, water72:g(ds72[i])>=15&&g(hn72[i])>=5, big24:hn48>=30, rate:sr>=1,
+              gain7:gain7!=null&&gain7>=20, facet:fdays>=5, facetload:fdays>=10&&g(hn72[i])>=25};
+    return [STAB_FLAGS.filter(k=>up[k]),{hn72:g(hn72[i]),ds72:g(ds72[i]),hn48,sr,gain7,fdays}];
   }
-  const wt=v=>Array.isArray(v)?v[0]:v;
   const score=A();
   for(let i=Math.max(start,latestOnly?n-8:0);i<n;i++){
     if(hs[i]==null||hs[i]<10) continue;
-    const [f]=factors(i), pts=Math.min(10,Object.values(f).reduce((s,v)=>s+wt(v),0));
-    score[i]=Math.round(Math.min(100,15*pts));
+    score[i]=redflags(i)[0].length;
   }
   const events=[];
   if(!latestOnly){
@@ -815,10 +811,11 @@ function stabilityOf(dIn,wIn,aF,latestOnly){
   let latest=null, last=null;
   for(let i=n-1;i>=0;i--) if(score[i]!=null){last=i;break}
   if(last!=null&&last>=n-7){
-    const [f,fdays]=factors(last), c=stabCat(score[last]);
-    const info={v:score[last],c:c[1],f:Object.keys(f).sort((a,b)=>wt(f[b])-wt(f[a]))};
-    if(f.storm){ info.hn=Math.round(hn24[f.storm[1]]||0); if(ds24[f.storm[1]]!=null) info.swe=Math.round(ds24[f.storm[1]]); info.age=last-f.storm[1] }
-    if(fdays) info.fd=Math.floor(fdays*10+0.5)/10;
+    const [up,det]=redflags(last), c=stabCat(score[last]);
+    const info={v:score[last],c:c[1],f:up,hn:Math.round(det.hn72),fd:Math.round(det.fdays)};
+    if(swe[last]!=null) info.swe=Math.round(det.ds72);
+    if(up.includes('big24')) info.big=Math.round(det.hn48);
+    if(det.gain7!=null) info.g7=Math.round(det.gain7);
     latest=info;
   }
   return {score,events,latest};
@@ -850,16 +847,16 @@ const STAB_COL={stable:'#e6dcf3',some:'#b896de',unstable:'#7a48b6',very:'#3d1569
 const EV_STYLE={storm:['#2f7ed8','Storm'],rate:['#0b3c8c','Rate'],rain:['#0f9d8f','Rain'],wet:['#e3a008','Melt'],facet:['#8b5cf6','Facets'],settle:['#3fa34d','Settle']};
 function stabUnits(cm){ return state.units==='met'?`${Math.round(cm)} cm`:`${(cm/2.54).toFixed(cm>=25?0:1)} in` }
 function sweUnits(mm){ return state.units==='met'?`${Math.round(mm)} mm`:`${(mm/25.4).toFixed(1)} in` }
+const STAB_SHORT={new72:'10 cm new in 72 h',water72:'15 mm water in 72 h',big24:'30 cm in 24 h',rate:'heavy precipitation rate',gain7:'depth up 20 cm in 7 days',facet:'faceted base',facetload:'load on faceted base'};
 function stabFactorText(k,L){
   switch(k){
-    case 'storm': return `Storm load: ${stabUnits(L.hn||0)} of new snow${L.swe?` (${sweUnits(L.swe)} of water)`:''} in 24 h, ending ${L.age<=1?'now':L.age+' h ago'}. New snow needs a day or two to bond, so storm slabs are most likely during and just after loading.`;
-    case 'rate': return 'Heavy snowfall rate (2.5 cm, about 1 in, or more per hour) in the last 6 h: loading is outpacing the settlement that strengthens new snow.';
-    case 'rain': return 'Rain on snow in the last 1\u20132 days: water adds weight and weakens the snow surface; avalanches often start within hours of rain and taper once the water drains through.';
-    case 'wet': return 'Several warm days (3-day sum of above-freezing temperatures): meltwater is likely moving into the snowpack and weakening it.';
-    case 'nofreeze': return 'No overnight refreeze in the last 24 h: the surface stays wet and weak, which favors wet loose and wet slab avalanches.';
-    case 'warm': return 'Warming on recent snow: a quick temperature rise can make a fresh slab stiffer and more reactive for a while.';
-    case 'facet': return `Faceting weather on ${Math.round(L.fd)} of the last 30 days: cold air over a shallow snowpack (gradient above 10 \u00b0C/m) grows weak, sugary facets that can last for weeks as a buried weak layer.`;
-    case 'pwl': return 'New load on that faceted base: the classic setup for persistent slab avalanches, which can stay triggerable long after the storm.';
+    case 'new72': return `New snow: ${stabUnits(L.hn||0)} in the last 72 h (flag at 10 cm / 4 in). Recent snow hasn\u2019t had time to bond to the old surface.`;
+    case 'water72': return `Water load: ${sweUnits(L.swe||0)} of water added in 72 h (flag at 15 mm / 0.6 in). Weight, not depth, is what stresses buried weak layers.`;
+    case 'big24': return `Big storm: ${stabUnits(L.big||30)} in 24 h within the last 2 days (flag at 30 cm / 12 in), the classic critical amount for natural avalanches.`;
+    case 'rate': return 'Heavy precipitation rate: at least 1 mm of water an hour in the last 12 h. Loading is outpacing the settlement that strengthens new snow.';
+    case 'gain7': return `Fast-growing snowpack: depth up ${stabUnits(L.g7||20)} in 7 days (flag at 20 cm / 8 in). A week of loading builds slabs.`;
+    case 'facet': return `Faceted base: faceting weather on ${L.fd} of the last 30 days (flag at 5). Cold air over a shallow pack grows weak, sugary grains that can persist for weeks.`;
+    case 'facetload': return 'New load on a faceted base: 25 cm or more in 72 h on a base with 10 or more faceting days, the classic setup for persistent slab avalanches.';
   }
   return '';
 }
@@ -879,25 +876,25 @@ function stabCaveat(){ return '<p class="cav">Experimental index from one statio
 function drawStabBox(xa,xb){
   const box=$('stabBox');
   if(!state.stabOn||state.sample){ box.hidden=true; return }
-  if(state.res!=='hourly'){ box.hidden=false; box.innerHTML='<b>Instability index</b>: switch Settings to Hourly to see it (it needs hourly readings).'+stabCaveat(); return }
+  if(state.res!=='hourly'){ box.hidden=false; box.innerHTML='<b>Red flags</b>: switch Settings to Hourly to see it (it needs hourly readings).'+stabCaveat(); return }
   if(state.cmpMode&&state.series){
     const rowsH=state.series.map(g=>{
       const L=g.stab&&g.stab.latest;
       if(!L) return `<div class="srow"><i style="background:${g.color}"></i><b>${esc(g.name)}</b><span class="when">no score (needs recent hourly snow depth of at least 10 cm)</span></div>`;
       const c=stabCat(L.v);
-      return `<div class="srow"><i style="background:${g.color}"></i><b>${esc(g.name)}</b><span class="sscore c-${c[1]}" style="font-size:15px;min-width:34px;padding:2px 6px;background:${STAB_COL[c[1]]}">${L.v}</span><span>${c[2]}</span><span class="when">${L.f.length?L.f.map(k=>({storm:'storm load',rate:'heavy snowfall rate',rain:'rain on snow',wet:'warm spell',nofreeze:'no refreeze',warm:'warming on new snow',facet:'faceted base',pwl:'load on faceted base'})[k]).join(', '):'no red-flag weather'}</span></div>`;
+      return `<div class="srow"><i style="background:${g.color}"></i><b>${esc(g.name)}</b><span class="sscore c-${c[1]}" style="font-size:15px;min-width:34px;padding:2px 6px;background:${STAB_COL[c[1]]}">${L.v}</span><span>typically ${STAB_TYPICAL[L.v]}</span><span class="when">${L.f.length?L.f.map(k=>STAB_SHORT[k]).join(', '):'no red flags'}</span></div>`;
     });
-    box.hidden=false; box.innerHTML=`<b>Instability (experimental)</b> \u00b7 latest score, 0\u2013100, higher is more unstable${rowsH.join('')}${stabCaveat()}`;
+    box.hidden=false; box.innerHTML=`<b>Red flags (experimental)</b> \u00b7 how many of 7 are up now, and the forecast most often issued at that count${rowsH.join('')}${stabCaveat()}`;
     return;
   }
   const st=state.stab;
-  if(!st||!st.latest){ box.hidden=false; box.innerHTML='<b>Instability index</b>: no score for this site right now (it needs recent hourly snow depth of at least 10 cm).'+stabCaveat(); return }
+  if(!st||!st.latest){ box.hidden=false; box.innerHTML='<b>Red flags</b>: no count for this site right now (it needs recent hourly snow depth of at least 10 cm).'+stabCaveat(); return }
   const L=st.latest, c=stabCat(L.v);
-  const fac=L.f.length?`<ul>${L.f.map(k=>`<li>${stabFactorText(k,L)}</li>`).join('')}</ul>`:'<p style="margin:6px 0 0">No red-flag weather in the last few days: no big load, rain, melt or faceting signal.</p>';
+  const fac=L.f.length?`<ul>${L.f.map(k=>`<li>${stabFactorText(k,L)}</li>`).join('')}</ul>`:'<p style="margin:6px 0 0">None of the 7 red flags is up: no recent load, heavy precipitation, fast snowpack growth or faceted base.</p>';
   const evs=st.events.filter(e=>e.t1>=xa&&e.t0<=xb).sort((a,b)=>a.t0-b.t0);
   const evH=evs.length?`<details${evs.length<=6?' open':''}><summary>What the weather suggests the snowpack did (${evs.length})</summary><ol>${evs.map(e=>`<li class="ev"><i style="background:${EV_STYLE[e.k][0]}"></i><span class="when">${esc(fmtSpan(e.t0,e.t1))}</span><br>${stabEventText(e)}</li>`).join('')}</ol></details>`:'';
   box.hidden=false;
-  box.innerHTML=`<div class="shead"><span class="sscore c-${c[1]}" style="background:${STAB_COL[c[1]]}">${L.v}</span><div><b>${c[2]}</b> \u00b7 instability (experimental)<br><span class="when">0\u2013100, higher is more unstable \u00b7 as of ${esc(fmtTime(st.latestT))}</span></div></div>${fac}${evH}${stabCaveat()}`;
+  box.innerHTML=`<div class="shead"><span class="sscore c-${c[1]}" style="background:${STAB_COL[c[1]]}">${L.v}</span><div><b>${L.v} of 7 red flags</b> (experimental)<br><span class="when">Avalanche centers most often rated days with ${L.v} flag${L.v===1?'':'s'} <b>${STAB_TYPICAL[L.v]}</b> \u00b7 as of ${esc(fmtTime(st.latestT))}</span></div></div>${fac}${evH}${stabCaveat()}`;
 }
 // ---------- QA: "no data" codes reported as a site's maximum ----------
 // Some sensors report a fixed value (often the series maximum) in place of a missing reading.
@@ -1024,7 +1021,7 @@ function render(){
   const keys=['SNWD','WTEQ','DEN','TEMP','WIND'].map(k=>k==='SNWD'&&hasPrec?'PREC':k).filter(k=>(state.panels.includes(k)||(k==='PREC'&&state.panels.includes('SNWD')))&&!(noSwe&&(k==='WTEQ'||k==='DEN'))&&(k!=='WIND'||hasWind)&&(k!=='SNWD'||!noDepth||!hasPrec));
   const su=met?'mm':'in';
   const wu=met?'m/s':'mph';
-  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`,WIND:`Wind [${wu}]`,PREC:`Precip accum [${lu}]`,STAB:'Instability'};
+  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`,WIND:`Wind [${wu}]`,PREC:`Precip accum [${lu}]`,STAB:'Red flags'};
   if(state.stabOn&&state.stab&&!state.sample&&state.res==='hourly'){
     for(const r of rows){ const v=state.stab.byT.get(Math.round(r.t/3600e3)*3600e3); r.STAB=v==null?null:v }
     if(rows.some(r=>r.STAB!=null)) keys.push('STAB');
@@ -1055,7 +1052,7 @@ function render(){
     const pd=(hi-lo)*0.08||1; lo-=pd; hi+=pd;
     if((k==='SNWD'||k==='WTEQ'||k==='DEN'||k==='PREC')&&lo<0&&Math.min(...vals,0)>=0) lo=0;
     if(k==='WIND'){lo=0; hi=Math.max(1,...vals)*1.15}
-    if(k==='STAB'){lo=0; hi=100}
+    if(k==='STAB'){lo=0; hi=7}
     const Y=v=>y1-(v-lo)/(hi-lo)*ph;
     panels.push({k,y0,y1,Y});
     s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${ph}" fill="var(--panel)"/>`;
@@ -1098,7 +1095,7 @@ function render(){
 }
 function stabZones(mL,pw,Y){
   let z='';
-  for(const [lo,hi,c] of [[60,100,'very'],[40,60,'unstable'],[20,40,'some']])
+  for(const [lo,hi,c] of [[5.5,7,'very'],[2.5,5.5,'unstable'],[0.5,2.5,'some']])
     z+=`<rect x="${mL}" y="${Y(hi).toFixed(1)}" width="${pw}" height="${(Y(lo)-Y(hi)).toFixed(1)}" fill="${STAB_COL[c]}" opacity="${c==='very'?.28:.3}"/>`;
   return z;
 }
@@ -1117,7 +1114,7 @@ function renderCmp(){
     for(const x of S){ for(const r of x.d){ const v=x.stab?x.stab.byT.get(Math.round(r.t/3600e3)*3600e3):null; r.STAB=v==null?null:v } }
     if(has('STAB')) keys.push('STAB');
   }
-  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`,WIND:`Wind [${wu}]`,PREC:`Precip accum [${lu}]`,STAB:'Instability'};
+  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`,WIND:`Wind [${wu}]`,PREC:`Precip accum [${lu}]`,STAB:'Red flags'};
   $('ctitle').textContent=`Comparing ${S.length} site${S.length===1?'':'s'}`;
   $('sampleNote').hidden=true; showQa({},[]);
   const withData=S.filter(x=>x.d.length);
@@ -1146,7 +1143,7 @@ function renderCmp(){
     const pd=(hi-lo)*0.08||1; lo-=pd; hi+=pd;
     if((k==='SNWD'||k==='WTEQ'||k==='DEN'||k==='PREC')&&lo<0&&Math.min(...vals,0)>=0) lo=0;
     if(k==='WIND'){lo=0; hi=Math.max(1,...vals)*1.15}
-    if(k==='STAB'){lo=0; hi=100}
+    if(k==='STAB'){lo=0; hi=7}
     const Y=v=>y1-(v-lo)/(hi-lo)*ph;
     panels.push({k,y0,y1,Y});
     s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${ph}" fill="var(--panel)"/>`;
@@ -1194,7 +1191,7 @@ function drawHoverCmp(){
   const wv=parseFloat($('chg').value), want=isFinite(wv)?Math.max(0,wv):24, D=state.delta===true;
   const iRef=Math.min(nearestIndex(rows,tEnd-want*3600e3,iEnd),Math.max(0,iEnd-(D?1:0)));
   const tRef=rows[iRef].t, hrs=(tEnd-tRef)/3600e3, x0=geo.X(tRef), x1=geo.X(tEnd);
-  const spec={SNWD:['Depth',0,' '+geo.lu],WTEQ:['SWE',geo.su==='mm'?0:1,' '+geo.su],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+geo.tu],WIND:['Wind',1,' '+geo.wu],PREC:['Precip',geo.lu==='cm'?1:2,' '+geo.lu],STAB:['Instability',0,'']};
+  const spec={SNWD:['Depth',0,' '+geo.lu],WTEQ:['SWE',geo.su==='mm'?0:1,' '+geo.su],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+geo.tu],WIND:['Wind',1,' '+geo.wu],PREC:['Precip',geo.lu==='cm'?1:2,' '+geo.lu],STAB:['Red flags',0,'']};
   let s='';
   for(const p of geo.panels){
     if(D) s+=`<rect x="${x0}" y="${p.y0}" width="${Math.max(0,x1-x0)}" height="${p.y1-p.y0}" fill="var(--accent)" opacity=".08"/>`;
@@ -1283,7 +1280,7 @@ function drawHover(){
   g.innerHTML=s;
   // readout
   const lu=geo.lu, tu=geo.tu, su=geo.su;
-  const spec={SNWD:['Depth',0,' '+lu],WTEQ:['SWE',su==='mm'?0:1,' '+su],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+tu],WIND:['Wind',1,' '+geo.wu],PREC:['Precip',geo.lu==='cm'?1:2,' '+geo.lu],STAB:['Instability',0,'']};
+  const spec={SNWD:['Depth',0,' '+lu],WTEQ:['SWE',su==='mm'?0:1,' '+su],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+tu],WIND:['Wind',1,' '+geo.wu],PREC:['Precip',geo.lu==='cm'?1:2,' '+geo.lu],STAB:['Red flags',0,'']};
   const keys=geo.panels.map(p=>p.k);
   const parts=keys.map(k=>{
     if(k==='WIND'){
@@ -1296,7 +1293,7 @@ function drawHover(){
     if(!D){
       if(!a) return `<span>${name}: –</span>`;
       const r0=v=>(+v.toFixed(dg)).toLocaleString(undefined,{minimumFractionDigits:dg,maximumFractionDigits:dg}), s0=geo.qa&&geo.qa[k]&&geo.qa[k][a.i];
-      return `<span>${name}: ${r0(a.v)}${u}${k==='STAB'?` (${stabCat(a.v)[2].toLowerCase()})`:''}${s0?' <span class="sus">suspect</span>':''}</span>`;
+      return `<span>${name}: ${r0(a.v)}${u}${k==='STAB'?` of 7 (typically ${STAB_TYPICAL[a.v]})`:''}${s0?' <span class="sus">suspect</span>':''}</span>`;
     }
     if(!a||!b) return `<span>${name}: –</span>`;
     const ch=b.v-a.v, r=v=>(+v.toFixed(dg)).toLocaleString(undefined,{minimumFractionDigits:dg,maximumFractionDigits:dg});
@@ -1326,7 +1323,7 @@ function buildCSV(withHeader){
   const qa=qaFlags(state.rows), rf=state.removedFlags;
   const qc=(k,i)=>(rf&&rf[k][i])?'removed (no-data code)':qa[k][i]?'suspect':'';
   const sb=state.stab&&state.res==='hourly'?state.stab.byT:null, sv=t=>{const v=sb&&sb.get(Math.round(t/3600e3)*3600e3);return v==null?'':v};
-  const cols=[`time_local_standard`,`snow_depth_${lu}`,`swe_${met?'mm':'in'}`,`density_pct`,`air_temp_${tu}`,`snow_depth_qc`,`swe_qc`,`wind_speed_${met?'m_s':'mph'}`,`wind_from_deg`,`precip_accum_${lu}`].concat(sb?['instability_score_experimental']:[]);
+  const cols=[`time_local_standard`,`snow_depth_${lu}`,`swe_${met?'mm':'in'}`,`density_pct`,`air_temp_${tu}`,`snow_depth_qc`,`swe_qc`,`wind_speed_${met?'m_s':'mph'}`,`wind_from_deg`,`precip_accum_${lu}`].concat(sb?['red_flags_experimental']:[]);
   const lines=rows.map((r,i)=>[fmtISO(r.t),f(r.SNWD),f(r.WTEQ),f(r.DEN),f(r.TEMP),qc('SNWD',i),qc('WTEQ',i),f(r.WIND),r.WDIR==null?'':Math.round(r.WDIR),f(r.PREC)].concat(sb?[sv(r.t)]:[]).join(','));
   const out=[cols.join(',')].concat(lines);
   if(!withHeader) return out.join('\n');

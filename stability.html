@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How the instability score works · SNOTEL Snow Plotter</title>
+<title>How the red-flag count works · SNOTEL Snow Plotter</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -34,45 +34,59 @@ td.n{white-space:nowrap;text-align:right}
 <body>
 <div class="wrap">
   <nav><a href="./">Map</a><a href="plot.html">Plots</a></nav>
-  <h1>How the instability score works</h1>
-  <p>Each SNOTEL or Synoptic site with hourly snow depth gets an experimental <b>instability score from 0 to 100</b>: 0 means no weather warning signs, and it counts up as red flags add up. It reads the station's snow depth, snow water equivalent (SWE) and air temperature the way an avalanche forecaster reads a weather plot, looking for the weather "red flags" that the avalanche literature links to unstable snow.</p>
+  <h1>How the red-flag count works</h1>
+  <p>Each SNOTEL or Synoptic site with hourly snow depth gets an experimental <b>count of weather red flags, from 0 to 7</b>. Each flag is a yes/no test on the station's snow depth, snow water equivalent (SWE) and air temperature. The flags and their thresholds were chosen to match avalanche center forecasts as closely as possible.</p>
   <div class="warn"><b>Not an avalanche forecast.</b> A single weather station can't see wind loading, slope angle, aspect, or the layers buried in the snowpack, and those control most avalanches. Use this to see what the weather has been doing to the snow, then check your local avalanche center at <a href="https://avalanche.org" target="_blank" rel="noopener">avalanche.org</a> before going into avalanche terrain.</div>
 
-  <h2>The signals</h2>
-  <p>The index works on the last 31 days of hourly data, after smoothing depth and SWE with a 5-hour running median to remove sensor jitter. Each signal adds points; the score is 15 × points, capped at 100.</p>
+  <h2>The red flags</h2>
+  <p>Depth and SWE are first smoothed with a 5-hour running median to remove sensor jitter. A site needs at least 10 cm of snow and a reading in the last 7 hours to get a count.</p>
   <table>
-    <thead><tr><th>Signal</th><th>What it looks for</th><th class="n">Points</th><th>Why</th></tr></thead>
+    <thead><tr><th>Red flag</th><th>Test</th><th class="n">Fires on</th><th class="n">Considerable+ when it fires</th></tr></thead>
     <tbody>
-      <tr><td><span class="ev" style="background:#2f7ed8"></span>Storm load</td><td>New snow in 24 h (depth gain above the 24-h low): 10, 20, 30 and 50 cm. Or SWE gain of 8, 15, 25 and 45 mm, counted only when depth also rose at least 5 cm.</td><td class="n">1 – 4</td><td>About 30 cm of new snow, or 25 mm (1 in) of water, in 24 h is the usual critical-loading rule of thumb, and 1–3 day totals of 30–50 cm sharply raise avalanche likelihood (Schweizer et al. 2003). The load counts fully for 12 h, then 60% to 36 h, 30% to 60 h and 15% to 72 h, because storm snow settles and bonds within a day or two.</td></tr>
-      <tr><td><span class="ev" style="background:#0b3c8c"></span>Loading rate</td><td>2.5 cm (about 1 in) of depth or 2.5 mm of water per hour, averaged over 3 h, in the last 6 h.</td><td class="n">1</td><td>Alta's early forecasters found hazard rose once snowfall passed about 1 in/h or about 2.5 mm of water per hour, when loading outpaces settlement.</td></tr>
-      <tr><td><span class="ev" style="background:#0f9d8f"></span>Rain on snow</td><td>SWE up 5 mm or more in 6 h with no depth gain, air above 0.5 °C, gain still there 3 h later. Counts for 24 h, then half for another 24 h.</td><td class="n">3 / 1.5</td><td>Avalanche activity often begins soon after rain starts on new snow and fades after about 15 h once drainage is established (Conway &amp; Raymond 1993). Two 0.1-in pillow steps are required so a single sensor tick doesn't count.</td></tr>
-      <tr><td><span class="ev" style="background:#e3a008"></span>Warm spell</td><td>3-day sum of above-freezing air temperature of 3 °C·days or more, or 6 or more. Needs at least 20 cm of snow.</td><td class="n">1 / 2</td><td>3- and 5-day sums of positive air temperature were associated with wet-snow avalanche days in a 20-year Swiss record (Baggi &amp; Schweizer 2009), and air temperature and settlement mattered most for wet slabs in Glacier National Park (Peitzsch et al. 2012). Air temperature alone gives many false alarms, so it carries modest weight.</td></tr>
-      <tr><td>No refreeze</td><td>Coldest hour of the last 24 h above 0 °C, with at least 20 cm of snow.</td><td class="n">1.5</td><td>Without an overnight crust the wet surface stays weak, and stability drops quickly with daytime warming.</td></tr>
-      <tr><td>Warming on new snow</td><td>At least 15 cm of new snow in 72 h and either a 24-h high of 0 °C or more, or an 8 °C rise in 24 h.</td><td class="n">1</td><td>A rapid rise in temperature is a common teaching rule; the evidence is mixed (Schweizer &amp; Jamieson 2010), so it counts for little.</td></tr>
-      <tr><td><span class="ev" style="background:#8b5cf6"></span>Faceted base</td><td>Days in the last 30 when (0 °C − 24-h mean air temperature) ÷ snow depth exceeds 10 °C/m, with depth under 150 cm. Five or more days counts.</td><td class="n">1</td><td>Gradients above about 10 °C/m, typical of a thin snowpack under cold air, grow weak faceted grains and depth hoar (Colbeck 1982). Air temperature stands in for the colder snow surface, so this is conservative.</td></tr>
-      <tr><td>Load on faceted base</td><td>A faceted base plus 25 cm of new snow in 72 h, 20 mm of new water (with a depth gain), or rain in 48 h.</td><td class="n">1</td><td>Shallow, cold early-season snowpacks followed by loading or rain are the setup for persistent and deep slab avalanches (Marienthal et al. 2015).</td></tr>
+      <tr><td>Recent snow</td><td>At least 10 cm (4 in) of new snow in 72 h</td><td class="n">23%</td><td class="n">64%</td></tr>
+      <tr><td>Water load</td><td>At least 15 mm (0.6 in) of water gained in 72 h, with at least 5 cm of new snow</td><td class="n">23%</td><td class="n">63%</td></tr>
+      <tr><td>Big storm</td><td>At least 30 cm (12 in) of new snow in 24 h, within the last 48 h</td><td class="n">4%</td><td class="n">82%</td></tr>
+      <tr><td>Heavy precipitation rate</td><td>At least 1 mm of water an hour (3-h average) in the last 12 h</td><td class="n">19%</td><td class="n">52%</td></tr>
+      <tr><td>Fast-growing snowpack</td><td>Snow depth up at least 20 cm (8 in) in 7 days</td><td class="n">16%</td><td class="n">68%</td></tr>
+      <tr><td>Faceted base</td><td>Faceting weather on at least 5 of the last 30 days: (0 °C − 24-h mean air temperature) ÷ depth above 10 °C/m, depth under 150 cm</td><td class="n">39%</td><td class="n">33%</td></tr>
+      <tr><td>Load on faceted base</td><td>At least 25 cm of new snow in 72 h on a base with 10 or more faceting days</td><td class="n">1%</td><td class="n">88%</td></tr>
     </tbody>
   </table>
-  <p class="mute">Shown but not scored: <span class="ev" style="background:#3fa34d"></span><b>settling</b>, when depth drops more than 2 cm in 24 h while the 24-h high stays below freezing, which means the snowpack is compacting and gaining strength.</p>
+  <p class="mute">"Fires on" and "Considerable+" are from the 2025–26 test winter (11,345 site-days); 33% of all those site-days were rated Considerable or higher. The faceted-base flag fires often and on its own isn't a warning sign, but it helps tell apart Low and Moderate days.</p>
 
-  <h2>Score categories</h2>
+  <h2>What a count means</h2>
+  <p>The count's bands line up with the danger level avalanche centers most often issued at that count:</p>
   <table>
     <tbody>
-      <tr><td><span class="sw" style="background:#e6dcf3"></span>0 – 20</td><td><b>Few signs</b>: no or minor red flags in the last few days.</td></tr>
-      <tr><td><span class="sw" style="background:#b896de"></span>21 – 40</td><td><b>Some concern</b>: one moderate signal, such as 20–30 cm of new snow, a warm night or a faceted base with a small load.</td></tr>
-      <tr><td><span class="sw" style="background:#7a48b6"></span>41 – 60</td><td><b>Unstable signs</b>: a critical load (about 30 cm or 25 mm of water in 24 h), rain on snow, or a warm spell without refreeze.</td></tr>
-      <tr><td><span class="sw" style="background:#3d1569"></span>61 – 100</td><td><b>Very unstable signs</b>: several red flags at once, such as a big storm at a heavy rate, rain on new snow, or a load on a faceted base.</td></tr>
+      <tr><td><span class="sw" style="background:#e6dcf3"></span>0</td><td><b>No red flags</b>: most often rated Moderate (about a third of these days were Low).</td></tr>
+      <tr><td><span class="sw" style="background:#b896de"></span>1 – 2</td><td><b>1–2 red flags</b>: most often Moderate.</td></tr>
+      <tr><td><span class="sw" style="background:#7a48b6"></span>3 – 5</td><td><b>3–5 red flags</b>: most often Considerable.</td></tr>
+      <tr><td><span class="sw" style="background:#3d1569"></span>6 – 7</td><td><b>6–7 red flags</b>: most often High.</td></tr>
     </tbody>
   </table>
-  <p class="mute">These words are deliberately different from the North American Avalanche Danger Scale (Low, Moderate, Considerable, High, Extreme) so the two aren't confused. A site needs at least 10 cm of snow and a reading in the last 7 hours to get a score.</p>
+
+  <h2>How it was tuned and tested</h2>
+  <p>Each of 144 SNOTEL sites in 69 forecast zones (20 avalanche centers) was paired with its zone's daily rating from the avalanche.org map layer for 1 Dec to 15 Apr of 2023–24, 2024–25 and 2025–26: 34,171 site-days. The count was worked out from the station's own record up to the hour each forecast was issued.</p>
+  <p>Candidate flags and thresholds were searched on the first two winters, keeping the set that made "the level most often forecast at this count" closest to the actual rating. They were then checked on 2025–26, which wasn't used for tuning:</p>
+  <table>
+    <thead><tr><th>Held-out winter 2025–26</th><th class="n">Red-flag count</th><th class="n">Always "Moderate"</th></tr></thead>
+    <tbody>
+      <tr><td>Mean gap from the forecast level</td><td class="n">0.55 levels</td><td class="n">0.62 levels</td></tr>
+      <tr><td>Same level as the forecast</td><td class="n">47%</td><td class="n">43%</td></tr>
+      <tr><td>Within one level</td><td class="n">98%</td><td class="n">95%</td></tr>
+      <tr><td>Rank correlation with the forecast level</td><td class="n">0.38</td><td class="n">–</td></tr>
+    </tbody>
+  </table>
+  <p>Rain on snow, warm spells and nights without refreeze were tested too. Against these forecasts they were no better than chance, even with stricter rules and in spring, so they aren't counted. The Plots page still marks them as context.</p>
+  <p class="mute">Colorado is mostly missing from the test because CAIC forecasts are rarely in the avalanche.org history. Synoptic sites without SWE can't raise the two water-based flags, so their counts run lower.</p>
 
   <h2>Limits</h2>
   <ul>
     <li><b>Wind</b> is the biggest missing piece: wind-drifted slabs form where the station sees little new snow. Most SNOTEL sites sit in sheltered clearings.</li>
     <li><b>Elevation and aspect</b>: the station describes one spot. Start zones are often higher, colder and windier.</li>
     <li><b>Buried layers</b>: surface hoar, crusts and old facets can't be seen in a depth or temperature record.</li>
-    <li><b>Sensors</b>: depth sensors jitter by an inch or two, pillows report in 0.1-in steps and can drift with temperature, and Synoptic sites often have no SWE (so no rain or SWE-based load signal).</li>
-    <li><b>Thresholds</b> come from studies in particular snow climates; maritime, intermountain and continental snowpacks respond differently to the same weather.</li>
+    <li><b>Low vs. Moderate</b>: these two are hard to tell apart from station weather alone, so the count rarely matches a Low rating.</li>
+    <li><b>Sensors</b>: depth sensors jitter by an inch or two, and pillows report in 0.1-in steps and can drift with temperature.</li>
   </ul>
 
   <h2>References</h2>
@@ -88,7 +102,7 @@ td.n{white-space:nowrap;text-align:right}
     <li>LaChapelle, E.R., and Atwater, M.M. (1961). <i>Avalanche Research at Alta, Utah</i> (precipitation intensity and new snow depth). University of Utah digital collections.</li>
     <li>Avalanche Canada glossary: <a href="https://avalanche.ca/glossary/terms/critical-loading" target="_blank" rel="noopener">critical loading</a>; avalanche.org encyclopedia: <a href="https://avalanche.org/avalanche-encyclopedia/snowpack/snowpack-observations/signs-of-instability-red-flags/heavy-snowfall-or-rain/loading-loading-rate/snowfall-rates/" target="_blank" rel="noopener">snowfall rates</a>, <a href="https://avalanche.org/avalanche-encyclopedia/settlement/" target="_blank" rel="noopener">settlement</a>.</li>
   </ol>
-  <p class="mute">The rules are in <a href="https://github.com/HydroTylerKing/snotel-plot/blob/main/scripts/stability.py" target="_blank" rel="noopener">scripts/stability.py</a> (map scores) and plot.html (plots); both give the same result for the same data.</p>
+  <p class="mute">The test data came from the <a href="https://api.avalanche.org/v2/public/products/map-layer" target="_blank" rel="noopener">avalanche.org map layer</a> (A3 and USFS NAC) and the <a href="https://wcc.sc.egov.usda.gov/reportGenerator/" target="_blank" rel="noopener">NRCS Report Generator</a>. The rules are in <a href="https://github.com/HydroTylerKing/snotel-plot/blob/main/scripts/stability.py" target="_blank" rel="noopener">scripts/stability.py</a> (map scores) and plot.html (plots); both give the same result for the same data.</p>
 </div>
 </body>
 </html>
