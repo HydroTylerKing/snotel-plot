@@ -13,7 +13,7 @@ Two pages for NRCS SNOTEL snow data:
   tuned against three winters of avalanche center forecasts (0–2 flags most often Moderate, 3–5
   Considerable, 6–7 High). The Plots page adds a Red flags panel, an event strip and notes; the map
   can color sites by count. Rules: `scripts/stability.py` (map) and `stabilityOf` in plot.html (same
-  rules); method, test results and references in `stability.html`. Not an avalanche forecast.
+  rules); method, test results and references on the Info page (`info.html`; `stability.html` redirects there). Not an avalanche forecast.
 - **Select sites** on the map with the select tool (dashed box button): tap sites or drag a box;
   selected sites get a yellow halo. Open them in the table, or plot up to 5 together.
 - **Compare** up to 5 sites on the same plots, one color per site: tap **+ Compare** in a map

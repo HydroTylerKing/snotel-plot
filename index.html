@@ -42,6 +42,11 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .avypop .chip{display:inline-block;padding:1px 8px;border-radius:4px;font-weight:700;border:.5px solid #555}
 .sdot{display:inline-block;width:9px;height:9px;border-radius:50%;border:.7px solid #222;margin-right:5px;vertical-align:baseline}
 .lgsw{display:inline-block;width:12px;height:12px;border-radius:50%;border:.7px solid #222;margin-right:6px;vertical-align:-2px}
+details.about summary{cursor:pointer;font-weight:600;color:var(--accent);min-height:32px;display:flex;align-items:center}
+details.about p{margin:4px 0 8px}
+details.about summary::-webkit-details-marker{display:none}
+details.about summary::before{content:"\25B8";margin-right:6px;font-size:12px}
+details.about[open] summary::before{content:"\25BE"}
 #tbl tr.sel td:first-child{box-shadow:inset 3px 0 0 #f2b705}
 .toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:1000;background:var(--card);color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px;box-shadow:0 1px 4px rgba(0,0,0,.2);white-space:nowrap;max-width:calc(100% - 140px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .toast[hidden]{display:none}
@@ -156,7 +161,7 @@ tbody tr{cursor:pointer}
 </head>
 <body>
 <header class="top">
-  <nav><a href="./" aria-current="page" data-stamp>Map</a><a href="plot.html" data-stamp>Plots</a></nav>
+  <nav><a href="./" aria-current="page" data-stamp>Map</a><a href="plot.html" data-stamp>Plots</a><a href="info.html">Info</a></nav>
   <div class="status" id="status" aria-live="polite"></div>
 </header>
 <main class="mapmain">
@@ -223,7 +228,7 @@ tbody tr{cursor:pointer}
     </table>
   </div>
   <p class="foot" id="updated"></p>
-  <p class="foot">Data: USDA NRCS SNOTEL hourly snow depth, plus Synoptic Data PBC sites (squares) where available; all provisional, updated about every 30 minutes. Change = latest reading minus the reading the chosen number of hours earlier. Hourly depth sensors are noisy by an inch or two; smoothing helps. Colors run continuously from red (loss) through grey to blue (gain), maxing out at ±12 in. The refresh button updates SNOTEL sites; Synoptic sites update with the site's data job. Hollow triangles are sites without a snow depth sensor (their pop-up shows the latest temperature, wind and precipitation). Hollow grey dots have no reading in the last 3 hours or at the start of the window.</p>
+  <details class="foot about" id="aboutTbl"><summary>About this data</summary><p>Data: USDA NRCS SNOTEL hourly snow depth, plus Synoptic Data PBC sites (squares) where available; all provisional, updated about every 30 minutes. Change = latest reading minus the reading the chosen number of hours earlier. Hourly depth sensors are noisy by an inch or two; smoothing helps. Colors run continuously from red (loss) through grey to blue (gain), maxing out at ±12 in. The refresh button updates SNOTEL sites; Synoptic sites update with the site's data job. Hollow triangles are sites without a snow depth sensor (their pop-up shows the latest temperature, wind and precipitation). Hollow grey dots have no reading in the last 3 hours or at the start of the window.</p><p><a href="info.html">All data sources, methods and references →</a></p></details>
 </aside>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
@@ -264,7 +269,7 @@ const STAB_F={new72:'10 cm new in 72 h',water72:'15 mm water in 72 h',big24:'30 
 function stabLine(st){
   const b=st.stab; if(!b) return '';
   const f=(b.f||[]).map(k=>STAB_F[k]).filter(Boolean);
-  return `<br>Red flags <b>${b.v}</b> of 7 · most often rated ${esc(STAB_TYPICAL[b.v]||'')}${f.length?`<br><span style="color:#5b6670">${esc(f.join(', '))}</span>`:''} <a href="stability.html" title="How the experimental instability score works" style="font-weight:400">(how?)</a>`;
+  return `<br>Red flags <b>${b.v}</b> of 7 · most often rated ${esc(STAB_TYPICAL[b.v]||'')}${f.length?`<br><span style="color:#5b6670">${esc(f.join(', '))}</span>`:''} <a href="info.html#red-flags" title="How the experimental instability score works" style="font-weight:400">(how?)</a>`;
 }
 const rampCss=()=>`linear-gradient(to right, ${RAMP.map(([x,c])=>`rgb(${c.join(',')}) ${((x+RAMP_MAX)/(2*RAMP_MAX)*100).toFixed(1)}%`).join(', ')})`;
 
@@ -509,7 +514,7 @@ function drawLegend(){
     d.innerHTML=`<button type="button" class="lgtoggle" aria-expanded="${open}"><span>${stabMode?'Red flags (experimental)':`${opt.hours}-hr change (${u})`}</span><span class="chev" aria-hidden="true">▾</span></button>
       <div class="lgbody"${open?'':' hidden'}>
         ${stabMode?['stable','some','unstable','very'].map(k=>`<div class="lgnd"><span class="lgsw" style="background:${STAB_COL[k]}"></span>${STAB_LBL[k]} <span style="color:var(--mute)">· typ. ${STAB_TYP[k]}</span></div>`).join('')
-          +'<div class="lgnd"><i></i>no count</div><div class="lgnote" style="display:block;max-width:190px;white-space:normal">Weather signals only, not an avalanche forecast. <a href="stability.html">How it works</a></div>'
+          +'<div class="lgnd"><i></i>no count</div><div class="lgnote" style="display:block;max-width:190px;white-space:normal">Weather signals only, not an avalanche forecast. <a href="info.html#red-flags">How it works</a></div>'
         :`<div class="ramp" style="background:${rampCss()}"></div>
         <div class="ticks">${ticks}</div>
         <div class="lgnote"><span>loss</span><span>gain</span></div>

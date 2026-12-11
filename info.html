@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Info: data sources, methods and references · SNOTEL Snow Plotter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#111417);--ink:light-dark(#15191d,#e8ecef);--mute:light-dark(#5b6670,#9aa6b0);
+--panel:light-dark(#f6f7f8,#1b2025);--line:light-dark(#d5dade,#30373e);--accent:light-dark(#1b4f7a,#7fb4e0)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Public Sans",system-ui,sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:clamp(14px,3vw,28px) max(4vw,14px) 48px}
+nav{display:flex;gap:16px;font-size:15px;margin-bottom:10px}
+nav a{color:var(--accent);text-decoration:none;font-weight:600;min-height:32px;display:inline-flex;align-items:center}
+h1{font-size:clamp(24px,4.5vw,32px);line-height:1.1;margin:6px 0 10px;text-wrap:balance}
+h2{font-size:19px;margin:28px 0 8px}
+p,li{max-width:70ch}
+a{color:var(--accent)}
+.warn{border:1px solid var(--line);border-left:4px solid #b26b00;background:var(--panel);padding:10px 14px;border-radius:8px;margin:14px 0}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:8px 0}
+th,td{text-align:left;vertical-align:top;padding:8px 8px;border-bottom:1px solid var(--line)}
+th{font-weight:600;background:var(--panel)}
+td.n{white-space:nowrap;text-align:right}
+.sw{display:inline-block;width:14px;height:14px;border-radius:50%;border:.7px solid #222;vertical-align:-2px;margin-right:6px}
+.ev{display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:6px;vertical-align:1px}
+.refs li{margin:6px 0;font-size:14.5px}
+.mute{color:var(--mute)}
+nav a[aria-current=page]{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.toc{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 4px;font-size:15px}
+.toc a{text-decoration:none}
+h2{scroll-margin-top:12px}
+h3{font-size:16.5px;margin:20px 0 4px}
+@media(max-width:560px){table{font-size:13.5px}th,td{padding:6px 5px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav><a href="./" data-stamp>Map</a><a href="plot.html" data-stamp>Plots</a><a href="info.html" aria-current="page">Info</a></nav>
+  <h1>Data sources, methods and references</h1>
+  <p>This site maps and plots snow depth, snow water equivalent (SWE), air temperature, wind and precipitation from SNOTEL and Synoptic weather stations, and adds an experimental count of weather red flags for avalanches. All data are provisional.</p>
+  <div class="toc"><a href="#sources">Data sources</a><a href="#updates">How data updates</a><a href="#map">Map</a><a href="#plots">Plots</a><a href="#qa">Quality checks</a><a href="#red-flags">Red flags</a><a href="#avalanche">Avalanche forecasts</a><a href="#references">References</a></div>
+
+  <h2 id="sources">Data sources</h2>
+  <table>
+    <thead><tr><th>Source</th><th>What it provides</th></tr></thead>
+    <tbody>
+      <tr><td><a href="https://www.nrcs.usda.gov/resources/data-and-reports/snow-and-climate-monitoring-network-snotel" target="_blank" rel="noopener">USDA NRCS SNOTEL</a>, National Water and Climate Center</td><td>Hourly and daily snow depth, SWE, air temperature, wind and precipitation, through the <a href="https://wcc.sc.egov.usda.gov/awdbRestApi/" target="_blank" rel="noopener">Air and Water Database (AWDB) REST API</a>. Historical hourly data for the red-flag test came from the <a href="https://wcc.sc.egov.usda.gov/reportGenerator/" target="_blank" rel="noopener">NRCS Report Generator</a>.</td></tr>
+      <tr><td><a href="https://synopticdata.com" target="_blank" rel="noopener">Synoptic Data PBC</a></td><td>Other networks' stations with snow depth (shown as squares), including MesoWest sites such as BSU01, MRKI1, BSU04, Pilot Peak (LLFI1) and 5 Corners (IDP12), through the Synoptic Weather API. Readings are reduced to the one nearest each hour.</td></tr>
+      <tr><td><a href="https://avalanche.org" target="_blank" rel="noopener">avalanche.org</a> (American Avalanche Association and USFS National Avalanche Center)</td><td>Forecast zones and daily danger ratings for the map overlay, from the <a href="https://api.avalanche.org/v2/public/products/map-layer" target="_blank" rel="noopener">public map layer</a>. Past days of the same layer were used to tune and test the red flags.</td></tr>
+      <tr><td><a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a></td><td>Light and dark grey canvas basemaps, with roads and place names.</td></tr>
+      <tr><td><a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a></td><td>The map library.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="updates">How data updates</h2>
+  <ul>
+    <li>A GitHub Actions job is scheduled every 30 minutes, but GitHub often runs it less often. It fetches the latest data, works out each site's change and red flags, and publishes the site. NRCS posts each hour's readings about 40 minutes after the hour.</li>
+    <li>The site keeps 31 days of hourly and 400 days of daily data per site. Longer plots ask NRCS directly.</li>
+    <li>The refresh buttons ask NRCS directly from your browser. Synoptic sites update only when the job runs.</li>
+    <li>Times are station local standard time (no daylight saving).</li>
+  </ul>
+
+  <h2 id="map">Map</h2>
+  <ul>
+    <li><b>Snow depth change</b> = the latest reading minus the reading the chosen number of hours earlier. Colors run from red (loss) through grey to blue (gain), maxing out at ±12 in (30 cm). Smoothing helps, since hourly depth sensors are noisy by an inch or two.</li>
+    <li><b>Symbols:</b> circles are SNOTEL sites, squares are Synoptic sites, and hollow triangles are sites without a snow depth sensor (their pop-up shows the latest temperature, wind and precipitation). Hollow grey dots have no reading in the last 3 hours or at the start of the window.</li>
+    <li><b>Duplicates:</b> Synoptic stations within 500 m of each other are merged. A Synoptic station within 0.75 km and 150 ft of elevation of an NRCS site is dropped in favor of the NRCS record.</li>
+    <li><b>COOP sites</b> report once a day and are hidden by default.</li>
+    <li><b>Selections and comparisons</b> are saved in your browser. Up to 5 sites can be compared.</li>
+  </ul>
+
+  <h2 id="plots">Plots</h2>
+  <ul>
+    <li><b>Density</b> = SWE ÷ snow depth × 100, shown only where depth is at least the minimum set in Settings (default 2 in).</li>
+    <li><b>Precipitation accumulation</b> is plotted in place of snow depth at sites without a depth sensor.</li>
+    <li><b>Wind:</b> the V points downwind (a north wind points down). Crowded points are averaged, and the averaging window is shown on the panel.</li>
+    <li><b>Time slider:</b> drag across the chart to read the values at that time. With Δ on, the readout gives the change from that time to the latest reading.</li>
+    <li><b>Comparisons:</b> sites in other time zones are shifted to the first site's standard time so the hours line up.</li>
+    <li><b>Downloads</b> are CSV files with a header naming the sources, units and processing.</li>
+  </ul>
+
+  <h2 id="qa">Quality checks</h2>
+  <ul>
+    <li><b>No-data codes:</b> some sensors report a fixed value, often the series maximum, in place of a missing reading. A repeated maximum like this is treated as missing and removed.</li>
+    <li><b>Suspect bounces:</b> a depth reading that jumps 3 in (8 cm) or more and comes straight back, or SWE that does so by 0.3 in (8 mm), is marked suspect on the plot.</li>
+    <li><b>Red flags</b> work on depth and SWE smoothed with a 5-hour running median.</li>
+  </ul>
+
+  <h2 id="red-flags">Red flags for avalanches (experimental)</h2>
+  <p>Each site with hourly snow depth gets a count of weather red flags, from 0 to 7. Each flag is a yes/no test on the station's depth, SWE and air temperature, chosen and tuned to match avalanche center forecasts as closely as possible.</p>
+  <div class="warn"><b>Not an avalanche forecast.</b> A single weather station can't see wind loading, slope angle, aspect, or the layers buried in the snowpack, and those control most avalanches. Use this to see what the weather has been doing to the snow, then check your local avalanche center at <a href="https://avalanche.org" target="_blank" rel="noopener">avalanche.org</a> before going into avalanche terrain.</div>
+  <h3>The seven flags</h3>
+  <p>Depth and SWE are first smoothed with a 5-hour running median to remove sensor jitter. A site needs at least 10 cm of snow and a reading in the last 7 hours to get a count.</p>
+  <table>
+    <thead><tr><th>Red flag</th><th>Test</th><th class="n">Fires on</th><th class="n">Considerable+ when it fires</th></tr></thead>
+    <tbody>
+      <tr><td>Recent snow</td><td>At least 10 cm (4 in) of new snow in 72 h</td><td class="n">23%</td><td class="n">64%</td></tr>
+      <tr><td>Water load</td><td>At least 15 mm (0.6 in) of water gained in 72 h, with at least 5 cm of new snow</td><td class="n">23%</td><td class="n">63%</td></tr>
+      <tr><td>Big storm</td><td>At least 30 cm (12 in) of new snow in 24 h, within the last 48 h</td><td class="n">4%</td><td class="n">82%</td></tr>
+      <tr><td>Heavy precipitation rate</td><td>At least 1 mm of water an hour (3-h average) in the last 12 h</td><td class="n">19%</td><td class="n">52%</td></tr>
+      <tr><td>Fast-growing snowpack</td><td>Snow depth up at least 20 cm (8 in) in 7 days</td><td class="n">16%</td><td class="n">68%</td></tr>
+      <tr><td>Faceted base</td><td>Faceting weather on at least 5 of the last 30 days: (0 °C − 24-h mean air temperature) ÷ depth above 10 °C/m, depth under 150 cm</td><td class="n">39%</td><td class="n">33%</td></tr>
+      <tr><td>Load on faceted base</td><td>At least 25 cm of new snow in 72 h on a base with 10 or more faceting days</td><td class="n">1%</td><td class="n">88%</td></tr>
+    </tbody>
+  </table>
+  <p class="mute">"Fires on" and "Considerable+" are from the 2025–26 test winter (11,345 site-days); 33% of all those site-days were rated Considerable or higher. The faceted-base flag fires often and on its own isn't a warning sign, but it helps tell apart Low and Moderate days.</p>
+
+  <h3>What a count means</h3>
+  <p>The count's bands line up with the danger level avalanche centers most often issued at that count:</p>
+  <table>
+    <tbody>
+      <tr><td><span class="sw" style="background:#e6dcf3"></span>0</td><td><b>No red flags</b>: most often rated Moderate (about a third of these days were Low).</td></tr>
+      <tr><td><span class="sw" style="background:#b896de"></span>1 – 2</td><td><b>1–2 red flags</b>: most often Moderate.</td></tr>
+      <tr><td><span class="sw" style="background:#7a48b6"></span>3 – 5</td><td><b>3–5 red flags</b>: most often Considerable.</td></tr>
+      <tr><td><span class="sw" style="background:#3d1569"></span>6 – 7</td><td><b>6–7 red flags</b>: most often High.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>How it was tuned and tested</h3>
+  <p>Each of 144 SNOTEL sites in 69 forecast zones (20 avalanche centers) was paired with its zone's daily rating from the avalanche.org map layer for 1 Dec to 15 Apr of 2023–24, 2024–25 and 2025–26: 34,171 site-days. The count was worked out from the station's own record up to the hour each forecast was issued.</p>
+  <p>Candidate flags and thresholds were searched on the first two winters, keeping the set that made "the level most often forecast at this count" closest to the actual rating. They were then checked on 2025–26, which wasn't used for tuning:</p>
+  <table>
+    <thead><tr><th>Held-out winter 2025–26</th><th class="n">Red-flag count</th><th class="n">Always "Moderate"</th></tr></thead>
+    <tbody>
+      <tr><td>Mean gap from the forecast level</td><td class="n">0.55 levels</td><td class="n">0.62 levels</td></tr>
+      <tr><td>Same level as the forecast</td><td class="n">47%</td><td class="n">43%</td></tr>
+      <tr><td>Within one level</td><td class="n">98%</td><td class="n">95%</td></tr>
+      <tr><td>Rank correlation with the forecast level</td><td class="n">0.38</td><td class="n">–</td></tr>
+    </tbody>
+  </table>
+  <p>Rain on snow, warm spells and nights without refreeze were tested too. Against these forecasts they were no better than chance, even with stricter rules and in spring, so they aren't counted. The Plots page still marks them as context.</p>
+  <p class="mute">Colorado is mostly missing from the test because CAIC forecasts are rarely in the avalanche.org history. Synoptic sites without SWE can't raise the two water-based flags, so their counts run lower.</p>
+
+  <h3>Limits</h3>
+  <ul>
+    <li><b>Wind</b> is the biggest missing piece: wind-drifted slabs form where the station sees little new snow. Most SNOTEL sites sit in sheltered clearings.</li>
+    <li><b>Elevation and aspect</b>: the station describes one spot. Start zones are often higher, colder and windier.</li>
+    <li><b>Buried layers</b>: surface hoar, crusts and old facets can't be seen in a depth or temperature record.</li>
+    <li><b>Low vs. Moderate</b>: these two are hard to tell apart from station weather alone, so the count rarely matches a Low rating.</li>
+    <li><b>Sensors</b>: depth sensors jitter by an inch or two, and pillows report in 0.1-in steps and can drift with temperature.</li>
+  </ul>
+
+
+  <h2 id="avalanche">Avalanche center forecasts</h2>
+  <p>The mountain button on the map shows each U.S. forecast zone in its danger color for today, from the avalanche.org public map layer, loaded straight from avalanche.org in your browser. Tap a zone for the rating, any warning, when it expires, the travel advice and a link to the full forecast. Ratings run from 1 Low (green) to 5 Extreme (black); grey means no rating. Forecasts © American Avalanche Association and USFS National Avalanche Center.</p>
+
+  <h2 id="references">References</h2>
+  <h3>Literature behind the red flags</h3>
+  <ol class="refs">
+    <li>Schweizer, J., Jamieson, J.B., and Schneebeli, M. (2003). Snow avalanche formation. <i>Reviews of Geophysics</i> 41(4), 1016. <a href="https://doi.org/10.1029/2002RG000123" target="_blank" rel="noopener">doi:10.1029/2002RG000123</a></li>
+    <li>Conway, H., and Raymond, C.F. (1993). Snow stability during rain. <i>Journal of Glaciology</i> 39(133), 635–642. <a href="https://doi.org/10.1017/S0022143000016531" target="_blank" rel="noopener">doi:10.1017/S0022143000016531</a></li>
+    <li>Baggi, S., and Schweizer, J. (2009). Characteristics of wet-snow avalanche activity: 20 years of observations from a high alpine valley (Dischma, Switzerland). <i>Natural Hazards</i> 50, 97–108. <a href="https://doi.org/10.1007/s11069-008-9322-7" target="_blank" rel="noopener">doi:10.1007/s11069-008-9322-7</a></li>
+    <li>Peitzsch, E.H., Hendrikx, J., Fagre, D.B., and Reardon, B. (2012). Examining spring wet slab and glide avalanche occurrence along the Going-to-the-Sun Road corridor, Glacier National Park, Montana, USA. <i>Cold Regions Science and Technology</i> 78. <a href="https://doi.org/10.1016/j.coldregions.2012.01.012" target="_blank" rel="noopener">doi:10.1016/j.coldregions.2012.01.012</a></li>
+    <li>Marienthal, A., Hendrikx, J., Birkeland, K.W., and Irvine, K.M. (2015). Meteorological variables to aid forecasting deep slab avalanches on persistent weak layers. <i>Cold Regions Science and Technology</i> 120, 227–236. <a href="https://doi.org/10.1016/j.coldregions.2015.08.007" target="_blank" rel="noopener">doi:10.1016/j.coldregions.2015.08.007</a></li>
+    <li>Schweizer, J., and Jamieson, B. (2010). On surface warming and snow instability. <i>Proceedings, International Snow Science Workshop</i>, Squaw Valley. <a href="https://www.slf.ch/fileadmin/user_upload/WSL/Mitarbeitende/schweizj/Schweizer_Jamieson_Warming__instability_ISSW2010.pdf" target="_blank" rel="noopener">PDF</a></li>
+    <li>Colbeck, S.C. (1982). <i>Growth of faceted crystals in a snow cover.</i> CRREL Report 82-29. <a href="https://www.inscc.utah.edu/~campbell/snowdynamics/reading/colbeck_facetedsnow_1982.pdf" target="_blank" rel="noopener">PDF</a></li>
+    <li>Conlan, M.J.W., and Jamieson, B. (2016). Naturally triggered persistent deep slab avalanches, part 1: avalanche characteristics and weather. <i>Journal of Glaciology</i>. <a href="https://doi.org/10.1017/jog.2016.1" target="_blank" rel="noopener">doi:10.1017/jog.2016.1</a></li>
+    <li>LaChapelle, E.R., and Atwater, M.M. (1961). <i>Avalanche Research at Alta, Utah</i> (precipitation intensity and new snow depth). University of Utah digital collections.</li>
+    <li>Avalanche Canada glossary: <a href="https://avalanche.ca/glossary/terms/critical-loading" target="_blank" rel="noopener">critical loading</a>; avalanche.org encyclopedia: <a href="https://avalanche.org/avalanche-encyclopedia/snowpack/snowpack-observations/signs-of-instability-red-flags/heavy-snowfall-or-rain/loading-loading-rate/snowfall-rates/" target="_blank" rel="noopener">snowfall rates</a>, <a href="https://avalanche.org/avalanche-encyclopedia/settlement/" target="_blank" rel="noopener">settlement</a>.</li>
+  </ol>
+  <h3>Data and code</h3>
+  <ul class="refs">
+    <li>NRCS AWDB REST API: <a href="https://wcc.sc.egov.usda.gov/awdbRestApi/" target="_blank" rel="noopener">wcc.sc.egov.usda.gov/awdbRestApi</a></li>
+    <li>NRCS Report Generator: <a href="https://wcc.sc.egov.usda.gov/reportGenerator/" target="_blank" rel="noopener">wcc.sc.egov.usda.gov/reportGenerator</a></li>
+    <li>Synoptic Weather API: <a href="https://docs.synopticdata.com/services/weather-api" target="_blank" rel="noopener">docs.synopticdata.com</a></li>
+    <li>avalanche.org public map layer: <a href="https://api.avalanche.org/v2/public/products/map-layer" target="_blank" rel="noopener">api.avalanche.org/v2/public/products/map-layer</a></li>
+    <li>Source code, including the data job and the red-flag rules (<code>scripts/stability.py</code>): <a href="https://github.com/HydroTylerKing/snotel-plot" target="_blank" rel="noopener">github.com/HydroTylerKing/snotel-plot</a></li>
+  </ul>
+</div>
+</body>
+</html>
