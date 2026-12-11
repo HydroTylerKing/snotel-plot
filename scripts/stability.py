@@ -11,8 +11,10 @@ checked on the third. See stability.html for the results.
   big24     >= 30 cm of new snow in 24 h, within the last 48 h
   rate      precipitation >= 1 mm of water an hour (3-h average) in the last 12 h
   gain7     snow depth up >= 20 cm in 7 days
-  facet     facet-forming conditions (gradient > 10 degC/m over a pack < 150 cm) on >= 5 of the last 30 days
-  facetload >= 25 cm of new snow in 72 h after facet-forming conditions on >= 10 of the last 30 days
+  facet     buried facet-forming layer: from the season's daily record, a spell of >= 5 facet-forming
+            days (gradient > 10 degC/m over a pack < 150 cm) on the snow surface, then buried by >= 15 cm
+            of new snow, in the last 60 days and with < 100 cm of snow on top
+  facetload a buried facet-forming layer (above) plus >= 15 mm of water gained in 72 h (with new snow)
 
 The facet flags describe weather favorable for faceting; a station can't show whether facets formed.
 
@@ -26,6 +28,7 @@ The same rules are implemented in JavaScript in plot.html (stabilityOf); keep th
 from __future__ import annotations
 
 import math
+from datetime import date as _date, datetime as _datetime, timedelta as _td
 
 
 def _r(x):
@@ -78,11 +81,95 @@ def category(score):
     return CATS[-1][1], CATS[-1][2]
 
 
-def analyze(d_in, w_in, a_f, latest_only=False):
+# Season-long facet-forming history (daily). Tuned on 2023-24 and 2024-25 forecasts.
+LAYER_SPELL, LAYER_BURY_CM, LAYER_MAX_AGE, LAYER_MAX_DEPTH_CM = 5, 15, 60, 100
+
+
+def season_layers(d_in, a_f):
+    """Daily snow depth (in) and mean air temperature (degF) from the start of the season.
+    Returns, for each day, None (no depth that day) or (active layers, burials that day) where each
+    layer is (facet-forming days in its spell, day index it was buried, snow height under it in cm)."""
+    hs = [None if v is None else v * 2.54 for v in d_in]
+    ta = [None if v is None else (v - 32) * 5 / 9 for v in a_f]
+    out = []; surf = 0; acc = 0.0; layers = []; prev = None
+    for k in range(len(hs)):
+        h = hs[k]
+        if h is None:
+            out.append(None); continue
+        if h < 5:                                  # no snowpack: start over
+            surf = 0; acc = 0.0; layers = []; prev = h; out.append(([], [])); continue
+        g = (h - prev) if prev is not None else 0.0
+        if g >= 2:
+            acc += g                               # new snow piling up on the current surface
+        t = ta[k]
+        if t is not None and g < 2 and acc < LAYER_BURY_CM and h < 150 and (0 - t) / (h / 100) > 10:
+            surf += 1                              # a facet-forming day on the surface
+        new = []
+        if acc >= LAYER_BURY_CM:                   # the surface is buried
+            if surf >= LAYER_SPELL:
+                new = [(surf, k, h - acc)]
+                layers = layers + new
+            surf = 0; acc = 0.0
+        layers = [L for L in layers if k - L[1] <= LAYER_MAX_AGE and h - L[2] <= LAYER_MAX_DEPTH_CM and h > L[2] + 5]
+        prev = h
+        out.append((layers, new))
+    return out
+
+
+def _season_daily(d_in, a_f, start, daily):
+    """Daily depth and temperature for the season: the daily record, gaps filled from the hourly grid.
+    Returns (first date, d list, a list) or None when the hourly grid has no start time."""
+    if not start:
+        return None
+    t0 = _datetime.strptime(start, "%Y-%m-%d %H:%M")
+    byday = {}
+    for i, v in enumerate(d_in):                   # from hourly: first depth of the day, mean temperature
+        day = (t0 + _td(hours=i)).date()
+        e = byday.setdefault(day, [None, 0.0, 0])
+        if e[0] is None and v is not None:
+            e[0] = v
+        if a_f and a_f[i] is not None:
+            e[1] += a_f[i]; e[2] += 1
+    hd = {k: (e[0], e[1] / e[2] if e[2] >= 12 else None) for k, e in byday.items()}
+    dd = {}
+    if daily and daily.get("start") and daily.get("d"):
+        d0 = _date.fromisoformat(daily["start"])
+        for k, v in enumerate(daily["d"]):
+            av = daily["a"][k] if daily.get("a") and k < len(daily["a"]) else None
+            dd[d0 + _td(days=k)] = (v, av)
+    days = sorted(set(dd) | set(hd))
+    if not days:
+        return None
+    first, last = days[0], days[-1]
+    n = (last - first).days + 1
+    D = [None] * n; Aa = [None] * n
+    for k in range(n):
+        day = first + _td(days=k)
+        v, av = dd.get(day, (None, None))
+        hv, ha = hd.get(day, (None, None))
+        D[k] = v if v is not None else hv
+        Aa[k] = av if av is not None else ha
+    return first, D, Aa
+
+
+def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None):
     """d_in: snow depth (in), w_in: SWE (in), a_f: air temperature (degF), hourly lists (None = missing).
+    start = the hourly grid's first time ("YYYY-MM-DD HH:MM", station standard time) and daily = the
+    site's daily record {"start", "d", "a"} carry the season-long facet-forming history.
     Returns {"score": [...], "events": [...], "latest": {...} or None}. With latest_only, only the
     last week is worked out (enough for the latest score) and no events are returned."""
     n = len(d_in)
+    t_start = start
+    sd = _season_daily(d_in, a_f, t_start, daily)
+    lay = season_layers(sd[1], sd[2]) if sd else []
+    t0h = _datetime.strptime(t_start, "%Y-%m-%d %H:%M") if t_start else None
+
+    def layers_at(i):
+        # layers known at hour i: from the season record through the previous complete day
+        if not sd or t0h is None:
+            return None
+        k = ((t0h + _td(hours=i)).date() - _td(days=1) - sd[0]).days
+        return lay[k] if 0 <= k < len(lay) else None
     start = max(0, n - 160) if latest_only else 0
     hs = _median5([None if v is None else v * 2.54 for v in d_in])            # cm
     swe = _median5([None if v is None else v * 25.4 for v in (w_in or [None] * n)])  # mm
@@ -146,16 +233,18 @@ def analyze(d_in, w_in, a_f, latest_only=False):
                 srate12 = max(srate12, (swe[j] - swe[j - 3]) / 3)
         gain7 = hs[i] - hs[i - 168] if i >= 168 and hs[i] is not None and hs[i - 168] is not None else None
         fdays = (pf[i + 1] - pf[max(0, i - 720)]) / 24
+        L = layers_at(i)
         up = {
             "new72": g(hn72[i]) >= 10,
             "water72": g(ds72[i]) >= 15 and g(hn72[i]) >= 5,
             "big24": hn24max48 >= 30,
             "rate": srate12 >= 1,
             "gain7": gain7 is not None and gain7 >= 20,
-            "facet": fdays >= 5,
-            "facetload": fdays >= 10 and g(hn72[i]) >= 25,
+            "facet": bool(L and L[0]),
+            "facetload": bool(L and L[0]) and g(ds72[i]) >= 15 and g(hn72[i]) >= 5,
         }
-        det = {"hn72": g(hn72[i]), "ds72": g(ds72[i]), "hn24max48": hn24max48, "srate12": srate12,
+        det = {"layers": (L[0] if L else []), "hs": hs[i],
+               "hn72": g(hn72[i]), "ds72": g(ds72[i]), "hn24max48": hn24max48, "srate12": srate12,
                "gain7": gain7, "fdays": fdays}
         return [k for k in FLAGS if up[k]], det
 
@@ -197,6 +286,13 @@ def analyze(d_in, w_in, a_f, latest_only=False):
                         ev["swe"] = _r(max(sw))
                 events.append(ev)
             i = j + 1
+    if not latest_only and sd and t0h is not None:   # burials of facet-forming surfaces
+        for k, x in enumerate(lay):
+            for spell, _, _ in (x[1] if x else []):
+                day0 = _datetime.combine(sd[0] + _td(days=k), _datetime.min.time())
+                i0 = int(round((day0 - t0h).total_seconds() / 3600))
+                if 0 <= i0 < n:
+                    events.append({"k": "bury", "i0": i0, "i1": i0, "fd": spell})
     events.sort(key=lambda e: e["i0"])
 
     latest = None
@@ -212,5 +308,13 @@ def analyze(d_in, w_in, a_f, latest_only=False):
             info["big"] = _r(det["hn24max48"])
         if det["gain7"] is not None:
             info["g7"] = _r(det["gain7"])
+        if det["layers"]:
+            top = max(det["layers"], key=lambda x: x[1])          # the most recently buried layer
+            k_now = ((t0h + _td(hours=last)).date() - _td(days=1) - sd[0]).days
+            info["ly"] = len(det["layers"])
+            info["lfd"] = max(x[0] for x in det["layers"])
+            info["lage"] = k_now - top[1]
+            if det["hs"] is not None:
+                info["ldep"] = _r(max(0.0, det["hs"] - top[2]))
         latest = info
     return {"score": score, "events": events, "latest": latest}

@@ -102,17 +102,17 @@ h3{font-size:16.5px;margin:20px 0 4px}
       <tr><td>Big storm</td><td>At least 30 cm (12 in) of new snow in 24 h, within the last 48 h</td><td class="n">4%</td><td class="n">82%</td></tr>
       <tr><td>Heavy precipitation rate</td><td>At least 1 mm of water an hour (3-h average) in the last 12 h</td><td class="n">19%</td><td class="n">52%</td></tr>
       <tr><td>Fast-growing snowpack</td><td>Snow depth up at least 20 cm (8 in) in 7 days</td><td class="n">16%</td><td class="n">68%</td></tr>
-      <tr><td>Facet-forming conditions</td><td>Conditions favorable for faceting on at least 5 of the last 30 days: (0 °C − 24-h mean air temperature) ÷ depth above 10 °C/m, with depth under 150 cm. The station can't show whether facets actually formed.</td><td class="n">39%</td><td class="n">33%</td></tr>
-      <tr><td>Load after facet-forming conditions</td><td>At least 25 cm of new snow in 72 h after 10 or more days of facet-forming conditions</td><td class="n">1%</td><td class="n">88%</td></tr>
+      <tr><td>Buried facet-forming layer</td><td>From the whole season's daily record: a spell of at least 5 days of facet-forming conditions on the snow surface, then buried by at least 15 cm (6 in) of new snow, in the last 60 days and with less than 100 cm (40 in) of snow above it. The station can't show whether facets actually formed.</td><td class="n">30%</td><td class="n">40%</td></tr>
+      <tr><td>Load on a buried facet-forming layer</td><td>A buried facet-forming layer (above) and at least 15 mm (0.6 in) of water gained in 72 h, with new snow</td><td class="n">6%</td><td class="n">68%</td></tr>
     </tbody>
   </table>
-  <p class="mute">"Fires on" and "Considerable+" are from the 2025–26 test winter (11,345 site-days); 33% of all those site-days were rated Considerable or higher. The facet-forming-conditions flag fires often and on its own isn't a warning sign, but it helps tell apart Low and Moderate days.</p>
+  <p class="mute">"Fires on" and "Considerable+" are from the 2025–26 test winter (11,345 site-days); 33% of all those site-days were rated Considerable or higher. The buried-layer flag is up on almost a third of site-days and on its own is only a mild warning sign, but it helps tell apart Low and Moderate days. A day counts as facet-forming when (0 °C − the daily mean air temperature) ÷ snow depth is above 10 °C/m with depth under 150 cm.</p>
 
   <h3>What a count means</h3>
   <p>The count's bands line up with the danger level avalanche centers most often issued at that count:</p>
   <table>
     <tbody>
-      <tr><td><span class="sw" style="background:#e6dcf3"></span>0</td><td><b>No red flags</b>: most often rated Moderate (about a third of these days were Low).</td></tr>
+      <tr><td><span class="sw" style="background:#e6dcf3"></span>0</td><td><b>No red flags</b>: most often rated Moderate (nearly 40% of these days were Low).</td></tr>
       <tr><td><span class="sw" style="background:#b896de"></span>1 – 2</td><td><b>1–2 red flags</b>: most often Moderate.</td></tr>
       <tr><td><span class="sw" style="background:#7a48b6"></span>3 – 5</td><td><b>3–5 red flags</b>: most often Considerable.</td></tr>
       <tr><td><span class="sw" style="background:#3d1569"></span>6 – 7</td><td><b>6–7 red flags</b>: most often High.</td></tr>
@@ -121,14 +121,14 @@ h3{font-size:16.5px;margin:20px 0 4px}
 
   <h3>How it was tuned and tested</h3>
   <p>Each of 144 SNOTEL sites in 69 forecast zones (20 avalanche centers) was paired with its zone's daily rating from the avalanche.org map layer for 1 Dec to 15 Apr of 2023–24, 2024–25 and 2025–26: 34,171 site-days. The count was worked out from the station's own record up to the hour each forecast was issued.</p>
-  <p>Candidate flags and thresholds were searched on the first two winters, keeping the set that made "the level most often forecast at this count" closest to the actual rating. They were then checked on 2025–26, which wasn't used for tuning:</p>
+  <p>Candidate flags and thresholds were searched on the first two winters (for the facet flags: spell length, burial depth, how long a layer is kept and how deep it can be buried, using each site's daily record from 1 October), keeping the set that made "the level most often forecast at this count" closest to the actual rating. They were then checked on 2025–26, which wasn't used for tuning. Switching the facet flags from a 30-day count to the whole season's history left the gap the same (0.55 levels) and improved the ordering of days (rank correlation 0.45, up from 0.38):</p>
   <table>
     <thead><tr><th>Held-out winter 2025–26</th><th class="n">Red-flag count</th><th class="n">Always "Moderate"</th></tr></thead>
     <tbody>
       <tr><td>Mean gap from the forecast level</td><td class="n">0.55 levels</td><td class="n">0.62 levels</td></tr>
       <tr><td>Same level as the forecast</td><td class="n">47%</td><td class="n">43%</td></tr>
       <tr><td>Within one level</td><td class="n">98%</td><td class="n">95%</td></tr>
-      <tr><td>Rank correlation with the forecast level</td><td class="n">0.38</td><td class="n">–</td></tr>
+      <tr><td>Rank correlation with the forecast level</td><td class="n">0.45</td><td class="n">–</td></tr>
     </tbody>
   </table>
   <p>Rain on snow, warm spells and nights without refreeze were tested too. Against these forecasts they were no better than chance, even with stricter rules and in spring, so they aren't counted. The Plots page still marks them as context.</p>

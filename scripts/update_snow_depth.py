@@ -514,12 +514,6 @@ def main(out_dir: str) -> int:
                 del grid[k]
         if any(v is not None for arr in grid.values() for v in arr):
             site["hourly"] = {"start": h0.strftime("%Y-%m-%d %H:%M"), **grid}
-        stab = None
-        if not no_depth and not s.get("daily"):
-            try:
-                stab = stability.analyze(grid["d"], grid["w"], grid["a"], latest_only=True)["latest"]
-            except Exception as e:  # noqa: BLE001  never let the index break the data job
-                print(f"Stability: {s['t']}: {e}", flush=True)
 
         # Daily
         d0 = today - timedelta(days=DAILY_DAYS)
@@ -536,6 +530,14 @@ def main(out_dir: str) -> int:
                 del dgrid[k]
         if any(v is not None for arr in dgrid.values() for v in arr):
             site["daily"] = {"start": d0.strftime("%Y-%m-%d"), **dgrid}
+
+        stab = None
+        if not no_depth and not s.get("daily"):
+            try:
+                stab = stability.analyze(grid["d"], grid["w"], grid["a"], latest_only=True,
+                                         start=h0.strftime("%Y-%m-%d %H:%M"), daily=site.get("daily"))["latest"]
+            except Exception as e:  # noqa: BLE001  never let the index break the data job
+                print(f"Stability: {s['t']}: {e}", flush=True)
 
         if "hourly" in site or "daily" in site:
             n_sites += 1

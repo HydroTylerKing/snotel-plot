@@ -265,7 +265,7 @@ const STAB_COL={stable:'#e6dcf3',some:'#b896de',unstable:'#7a48b6',very:'#3d1569
 const STAB_LBL={stable:'No red flags',some:'1\u20132 red flags',unstable:'3\u20135 red flags',very:'6\u20137 red flags'};
 const STAB_TYP={stable:'Moderate',some:'Moderate',unstable:'Considerable',very:'High'};
 const STAB_TYPICAL=['Moderate','Moderate','Moderate','Considerable','Considerable','Considerable','High','High'];
-const STAB_F={new72:'10 cm new in 72 h',water72:'15 mm water in 72 h',big24:'30 cm in 24 h',rate:'heavy precipitation rate',gain7:'depth up 20 cm in 7 days',facet:'facet-forming conditions',facetload:'load after facet-forming conditions'};
+const STAB_F={new72:'10 cm new in 72 h',water72:'15 mm water in 72 h',big24:'30 cm in 24 h',rate:'heavy precipitation rate',gain7:'depth up 20 cm in 7 days',facet:'buried facet-forming layer',facetload:'load on buried facet-forming layer'};
 function stabLine(st){
   const b=st.stab; if(!b) return '';
   const f=(b.f||[]).map(k=>STAB_F[k]).filter(Boolean);

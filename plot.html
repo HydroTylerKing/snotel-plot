@@ -743,8 +743,60 @@ const STAB_FLAGS=['new72','water72','big24','rate','gain7','facet','facetload'];
 const STAB_CATS=[[0,'stable','No red flags'],[2,'some','1\u20132 red flags'],[5,'unstable','3\u20135 red flags'],[7,'very','6\u20137 red flags']];
 const STAB_TYPICAL=['Moderate','Moderate','Moderate','Considerable','Considerable','Considerable','High','High'];
 function stabCat(v){ for(const c of STAB_CATS) if(v<=c[0]) return c; return STAB_CATS[3] }
-function stabilityOf(dIn,wIn,aF,latestOnly){
+// Season-long facet-forming history (daily), as in scripts/stability.py season_layers
+const LAYER_SPELL=5, LAYER_BURY_CM=15, LAYER_MAX_AGE=60, LAYER_MAX_DEPTH_CM=100;
+function seasonLayers(dIn,aF){
+  const hs=dIn.map(v=>v==null?null:v*2.54), ta=aF.map(v=>v==null?null:(v-32)*5/9);
+  const out=[]; let surf=0, acc=0, layers=[], prev=null;
+  for(let k=0;k<hs.length;k++){
+    const h=hs[k];
+    if(h==null){ out.push(null); continue }
+    if(h<5){ surf=0; acc=0; layers=[]; prev=h; out.push([[],[]]); continue }
+    const g=prev!=null?h-prev:0;
+    if(g>=2) acc+=g;
+    const t=ta[k];
+    if(t!=null&&g<2&&acc<LAYER_BURY_CM&&h<150&&(0-t)/(h/100)>10) surf+=1;
+    let nw=[];
+    if(acc>=LAYER_BURY_CM){
+      if(surf>=LAYER_SPELL){ nw=[[surf,k,h-acc]]; layers=layers.concat(nw) }
+      surf=0; acc=0;
+    }
+    layers=layers.filter(L=>k-L[1]<=LAYER_MAX_AGE&&h-L[2]<=LAYER_MAX_DEPTH_CM&&h>L[2]+5);
+    prev=h;
+    out.push([layers,nw]);
+  }
+  return out;
+}
+// Daily depth and temperature for the season: the daily record, gaps filled from the hourly grid.
+// Days are whole days since 1970 in station standard time (times here are standard time stored as UTC).
+function seasonDaily(dIn,aF,t0ms,daily){
+  if(t0ms==null) return null;
+  const hd=new Map();
+  for(let i=0;i<dIn.length;i++){
+    const day=Math.floor((t0ms+i*3600e3)/864e5);
+    let e=hd.get(day); if(!e){ e=[null,0,0]; hd.set(day,e) }
+    if(e[0]==null&&dIn[i]!=null) e[0]=dIn[i];
+    if(aF&&aF[i]!=null){ e[1]+=aF[i]; e[2]++ }
+  }
+  const dd=new Map();
+  if(daily&&daily.start&&daily.d){
+    const d0=Math.floor(Date.parse(daily.start+'T00:00:00Z')/864e5);
+    daily.d.forEach((v,k)=>dd.set(d0+k,[v,daily.a&&k<daily.a.length?daily.a[k]:null]));
+  }
+  const days=[...new Set([...dd.keys(),...hd.keys()])].sort((a,b)=>a-b);
+  if(!days.length) return null;
+  const first=days[0], n=days[days.length-1]-first+1, D=new Array(n).fill(null), Aa=new Array(n).fill(null);
+  for(let k=0;k<n;k++){
+    const x=dd.get(first+k)||[null,null], e=hd.get(first+k), hv=e?e[0]:null, ha=e&&e[2]>=12?e[1]/e[2]:null;
+    D[k]=x[0]!=null?x[0]:hv; Aa[k]=x[1]!=null?x[1]:ha;
+  }
+  return {first,D,Aa};
+}
+function stabilityOf(dIn,wIn,aF,latestOnly,t0ms,daily){
   const n=dIn.length, start=latestOnly?Math.max(0,n-160):0;
+  const sd=seasonDaily(dIn,aF||dIn.map(()=>null),t0ms==null?null:t0ms,daily), lay=sd?seasonLayers(sd.D,sd.Aa):[];
+  const dayOf=i=>Math.floor((t0ms+i*3600e3)/864e5);
+  const layersAt=i=>{ if(!sd) return null; const k=dayOf(i)-1-sd.first; return k>=0&&k<lay.length?lay[k]:null };
   const med5=x=>x.map((v,i)=>{ if(v==null) return null; const w=x.slice(Math.max(0,i-2),i+3).filter(y=>y!=null).sort((a,b)=>a-b); return w.length>=3?w[Math.floor(w.length/2)]:v });
   const wmin=(x,i,k)=>{let m=null; for(let j=Math.max(0,i-k);j<=i;j++) if(x[j]!=null&&(m==null||x[j]<m)) m=x[j]; return m};
   const hs=med5(dIn.map(v=>v==null?null:v*2.54)), swe=med5((wIn||dIn.map(()=>null)).map(v=>v==null?null:v*25.4)), ta=(aF||dIn.map(()=>null)).map(v=>v==null?null:(v-32)*5/9);
@@ -779,10 +831,10 @@ function stabilityOf(dIn,wIn,aF,latestOnly){
     let hn48=0; for(let j=Math.max(0,i-48);j<=i;j++) hn48=Math.max(hn48,g(hn24[j]));
     let sr=0; for(let j=Math.max(3,i-12);j<=i;j++) if(swe[j]!=null&&swe[j-3]!=null) sr=Math.max(sr,(swe[j]-swe[j-3])/3);
     const gain7=i>=168&&hs[i]!=null&&hs[i-168]!=null?hs[i]-hs[i-168]:null;
-    const fdays=(pf[i+1]-pf[Math.max(0,i-720)])/24;
+    const fdays=(pf[i+1]-pf[Math.max(0,i-720)])/24, L=layersAt(i), act=!!(L&&L[0].length);
     const up={new72:g(hn72[i])>=10, water72:g(ds72[i])>=15&&g(hn72[i])>=5, big24:hn48>=30, rate:sr>=1,
-              gain7:gain7!=null&&gain7>=20, facet:fdays>=5, facetload:fdays>=10&&g(hn72[i])>=25};
-    return [STAB_FLAGS.filter(k=>up[k]),{hn72:g(hn72[i]),ds72:g(ds72[i]),hn48,sr,gain7,fdays}];
+              gain7:gain7!=null&&gain7>=20, facet:act, facetload:act&&g(ds72[i])>=15&&g(hn72[i])>=5};
+    return [STAB_FLAGS.filter(k=>up[k]),{layers:L?L[0]:[],hs:hs[i],hn72:g(hn72[i]),ds72:g(ds72[i]),hn48,sr,gain7,fdays}];
   }
   const score=A();
   for(let i=Math.max(start,latestOnly?n-8:0);i<n;i++){
@@ -814,6 +866,10 @@ function stabilityOf(dIn,wIn,aF,latestOnly){
         i=j+1;
       }
     }
+    if(sd&&t0ms!=null) lay.forEach((x,k)=>{ for(const L of (x?x[1]:[])){
+      const i0=Math.round(((sd.first+k)*864e5-t0ms)/3600e3);
+      if(i0>=0&&i0<n) events.push({k:'bury',i0,i1:i0,fd:L[0]});
+    } });
     events.sort((a,b)=>a.i0-b.i0);
   }
   let latest=null, last=null;
@@ -824,6 +880,11 @@ function stabilityOf(dIn,wIn,aF,latestOnly){
     if(swe[last]!=null) info.swe=Math.round(det.ds72);
     if(up.includes('big24')) info.big=Math.round(det.hn48);
     if(det.gain7!=null) info.g7=Math.round(det.gain7);
+    if(det.layers.length){
+      let top=det.layers[0]; for(const x of det.layers) if(x[1]>top[1]) top=x;
+      info.ly=det.layers.length; info.lfd=Math.max(...det.layers.map(x=>x[0])); info.lage=dayOf(last)-1-sd.first-top[1];
+      if(det.hs!=null) info.ldep=Math.round(Math.max(0,det.hs-top[2]));
+    }
     latest=info;
   }
   return {score,events,latest};
@@ -841,7 +902,7 @@ function stabFor(trip,rows){
   const d=new Array(n).fill(null), w=new Array(n).fill(null), a=new Array(n).fill(null);
   for(const [t,v] of m){ const i=Math.round((t-t0)/3600e3); d[i]=v.d; w[i]=v.w; a[i]=v.a }
   if(!d.some(v=>v!=null)) return null;
-  const r=stabilityOf(d,w,a,false), byT=new Map();
+  const r=stabilityOf(d,w,a,false,t0,f&&f.daily?f.daily:null), byT=new Map();
   r.score.forEach((v,i)=>{ if(v!=null) byT.set(t0+i*3600e3,v) });
   return {byT, latest:r.latest, latestT:r.latest?t0+r.score.reduce((L,v,i)=>v!=null?i:L,0)*3600e3:null,
           events:r.events.map(e=>({...e,t0:t0+e.i0*3600e3,t1:t0+e.i1*3600e3}))};
@@ -852,10 +913,10 @@ function shiftStab(st,sh){
   return {...st, byT, latestT:st.latestT!=null?st.latestT+sh:null, events:st.events.map(e=>({...e,t0:e.t0+sh,t1:e.t1+sh}))};
 }
 const STAB_COL={stable:'#e6dcf3',some:'#b896de',unstable:'#7a48b6',very:'#3d1569'};
-const EV_STYLE={storm:['#2f7ed8','Storm'],rate:['#0b3c8c','Rate'],rain:['#0f9d8f','Rain'],wet:['#e3a008','Melt'],facet:['#8b5cf6','Facet wx'],settle:['#3fa34d','Settle']};
+const EV_STYLE={storm:['#2f7ed8','Storm'],rate:['#0b3c8c','Rate'],rain:['#0f9d8f','Rain'],wet:['#e3a008','Melt'],facet:['#8b5cf6','Facet wx'],bury:['#4c1d95','Buried'],settle:['#3fa34d','Settle']};
 function stabUnits(cm){ return state.units==='met'?`${Math.round(cm)} cm`:`${(cm/2.54).toFixed(cm>=25?0:1)} in` }
 function sweUnits(mm){ return state.units==='met'?`${Math.round(mm)} mm`:`${(mm/25.4).toFixed(1)} in` }
-const STAB_SHORT={new72:'10 cm new in 72 h',water72:'15 mm water in 72 h',big24:'30 cm in 24 h',rate:'heavy precipitation rate',gain7:'depth up 20 cm in 7 days',facet:'facet-forming conditions',facetload:'load after facet-forming conditions'};
+const STAB_SHORT={new72:'10 cm new in 72 h',water72:'15 mm water in 72 h',big24:'30 cm in 24 h',rate:'heavy precipitation rate',gain7:'depth up 20 cm in 7 days',facet:'buried facet-forming layer',facetload:'load on buried facet-forming layer'};
 function stabFactorText(k,L){
   switch(k){
     case 'new72': return `New snow: ${stabUnits(L.hn||0)} in the last 72 h (flag at 10 cm / 4 in). Recent snow hasn\u2019t had time to bond to the old surface.`;
@@ -863,8 +924,8 @@ function stabFactorText(k,L){
     case 'big24': return `Big storm: ${stabUnits(L.big||30)} in 24 h within the last 2 days (flag at 30 cm / 12 in), the classic critical amount for natural avalanches.`;
     case 'rate': return 'Heavy precipitation rate: at least 1 mm of water an hour in the last 12 h. Loading is outpacing the settlement that strengthens new snow.';
     case 'gain7': return `Fast-growing snowpack: depth up ${stabUnits(L.g7||20)} in 7 days (flag at 20 cm / 8 in). A week of loading builds slabs.`;
-    case 'facet': return `Facet-forming conditions: cold air over a shallow snowpack (a temperature gradient above 10 \u00b0C/m) on ${L.fd} of the last 30 days (flag at 5). These conditions favor weak, sugary faceted grains that can persist for weeks; whether facets actually formed can\u2019t be seen from the station.`;
-    case 'facetload': return 'New load after facet-forming conditions: 25 cm or more of new snow in 72 h after 10 or more days of facet-forming conditions, the classic setup for persistent slab avalanches if a weak layer did form.';
+    case 'facet': return `Buried facet-forming layer: this season a spell of ${L.lfd||5} or more days of facet-forming conditions on the snow surface (cold air over a shallow pack) was buried${L.ly>1?` (${L.ly} such layers are on record)`:''}, most recently ${(L.lage||0)+1}\u2013${(L.lage||0)+2} days ago, now under about ${stabUnits(L.ldep||0)} of snow. A weak layer may have formed; the station can\u2019t show whether it did. Kept for 60 days after burial or until more than 100 cm (40 in) of snow lies above it.`;
+    case 'facetload': return `New load on a buried facet-forming layer: ${sweUnits(L.swe||0)} of water added in 72 h on top of it, the classic setup for persistent slab avalanches if a weak layer did form.`;
   }
   return '';
 }
@@ -875,6 +936,7 @@ function stabEventText(e){
     case 'rain': return 'Rain on snow: added weight and water weaken the surface layers; most unstable in the first hours.';
     case 'wet': return 'Warm with little or no refreeze: meltwater soaking in; wet loose and wet slab avalanches become possible.';
     case 'facet': return 'Facet-forming conditions: cold air over shallow snow favors weak faceted grains that can persist and be buried.';
+    case 'bury': return `Burial: a surface with ${e.fd} days of facet-forming conditions was buried by 15 cm (6 in) or more of new snow. It is tracked as a possible persistent weak layer for up to 60 days.`;
     case 'settle': return 'Settling in cold weather: the snowpack is compacting and gaining strength.';
   }
   return '';
