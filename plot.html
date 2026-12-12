@@ -72,8 +72,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .read{padding:6px 8px 2px;font-size:14px;min-height:26px;font-variant-numeric:tabular-nums}
 .read .rh{font-weight:600}
 .read .rt{color:var(--mute);font-size:13px}
+.linkbtn{background:none;border:0;padding:0;margin:0;color:var(--accent);text-decoration:underline;cursor:pointer;font:inherit}
 .read .rg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 14px;margin-top:2px}
-.read .rg span{white-space:nowrap}
+.read .rg span{white-space:normal;overflow-wrap:anywhere}
 .read .up{color:#2a6fb0}
 .read .sus{color:#c56a12;font-size:12px;font-weight:600}
 .qanote{font-size:13px;color:var(--ink);padding:2px 8px 6px}
@@ -170,7 +171,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
   <nav><a href="./" data-stamp>Map</a><a href="plot.html" aria-current="page" data-stamp>Plots</a><a href="info.html">Info</a></nav>
 
   <div class="chart" id="chartCard">
-    <div class="chead"><div class="ctitle" id="ctitle"></div><span class="cbtns"><button class="clip" type="button" id="sliderBtn" aria-pressed="true" aria-label="Time slider" title="Time slider: dashed line and change readout"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2.5M12 9v2.5M12 15v2.5M12 21v0"/><path d="M7 9l-3 3 3 3M17 9l3 3-3 3"/></svg></button><button class="clip" type="button" id="deltaBtn" aria-pressed="false" aria-label="Show change from the slider time to the latest reading" title="Δ: change from the slider time to the latest reading"><span aria-hidden="true" style="font:700 19px/1 'Public Sans',system-ui,sans-serif">Δ</span></button><button class="clip" type="button" id="stabBtn" aria-pressed="true" aria-label="Red flags and snowpack notes (experimental)" title="Red flags and snowpack notes (experimental)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M3 13.5c3-1.5 6 1 9-.5s6-2 9-.5M3 9c3-1.5 6 1 9-.5s6-2 9-.5"/><path d="M14 4l-2 5 3 2-2 5" stroke-width="1.6"/></svg></button><button class="clip" type="button" id="cmpBtn" aria-pressed="false" aria-label="Compare sites" title="Compare up to 5 sites"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16l5-6 4 4 4-7 5 5"/><path d="M3 20l5-3 4 1 4-3 5 1" opacity=".55"/></svg></button><span class="dtool"><button class="clip" type="button" id="daysBtn" aria-expanded="false" aria-controls="daysPop" aria-label="Days back to plot" title="Days back to plot"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></button><div class="dpop" id="daysPop" hidden><label for="daysIn">Days back to plot</label><div class="drow"><input id="daysIn" type="number" min="1" max="400" step="1" inputmode="numeric"><button class="btn sm" type="button" id="daysGo">Show</button></div><div class="quick" id="daysQuick"><button type="button" data-d="1">1</button><button type="button" data-d="3">3</button><button type="button" data-d="7">7</button><button type="button" data-d="14">14</button><button type="button" data-d="30">30</button><button type="button" data-d="wy">Water yr</button></div></div></span><button class="clip" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Units: inches (tap for cm)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="8" width="21" height="8" rx="1.5"/><path d="M5.5 8v3M9.5 8v4.5M13.5 8v3M17.5 8v4.5"/></svg></button><button class="clip" type="button" id="refreshBtn" aria-label="Refresh this station from NRCS" title="Get the latest readings for this station from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button class="clip" type="button" id="dlBtn" aria-label="Download data as CSV" title="Download data as CSV (with source header)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></button><button class="clip" type="button" id="copyFig" aria-label="Copy plot as an image" title="Copy plot (with dashed line and stats)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button class="clip" type="button" id="shareBtn" aria-label="Copy link to this view" title="Copy link to this view"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button></span></div>
+    <div class="chead"><div class="ctitle" id="ctitle"></div><span class="cbtns"><button class="clip" type="button" id="sliderBtn" aria-pressed="true" aria-label="Time slider" title="Time slider: dashed line and change readout"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2.5M12 9v2.5M12 15v2.5M12 21v0"/><path d="M7 9l-3 3 3 3M17 9l3 3-3 3"/></svg></button><button class="clip" type="button" id="deltaBtn" aria-pressed="false" aria-label="Show change from the slider time to the latest reading" title="Δ: change between two times (end defaults to the latest reading; drag either line)"><span aria-hidden="true" style="font:700 19px/1 'Public Sans',system-ui,sans-serif">Δ</span></button><button class="clip" type="button" id="stabBtn" aria-pressed="true" aria-label="Red flags and snowpack notes (experimental)" title="Red flags and snowpack notes (experimental)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M3 13.5c3-1.5 6 1 9-.5s6-2 9-.5M3 9c3-1.5 6 1 9-.5s6-2 9-.5"/><path d="M14 4l-2 5 3 2-2 5" stroke-width="1.6"/></svg></button><button class="clip" type="button" id="cmpBtn" aria-pressed="false" aria-label="Compare sites" title="Compare up to 5 sites"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16l5-6 4 4 4-7 5 5"/><path d="M3 20l5-3 4 1 4-3 5 1" opacity=".55"/></svg></button><span class="dtool"><button class="clip" type="button" id="daysBtn" aria-expanded="false" aria-controls="daysPop" aria-label="Days back to plot" title="Days back to plot"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></button><div class="dpop" id="daysPop" hidden><label for="daysIn">Days back to plot</label><div class="drow"><input id="daysIn" type="number" min="1" max="400" step="1" inputmode="numeric"><button class="btn sm" type="button" id="daysGo">Show</button></div><div class="quick" id="daysQuick"><button type="button" data-d="1">1</button><button type="button" data-d="3">3</button><button type="button" data-d="7">7</button><button type="button" data-d="14">14</button><button type="button" data-d="30">30</button><button type="button" data-d="wy">Water yr</button></div></div></span><button class="clip" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Units: inches (tap for cm)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="8" width="21" height="8" rx="1.5"/><path d="M5.5 8v3M9.5 8v4.5M13.5 8v3M17.5 8v4.5"/></svg></button><button class="clip" type="button" id="refreshBtn" aria-label="Refresh this station from NRCS" title="Get the latest readings for this station from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button class="clip" type="button" id="dlBtn" aria-label="Download data as CSV" title="Download data as CSV (with source header)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></button><button class="clip" type="button" id="copyFig" aria-label="Copy plot as an image" title="Copy plot (with dashed line and stats)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button class="clip" type="button" id="shareBtn" aria-label="Copy link to this view" title="Copy link to this view"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button></span></div>
     <div class="cbar" id="cbar"></div><datalist id="stList"></datalist>
     <div class="msg" id="liveMsg" aria-live="polite"></div>
     <div class="cmeta" id="cmeta"></div>
@@ -181,7 +182,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
     <div class="sample" id="sampleNote">Showing sample data until a site loads.</div>
   </div>
 
-  <input type="hidden" id="chg" value="24">
+  <input type="hidden" id="chg" value="24"><input type="hidden" id="chgEnd" value="0">
   <details class="box" id="settingsAll">
     <summary><span>Settings</span> <span class="ctlsum" id="ctlSum"></span></summary>
     <h3>Site and period</h3>
@@ -241,7 +242,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
   </details>
 
 
-  <details class="foot about" id="aboutPlot"><summary>About this data</summary><p>Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. The site keeps 31 days of hourly and 400 days of daily data. Times are station local standard time; in a comparison, sites in other time zones are shifted to the first site’s standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. Time slider: drag across the chart to read the values at that time; with Δ on, the readout gives the change from that time to the latest reading. Wind: the V points downwind (a north wind points down); crowded points are averaged and the window is shown on the panel. Quality check: a depth reading that jumps 3 in or more (SWE 0.3 in) and comes straight back is marked suspect, and a site’s repeated maximum value is treated as a “no data” code and removed. Red flags (experimental): how many of 8 weather red flags are up in the depth, SWE and temperature record plus modeled wind (new snow, water load, a big storm, heavy precipitation rate, fast snowpack growth, strong wind with new snow, a buried facet-forming layer, new load on it); modeled wind from Open-Meteo (CC BY 4.0) also gives the likely loaded aspects, tuned against three winters of avalanche center forecasts; it is not an avalanche forecast. <a href="info.html#red-flags">How it works</a>. Favorites, the comparison list and these settings are saved in this browser.</p><p><a href="info.html">All data sources, methods and references →</a></p></details>
+  <details class="foot about" id="aboutPlot"><summary>About this data</summary><p>Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. The site keeps 31 days of hourly and 400 days of daily data. Times are station local standard time; in a comparison, sites in other time zones are shifted to the first site’s standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. Time slider: drag across the chart to read the values at that time; with Δ on, the readout gives the change between two lines: the start, and an end that sits at the latest reading until you drag it (press near either line to move it; “Reset end to latest” puts it back). Wind: the V points downwind (a north wind points down); crowded points are averaged and the window is shown on the panel. Quality check: a depth reading that jumps 3 in or more (SWE 0.3 in) and comes straight back is marked suspect, and a site’s repeated maximum value is treated as a “no data” code and removed. Red flags (experimental): how many of 8 weather red flags are up in the depth, SWE and temperature record plus modeled wind (new snow, water load, a big storm, heavy precipitation rate, fast snowpack growth, strong wind with new snow, a buried facet-forming layer, new load on it); modeled wind from Open-Meteo (CC BY 4.0) also gives the likely loaded aspects, tuned against three winters of avalanche center forecasts; it is not an avalanche forecast. <a href="info.html#red-flags">How it works</a>. Favorites, the comparison list and these settings are saved in this browser.</p><p><a href="info.html">All data sources, methods and references →</a></p></details>
 </div>
 <script>
 {
@@ -467,7 +468,7 @@ function viewParams(){
   const t=currentSite(); if(t) p.set('site',t);
   if(state.cmpMode&&state.cmp.length) p.set('cmp',state.cmp.join(','));
   p.set('res',state.res); p.set('start',$('d0').value); p.set('end',$('d1').value);
-  p.set('chg',$('chg').value||'24'); p.set('min',$('mind').value||'2'); p.set('units',state.units);
+  p.set('chg',$('chg').value||'24'); if(+$('chgEnd').value>0) p.set('end',$('chgEnd').value); else p.delete('end'); p.set('min',$('mind').value||'2'); p.set('units',state.units);
   p.set('panels',(state.panels.includes('WIND')?state.panels:[...state.panels,'NOWIND']).join(','));
   return p;
 }
@@ -479,7 +480,7 @@ function applyParams(p){
   if(p.get('units')==='met'||p.get('units')==='imp') state.units=p.get('units');
   if(okDate(p.get('start'))) $('d0').value=p.get('start');
   if(okDate(p.get('end'))) $('d1').value=p.get('end');
-  if(+p.get('chg')>0) $('chg').value=+p.get('chg');
+  if(+p.get('chg')>0) $('chg').value=+p.get('chg'); if(+p.get('end')>0) $('chgEnd').value=+p.get('end');
   if(p.get('min')!=null&&+p.get('min')>=0) $('mind').value=+p.get('min');
   if(p.get('panels')!=null){const raw=p.get('panels').split(','), v=raw.filter(x=>ALL_PANELS.includes(x)); if(!raw.includes('NOWIND')&&!v.includes('WIND')) v.push('WIND'); state.panels=v}
   if(p.get('cmp')){
@@ -1292,9 +1293,19 @@ function renderCmp(){
   drawStabBox(xa,xb);
   drawHover(); scheduleFigure(); if(typeof updateSummary==='function') updateSummary();
 }
-function readHead(D,tRef,tEnd,hrs){
-  return D?`<div><span class="rh">${hoursText(hrs)} back</span> <span class="rt">${esc(fmtTime(tRef))} → ${esc(fmtTime(tEnd))}</span></div>`
-          :`<div><span class="rh">${esc(fmtTime(tRef))}</span> <span class="rt">${hrs>0?hoursText(hrs)+' before the latest reading':'latest reading'}</span></div>`;
+// The Δ window: start = chg hours before the latest reading; end = chgEnd hours before it (0 = latest),
+// only with Δ on. Returns indexes into rows.
+function deltaWindow(rows,D){
+  const iLast=lastIndex(rows), tLast=rows[iLast].t;
+  const wv=parseFloat($('chg').value), want=isFinite(wv)?Math.max(0,wv):24;
+  const ev=parseFloat($('chgEnd').value), back=D&&isFinite(ev)?Math.max(0,ev):0;
+  const iEnd=back>0?Math.max(D?1:0,nearestIndex(rows,tLast-back*3600e3,iLast)):iLast;
+  const iRef=Math.min(nearestIndex(rows,tLast-want*3600e3,iLast),Math.max(0,iEnd-(D?1:0)));
+  return {iLast,tLast,iEnd,tEnd:rows[iEnd].t,iRef,tRef:rows[iRef].t,endMoved:iEnd!==iLast};
+}
+function readHead(D,tRef,tEnd,hrs,endMoved){
+  if(D) return `<div><span class="rh">${hoursText(hrs)}</span> <span class="rt">${esc(fmtTime(tRef))} → ${esc(fmtTime(tEnd))}${endMoved?' · <button type="button" class="linkbtn" id="endReset">Reset end to latest</button>':' (latest)'}</span></div>`;
+  return `<div><span class="rh">${esc(fmtTime(tRef))}</span> <span class="rt">${hrs>0?hoursText(hrs)+' before the latest reading':'latest reading'}</span></div>`;
 }
 function tzNote(S){
   const tzs=new Set(S.filter(x=>x.tz!=null).map(x=>x.tz));
@@ -1302,20 +1313,19 @@ function tzNote(S){
 }
 function drawHoverCmp(){
   const g=document.getElementById('hov'), rd=$('read'), S=geo.cmp;
-  const rows=geo.rows, iEnd=lastIndex(rows), tEnd=rows[iEnd].t;
-  const wv=parseFloat($('chg').value), want=isFinite(wv)?Math.max(0,wv):24, D=state.delta===true;
-  const iRef=Math.min(nearestIndex(rows,tEnd-want*3600e3,iEnd),Math.max(0,iEnd-(D?1:0)));
-  const tRef=rows[iRef].t, hrs=(tEnd-tRef)/3600e3, x0=geo.X(tRef), x1=geo.X(tEnd);
+  const rows=geo.rows, D=state.delta===true, W=deltaWindow(rows,D), {iEnd,tEnd,iRef,tRef}=W;
+  const hrs=(tEnd-tRef)/3600e3, x0=geo.X(tRef), x1=geo.X(tEnd);
   const spec={SNWD:['Depth',0,' '+geo.lu],WTEQ:['SWE',geo.su==='mm'?0:1,' '+geo.su],DEN:['Density',0,'%'],TEMP:['Air temp',1,'°'+geo.tu],WIND:['Wind',1,' '+geo.wu],PREC:['Precip',geo.lu==='cm'?1:2,' '+geo.lu],STAB:['Red flags',0,'']};
   let s='';
   for(const p of geo.panels){
     if(D) s+=`<rect x="${x0}" y="${p.y0}" width="${Math.max(0,x1-x0)}" height="${p.y1-p.y0}" fill="var(--accent)" opacity=".08"/>`;
     s+=`<line x1="${x0}" x2="${x0}" y1="${p.y0}" y2="${p.y1}" stroke="var(--trace)" stroke-width="1.6" stroke-dasharray="6 4"/>`;
+    if(D) s+=`<line x1="${x1}" x2="${x1}" y1="${p.y0}" y2="${p.y1}" stroke="var(--trace)" stroke-width="1.6" stroke-dasharray="2 3"/>`;
   }
   const lines=[];
   for(const x of S){
     if(!x.d.length){ lines.push(`<div class="crow" data-color="${x.color}"><i style="background:${x.color}"></i><b class="n">${esc(x.name)}</b><span>no data</span></div>`); continue }
-    const je=lastIndex(x.d), jr=Math.min(nearestIndex(x.d,tRef,je),Math.max(0,je-(D?1:0)));
+    const jl=lastIndex(x.d), je=W.endMoved?nearestIndex(x.d,tEnd,jl):jl, jr=Math.min(nearestIndex(x.d,tRef,je),Math.max(0,je-(D?1:0)));
     const near=Math.abs(x.d[jr].t-tRef)<=Math.max(3*x.med,3600e3*1.5);
     const parts=[];
     for(const p of geo.panels){
@@ -1335,7 +1345,7 @@ function drawHoverCmp(){
     lines.push(`<div class="crow" data-color="${x.color}"><i style="background:${x.color}"></i><b class="n">${esc(x.name)}</b>${parts.join('')||'<span>–</span>'}</div>`);
   }
   g.innerHTML=s;
-  rd.innerHTML=`${readHead(D,tRef,tEnd,hrs)}${lines.join('')}`;
+  rd.innerHTML=`${readHead(D,tRef,tEnd,hrs,W.endMoved)}${lines.join('')}`;
   $('cmeta').textContent=tzNote(S).replace(/^ · /,'');
 }
 // ---------- reference (dashed) line: follows the mouse or finger ----------
@@ -1379,15 +1389,14 @@ function drawHover(){
     return;
   }
   if(geo.cmp) return drawHoverCmp();
-  const rows=geo.rows, iEnd=lastIndex(rows), tEnd=rows[iEnd].t;
-  const wv=parseFloat($('chg').value), want=isFinite(wv)?Math.max(0,wv):24, D=state.delta===true;
-  const iRef=Math.min(nearestIndex(rows,tEnd-want*3600e3,iEnd),Math.max(0,iEnd-(D?1:0)));
-  const tRef=rows[iRef].t, hrs=(tEnd-tRef)/3600e3, x0=geo.X(tRef), x1=geo.X(tEnd);
+  const rows=geo.rows, D=state.delta===true, W=deltaWindow(rows,D), {iEnd,tEnd,iRef,tRef}=W;
+  const hrs=(tEnd-tRef)/3600e3, x0=geo.X(tRef), x1=geo.X(tEnd);
   const top=geo.panels[0].y0, bot=geo.panels[geo.panels.length-1].y1;
   let s='';
   for(const p of geo.panels){
     if(D) s+=`<rect x="${x0}" y="${p.y0}" width="${Math.max(0,x1-x0)}" height="${p.y1-p.y0}" fill="var(--accent)" opacity=".08"/>`;
     s+=`<line x1="${x0}" x2="${x0}" y1="${p.y0}" y2="${p.y1}" stroke="var(--trace)" stroke-width="1.6" stroke-dasharray="6 4"/>`;
+    if(D) s+=`<line x1="${x1}" x2="${x1}" y1="${p.y0}" y2="${p.y1}" stroke="var(--trace)" stroke-width="1.6" stroke-dasharray="2 3"/>`;
     const a=valNear(rows,iRef,p.k,-1), b=valNear(rows,iEnd,p.k,-1);
     if(a) s+=`<circle cx="${geo.X(rows[a.i].t)}" cy="${p.Y(a.v)}" r="4" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/>`;
     if(b&&D) s+=`<circle cx="${geo.X(rows[b.i].t)}" cy="${p.Y(b.v)}" r="4" fill="var(--accent)" stroke="var(--card)" stroke-width="1.5"/>`;
@@ -1416,18 +1425,28 @@ function drawHover(){
     const sus=geo.qa&&geo.qa[k]&&(geo.qa[k][a.i]||geo.qa[k][b.i]);
     return `<span>${name}: ${r(a.v)} → ${r(b.v)}${u} <b class="${cls}">(${ch>0?'+':ch<0?'−':'±'}${r(Math.abs(ch))})</b>${sus?' <span class="sus">suspect</span>':''}</span>`;
   });
-  rd.innerHTML=`${readHead(D,tRef,tEnd,hrs)}<div class="rg">${parts.join('')}</div>`;
+  rd.innerHTML=`${readHead(D,tRef,tEnd,hrs,W.endMoved)}<div class="rg">${parts.join('')}</div>`;
   $('cmeta').textContent='';
 }
+// Pointer on the chart. Without Δ the dashed line follows the pointer. With Δ, pressing picks the nearer
+// of the two lines (start or end) and dragging moves it; a hovering mouse moves nothing.
 function pick(ev){
   if(!geo||!geo.rows.length||state.slider===false) return;
+  const D=state.delta===true, down=ev.type==='pointerdown';
+  if(D&&!down&&!ev.buttons) return;
   const b=$('svg').getBoundingClientRect(), px=(ev.clientX-b.left)*($('svg').viewBox.baseVal.width/b.width);
-  const t=geo.xa+(px-geo.mL)/geo.pw*(geo.xb-geo.xa), rows=geo.rows, iEnd=lastIndex(rows);
-  const i=Math.min(nearestIndex(rows,t,iEnd),Math.max(0,iEnd-(state.delta?1:0)));
-  const h=Math.round((rows[iEnd].t-rows[i].t)/3600e3);
-  if(String(h)===$('chg').value) return;
-  $('chg').value=String(h); drawHover(); scheduleFigure(); clearTimeout(urlTimer); urlTimer=setTimeout(syncUrl,400);
+  const t=geo.xa+(px-geo.mL)/geo.pw*(geo.xb-geo.xa), rows=geo.rows, W=deltaWindow(rows,D), iLast=W.iLast;
+  if(D&&down) state.dragEnd=Math.abs(px-geo.X(W.tEnd))<Math.abs(px-geo.X(W.tRef));
+  let id='chg', h;
+  if(D&&state.dragEnd){
+    const i=Math.max(W.iRef+1,nearestIndex(rows,t,iLast)); id='chgEnd'; h=Math.round((rows[iLast].t-rows[i].t)/3600e3);
+  } else {
+    const i=Math.min(nearestIndex(rows,t,iLast),Math.max(0,W.iEnd-(D?1:0))); h=Math.round((rows[iLast].t-rows[i].t)/3600e3);
+  }
+  if(String(h)===$(id).value) return;
+  $(id).value=String(h); drawHover(); scheduleFigure(); clearTimeout(urlTimer); urlTimer=setTimeout(syncUrl,400);
 }
+document.addEventListener('click',e=>{ if(e.target&&e.target.id==='endReset'){ $('chgEnd').value='0'; drawHover(); scheduleFigure(); syncUrl() } });
 let urlTimer=null;
 
 // ---------- copy CSV ----------
@@ -1590,7 +1609,8 @@ function figureCanvas(){
     let xml=new XMLSerializer().serializeToString(clone).replace(/var\(--[a-z-]+\)/g,m=>cssColor(m)).replace(/currentColor/g,ink);
     xml=xml.replace('<svg ','<svg font-family="Helvetica, Arial, sans-serif" ');
     // stats from the readout
-    const rd=$('read'), headLine=rd.querySelector('div')?rd.querySelector('div').textContent.trim():'';
+    const rd=$('read'), hd0=rd.querySelector('div'), hd=hd0?hd0.cloneNode(true):null; if(hd) hd.querySelectorAll('button').forEach(b=>b.remove());
+    const headLine=hd?hd.textContent.replace(/\s*·\s*$/,'').trim():'';
     const stats=[...rd.querySelectorAll('.rg>span')].map(sp=>({text:sp.textContent.trim(),cls:(sp.querySelector('b')||{}).className||''}));
     const crows=[...rd.querySelectorAll('.crow')].map(el=>({color:cssColor(el.dataset.color),text:[...el.children].filter(c=>c.tagName!=='I').map(c=>c.textContent.trim()).join('  ')}));
     const cols=Math.max(1,Math.min(4,stats.length||1,Math.floor((W-20)/200))), rows=Math.ceil(stats.length/cols);
