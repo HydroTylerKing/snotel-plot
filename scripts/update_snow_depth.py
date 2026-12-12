@@ -60,11 +60,15 @@ SYN_BATCH = 20
 
 
 # Modeled wind (Open-Meteo forecast API, free for non-commercial use, CC BY 4.0): 80-m wind speed and
-# direction at each snow-depth site, for the wind red flag and loaded aspects. Fetched at most every
-# WIND_EVERY_H hours (to stay well inside the free daily limit) and kept in the cache between runs.
+# direction at each site with at least 10 cm of snow, for the wind red flag and loaded aspects. Fetched
+# every WIND_EVERY_H hours with the next 24 h of model forecast, which stands in for the hours until the
+# next fetch; kept in the cache between runs. Sized to stay well inside Open-Meteo's free limits
+# (600 calls/min, 10,000/day): ~1,100 sites x 4 fetches a day, 14 days of history on the weekly refresh.
 OM_API = os.environ.get("OPEN_METEO_API", "https://api.open-meteo.com/v1")
-WIND_EVERY_H = 3
+WIND_EVERY_H = 6
+WIND_FULL_DAYS = 14
 OM_BATCH = 100
+OM_PAUSE_S = float(os.environ.get("OM_PAUSE_S", "8"))
 
 
 def fetch_model_wind(sites, utc_now, oldest):
@@ -86,7 +90,7 @@ def fetch_model_wind(sites, utc_now, oldest):
     if not todo:
         print(f"Model wind: using cache from {last:%Y-%m-%d %H:%M} UTC", flush=True)
         return merge_series(cached, {}, oldest)
-    past = HOURLY_DAYS if full else (3 if not missing or stale else HOURLY_DAYS)
+    past = WIND_FULL_DAYS if (full or (missing and not stale)) else 2
     new, failed = {}, 0
     for i in range(0, len(todo), OM_BATCH):
         batch = todo[i:i + OM_BATCH]
@@ -97,6 +101,8 @@ def fetch_model_wind(sites, utc_now, oldest):
              "past_days": past, "forecast_days": 1}
         url = f"{OM_API}/forecast?{urllib.parse.urlencode(q)}"
         res = None
+        if i:
+            time.sleep(OM_PAUSE_S)                 # stay under the per-minute limit
         for k in range(3):
             try:
                 with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=90) as r:
@@ -104,7 +110,7 @@ def fetch_model_wind(sites, utc_now, oldest):
                 break
             except Exception as e:  # noqa: BLE001
                 err = e
-                time.sleep(5 * (k + 1))
+                time.sleep(65 if "429" in str(e) else 5 * (k + 1))
         if res is None:
             failed += len(batch)
             print(f"Model wind: batch {i // OM_BATCH + 1} failed ({err}); keeping cached wind", flush=True)
@@ -116,7 +122,7 @@ def fetch_model_wind(sites, utc_now, oldest):
             mu, md = {}, {}
             for t, u, d in zip(h.get("time", []), h.get("wind_speed_80m", []), h.get("wind_direction_80m", [])):
                 tt = datetime.fromisoformat(t)
-                if tt > utc_now:
+                if tt > utc_now + timedelta(hours=24):
                     continue
                 if u is not None:
                     mu[tt] = round(u, 1)
@@ -129,8 +135,9 @@ def fetch_model_wind(sites, utc_now, oldest):
         merged = merge_series(cached, merged, oldest)
     try:
         save_cache("model_wind", merged, utc_now if full else (full_at or utc_now), 1)
-        if not failed:
-            meta_f.write_text(json.dumps({"fetched": utc_now.isoformat()}))
+        # Record the fetch even when some batches failed: those sites keep cached (or no) wind and
+        # are retried as "missing" on the next run, instead of re-fetching every site
+        meta_f.write_text(json.dumps({"fetched": utc_now.isoformat()}))
     except Exception as e:  # noqa: BLE001
         print(f"Cache: could not save model wind: {e}", flush=True)
     print(f"Model wind: {len(new)} sites from Open-Meteo ({past} days), {failed} failed", flush=True)
@@ -565,7 +572,11 @@ def main(out_dir: str) -> int:
     hourly.update(syn_hourly)
     daily.update({t: daily_from_hourly(v) for t, v in syn_hourly.items()})
 
-    depth_sites = [s for s in stations if hourly.get(s["t"], {}).get("SNWD")]
+    # Sites that can get a red-flag count: hourly snow depth of at least 10 cm (4 in) in the last 7 days
+    recent_h = utc_now - timedelta(days=7)
+    depth_sites = [s for s in stations if not s.get("daily")
+                   and any(v is not None and v >= 4 for t, v in (hourly.get(s["t"], {}).get("SNWD") or {}).items()
+                           if t >= recent_h + timedelta(hours=s["tz"]))]
     try:
         mwind = fetch_model_wind(depth_sites, utc_now, utc_now - timedelta(days=HOURLY_DAYS, hours=12))
     except Exception as e:  # noqa: BLE001  model wind is optional
