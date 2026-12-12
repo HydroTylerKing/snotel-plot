@@ -136,7 +136,7 @@ details.about[open] summary::before{content:"\25BE"}
 .msg:empty{display:none}
 .cmeta:empty{display:none}
 .read:empty{display:none}
-.cbtns{display:flex;gap:6px;flex:none;position:relative}
+.cbtns{display:grid;grid-template-columns:repeat(5,auto);gap:6px;flex:none;position:relative;justify-content:end}
 .dtool{position:static}
 .dpop{position:absolute;right:0;top:44px;z-index:20;width:min(250px,calc(100vw - 40px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 4px 16px rgba(0,0,0,.22)}
 .dpop[hidden]{display:none}
