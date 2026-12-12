@@ -69,7 +69,7 @@ WIND_EVERY_H = 6
 WIND_FULL_DAYS = 14
 OM_BATCH = 100
 OM_PAUSE_S = float(os.environ.get("OM_PAUSE_S", "8"))
-OM_BUDGET_S = 180       # never let model wind hold up the data job for more than ~3 minutes
+OM_BUDGET_S = float(os.environ.get("OM_BUDGET_S", "180"))      # never let model wind hold up the data job for more than ~3 minutes
 
 
 def fetch_model_wind(sites, utc_now, oldest):
@@ -78,27 +78,34 @@ def fetch_model_wind(sites, utc_now, oldest):
     cached, full_at = load_cache("model_wind", 1)
     meta_f = CACHE_DIR / "model_wind_meta.json"
     try:
-        meta = json.loads(meta_f.read_text())
-        last = datetime.fromisoformat(meta["fetched"])
+        fetched = {t: datetime.fromisoformat(v) for t, v in json.loads(meta_f.read_text()).get("sites", {}).items()}
     except Exception:  # noqa: BLE001
-        meta, last = {}, None
+        fetched = {}
     cached = cached or {}
     want = [s for s in sites if s.get("lat") is not None and s.get("lon") is not None]
-    missing = [s for s in want if s["t"] not in cached]
-    stale = last is None or utc_now - last >= timedelta(hours=WIND_EVERY_H)
     full = full_at is None or utc_now - full_at > timedelta(days=FULL_REFRESH_DAYS)
-    todo = want if (stale or full) else missing
-    if not todo:
-        print(f"Model wind: using cache from {last:%Y-%m-%d %H:%M} UTC", flush=True)
+    if full:
+        fetched = {}
+    # Each run refreshes the sites whose wind is oldest (never-fetched first), as many as the budget allows
+    due = [s for s in want if s["t"] not in cached or s["t"] not in fetched
+           or utc_now - fetched[s["t"]] >= timedelta(hours=WIND_EVERY_H)]
+    if not due:
+        print(f"Model wind: cache is current for all {len(want)} sites", flush=True)
         return merge_series(cached, {}, oldest)
-    past = WIND_FULL_DAYS if (full or (missing and not stale)) else 2
+    due.sort(key=lambda s: (s["t"] in cached, fetched.get(s["t"], EPOCH)))
+    new_sites = [s for s in due if s["t"] not in cached]
+    old_sites = [s for s in due if s["t"] in cached]
+    # Never-seen sites need history (14 days); the rest only the last 2 days. Ask for them separately.
+    todo = new_sites + old_sites
+    past_of = lambda s: WIND_FULL_DAYS if (full or s["t"] not in cached) else 2
     new, failed, t_start, stop = {}, 0, time.monotonic(), None
-    for i in range(0, len(todo), OM_BATCH):
-        batch = todo[i:i + OM_BATCH]
+    batches = [b for grp in (new_sites, old_sites) for b in (grp[i:i + OM_BATCH] for i in range(0, len(grp), OM_BATCH))]
+    for i, batch in enumerate(batches):
         if stop or time.monotonic() - t_start > OM_BUDGET_S:
             failed += len(batch)
             stop = stop or "time budget used up"
             continue
+        past = past_of(batch[0])
         q = {"latitude": ",".join(f"{s['lat']:.4f}" for s in batch),
              "longitude": ",".join(f"{s['lon']:.4f}" for s in batch),
              "elevation": ",".join(str(round(s["e"] * 0.3048)) if s.get("e") is not None else "nan" for s in batch),
@@ -121,7 +128,7 @@ def fetch_model_wind(sites, utc_now, oldest):
                 time.sleep(5 * (k + 1))
         if res is None:
             failed += len(batch)
-            print(f"Model wind: batch {i // OM_BATCH + 1} failed ({err}); keeping cached wind", flush=True)
+            print(f"Model wind: batch {i + 1} failed ({err}); keeping cached wind", flush=True)
             if stop:
                 print(f"Model wind: {stop}; remaining sites keep cached wind and are retried next run", flush=True)
             continue
@@ -140,17 +147,17 @@ def fetch_model_wind(sites, utc_now, oldest):
                     md[tt] = round(d)
             if mu:
                 new[s["t"]] = {"MU": mu, "MD": md}
+                fetched[s["t"]] = utc_now
     merged = merge_series({} if full else cached, new, oldest)
     if failed and full:
         merged = merge_series(cached, merged, oldest)
     try:
         save_cache("model_wind", merged, utc_now if full else (full_at or utc_now), 1)
-        # Record the fetch even when some batches failed: those sites keep cached (or no) wind and
-        # are retried as "missing" on the next run, instead of re-fetching every site
-        meta_f.write_text(json.dumps({"fetched": utc_now.isoformat()}))
+        meta_f.write_text(json.dumps({"sites": {t: v.isoformat() for t, v in fetched.items() if t in merged}}))
     except Exception as e:  # noqa: BLE001
         print(f"Cache: could not save model wind: {e}", flush=True)
-    print(f"Model wind: {len(new)} sites from Open-Meteo ({past} days), {failed} failed", flush=True)
+    print(f"Model wind: {len(new)} of {len(due)} due sites refreshed from Open-Meteo ({len(want)} sites in all)"
+          + (f"; {failed} left for the next run ({stop})" if failed else ""), flush=True)
     return merged
 
 
