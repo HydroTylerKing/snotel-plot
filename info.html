@@ -41,6 +41,9 @@ h3{font-size:16.5px;margin:20px 0 4px}
 .fig figcaption{margin-bottom:8px}.fig svg{display:block;margin:6px 0;overflow:visible}.fig .cap{font-size:14px;margin:6px 0 8px}
 .fig rect[fill="#fff200"]{stroke:light-dark(#c9c27a,transparent);stroke-width:0}
 </style>
+<!-- Visit counts (GoatCounter: no cookies, no personal data). Counts the page only, not the site or settings in the address. -->
+<script>window.goatcounter={path:function(){return location.pathname.replace(/index\.html$/,'')||'/'}}</script>
+<script data-goatcounter="https://hydrty.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -66,6 +69,7 @@ h3{font-size:16.5px;margin:20px 0 4px}
   <ul>
     <li>A GitHub Actions job is scheduled every 30 minutes, but GitHub often runs it less often. It fetches the latest data, works out each site's change and red flags, and publishes the site. NRCS posts each hour's readings about 40 minutes after the hour.</li>
     <li>The site keeps 31 days of hourly and 400 days of daily data per site. Longer plots ask NRCS directly.</li>
+    <li>Visits are counted with <a href="https://www.goatcounter.com" target="_blank" rel="noopener">GoatCounter</a>: page name, referring site, browser, screen size and country only. No cookies, no personal data, and the station and settings in a plot's address aren't recorded.</li>
     <li>Modeled wind from Open-Meteo is fetched every 6 hours (to stay inside its free limit), each time with the model's next 24 hours, which fill in until the next fetch. Recent hours are therefore a model forecast made up to 6 hours earlier.</li>
     <li>The refresh buttons ask NRCS directly from your browser. Synoptic sites update only when the job runs.</li>
     <li>Times are station local standard time (no daylight saving).</li>
