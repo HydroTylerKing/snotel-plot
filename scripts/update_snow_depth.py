@@ -69,6 +69,7 @@ WIND_EVERY_H = 6
 WIND_FULL_DAYS = 14
 OM_BATCH = 100
 OM_PAUSE_S = float(os.environ.get("OM_PAUSE_S", "8"))
+OM_BUDGET_S = 180       # never let model wind hold up the data job for more than ~3 minutes
 
 
 def fetch_model_wind(sites, utc_now, oldest):
@@ -91,9 +92,13 @@ def fetch_model_wind(sites, utc_now, oldest):
         print(f"Model wind: using cache from {last:%Y-%m-%d %H:%M} UTC", flush=True)
         return merge_series(cached, {}, oldest)
     past = WIND_FULL_DAYS if (full or (missing and not stale)) else 2
-    new, failed = {}, 0
+    new, failed, t_start, stop = {}, 0, time.monotonic(), None
     for i in range(0, len(todo), OM_BATCH):
         batch = todo[i:i + OM_BATCH]
+        if stop or time.monotonic() - t_start > OM_BUDGET_S:
+            failed += len(batch)
+            stop = stop or "time budget used up"
+            continue
         q = {"latitude": ",".join(f"{s['lat']:.4f}" for s in batch),
              "longitude": ",".join(f"{s['lon']:.4f}" for s in batch),
              "elevation": ",".join(str(round(s["e"] * 0.3048)) if s.get("e") is not None else "nan" for s in batch),
@@ -103,17 +108,22 @@ def fetch_model_wind(sites, utc_now, oldest):
         res = None
         if i:
             time.sleep(OM_PAUSE_S)                 # stay under the per-minute limit
-        for k in range(3):
+        for k in range(2):
             try:
-                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=90) as r:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=60) as r:
                     res = json.load(r)
                 break
             except Exception as e:  # noqa: BLE001
                 err = e
-                time.sleep(65 if "429" in str(e) else 5 * (k + 1))
+                if "429" in str(e):        # rate limited: stop asking this run; cached wind is kept
+                    stop = "rate limited (HTTP 429)"
+                    break
+                time.sleep(5 * (k + 1))
         if res is None:
             failed += len(batch)
             print(f"Model wind: batch {i // OM_BATCH + 1} failed ({err}); keeping cached wind", flush=True)
+            if stop:
+                print(f"Model wind: {stop}; remaining sites keep cached wind and are retried next run", flush=True)
             continue
         if isinstance(res, dict):
             res = [res]
