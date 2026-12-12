@@ -222,7 +222,7 @@ tbody tr{cursor:pointer}
         <th class="n" aria-sort="descending"><button type="button" data-k="ch">Change</button></th>
         <th class="n" aria-sort="none"><button type="button" data-k="now">Depth</button></th>
         <th class="n" aria-sort="none"><button type="button" data-k="e">Elev ft</button></th>
-        <th class="n" aria-sort="none"><button type="button" data-k="sv" title="Experimental count of weather red flags, 0 to 8">Flags</button></th>
+        <th class="n" aria-sort="none"><button type="button" data-k="sv" title="Experimental count of weather red flags, 0 to 9">Flags</button></th>
       </tr></thead>
       <tbody id="tbody"></tbody>
     </table>
@@ -260,18 +260,18 @@ function colorOf(chIn){
   }
   return `rgb(${RAMP[RAMP.length-1][1].join(',')})`;
 }
-// Experimental count of weather red flags (0-8), computed by the data job (scripts/stability.py)
+// Experimental count of weather red flags (0-9), computed by the data job (scripts/stability.py)
 const STAB_COL={stable:'#e6dcf3',some:'#b896de',unstable:'#7a48b6',very:'#3d1569'};
-const STAB_LBL={stable:'No red flags',some:'1\u20132 red flags',unstable:'3\u20136 red flags',very:'7\u20138 red flags'};
+const STAB_LBL={stable:'No red flags',some:'1\u20132 red flags',unstable:'3\u20137 red flags',very:'8\u20139 red flags'};
 const STAB_TYP={stable:'Moderate',some:'Moderate',unstable:'Considerable',very:'High'};
-const STAB_TYPICAL=['Moderate','Moderate','Moderate','Considerable','Considerable','Considerable','Considerable','High','High'];
-const STAB_F={new72:'10 cm new in 72 h',water72:'15 mm water in 72 h',big24:'30 cm in 24 h',rate:'heavy precipitation rate',gain7:'depth up 20 cm in 7 days',wind:'strong wind with new snow',facet:'buried facet-forming layer',facetload:'load on buried facet-forming layer'};
+const STAB_TYPICAL=['Moderate','Moderate','Moderate','Considerable','Considerable','Considerable','Considerable','Considerable','High','High'];
+const STAB_F={new72:'10 cm new in 72 h',water72:'15 mm water in 72 h',big24:'30 cm in 24 h',rate:'heavy precipitation rate',gain7:'depth up 20 cm in 7 days',wind:'strong wind with new snow',facet:'buried layer with potential for facets',facetload:'load on that layer',basalload:'load on a basal layer with potential for facets'};
 function stabLine(st){
   const b=st.stab; if(!b) return '';
   const f=(b.f||[]).map(k=>STAB_F[k]).filter(Boolean);
   const O=['north','northeast','east','southeast','south','southwest','west','northwest'], o=b.lee!=null?Math.round(b.lee/45)%8:null;
   const lee=o!=null?`<br><span style="color:#5b6670">Likely wind-loaded: ${O[o]}-facing slopes (model wind, last 48 h)</span>`:'';
-  return `<br>Red flags <b>${b.v}</b> of 8 · most often rated ${esc(STAB_TYPICAL[b.v]||'')}${f.length?`<br><span style="color:#5b6670">${esc(f.join(', '))}</span>`:''}${lee} <a href="info.html#red-flags" title="How the experimental instability score works" style="font-weight:400">(how?)</a>`;
+  return `<br>Red flags <b>${b.v}</b> of 9 · most often rated ${esc(STAB_TYPICAL[b.v]||'')}${f.length?`<br><span style="color:#5b6670">${esc(f.join(', '))}</span>`:''}${lee} <a href="info.html#red-flags" title="How the experimental instability score works" style="font-weight:400">(how?)</a>`;
 }
 const rampCss=()=>`linear-gradient(to right, ${RAMP.map(([x,c])=>`rgb(${c.join(',')}) ${((x+RAMP_MAX)/(2*RAMP_MAX)*100).toFixed(1)}%`).join(', ')})`;
 

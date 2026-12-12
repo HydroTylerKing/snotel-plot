@@ -2,7 +2,7 @@
 
 Uses hourly snow depth, SWE (when measured) and air temperature from the station, plus modeled wind
 80 m above the ground (Open-Meteo, HRRR in the lower 48). Each red flag is a yes/no test on the
-record; the site's instability is how many are up (0-8). The flags and their thresholds were
+record; the site's instability is how many are up (0-9). The flags and their thresholds were
 chosen and tuned against three winters (2023-24 to 2025-26) of avalanche center forecasts from the
 avalanche.org map layer, paired with 144 SNOTEL sites: they were fitted on the first two winters and
 checked on the third. See stability.html for the results.
@@ -18,10 +18,15 @@ checked on the third. See stability.html for the results.
             days (gradient > 10 degC/m over a pack < 150 cm) on the snow surface, then buried by >= 15 cm
             of new snow, in the last 60 days and with < 100 cm of snow on top
   facetload a buried facet-forming layer (above) plus >= 15 mm of water gained in 72 h (with new snow)
+  basalload load on a basal layer with potential for facets (depth hoar): this season, >= 10 days when
+            the pack was 5-100 cm deep and (0 degC - daily mean air temperature) / depth > 20 degC/m
+            (ground assumed at 0 degC; soil sensors under snow average ~0.5 degC, so they changed
+            nothing in the test), then >= 20 mm of water added in 7 days. The basal layer is kept all
+            season (until melt-out), unlike the buried surface layers above.
 
 The facet flags describe weather favorable for faceting; a station can't show whether facets formed.
 
-Counts line up with forecast danger as: 0-2 flags most often Moderate, 3-6 Considerable, 7-8 High.
+Counts line up with forecast danger as: 0-2 flags most often Moderate, 3-7 Considerable, 8-9 High.
 
 Loaded aspects: the downwind direction of the last 48 h of drifting wind (80-m wind >= 8 m/s, each hour
 weighted by (speed - 8 + 0.5)^3). Slabs and cornices build on slopes facing that way (lee slopes).
@@ -45,13 +50,14 @@ def _r(x):
     """Round half up (matches JavaScript Math.round)."""
     return int(math.floor(x + 0.5))
 
-FLAGS = ["new72", "water72", "big24", "rate", "gain7", "wind", "facet", "facetload"]
+FLAGS = ["new72", "water72", "big24", "rate", "gain7", "wind", "facet", "facetload", "basalload"]
+BASAL_HS_CM, BASAL_GRAD, BASAL_DAYS, BASAL_LOAD7_MM = 100, 20, 10, 20
 WIND_FLAG_MS, WIND_DRIFT_MS = 14.0, 8.0
 # Count bands (upper bound inclusive) and the forecast danger most often issued at that count
 CATS = [(0, "stable", "No red flags"), (2, "some", "1-2 red flags"),
-        (6, "unstable", "3-6 red flags"), (8, "very", "7-8 red flags")]
+        (7, "unstable", "3-7 red flags"), (9, "very", "8-9 red flags")]
 TYPICAL = {0: "Moderate", 1: "Moderate", 2: "Moderate", 3: "Considerable", 4: "Considerable", 5: "Considerable",
-           6: "Considerable", 7: "High", 8: "High"}
+           6: "Considerable", 7: "Considerable", 8: "High", 9: "High"}
 
 
 def lee_direction(mu, md, i, hours=48):
@@ -144,40 +150,61 @@ def season_layers(d_in, a_f):
     return out
 
 
-def _season_daily(d_in, a_f, start, daily):
-    """Daily depth and temperature for the season: the daily record, gaps filled from the hourly grid.
-    Returns (first date, d list, a list) or None when the hourly grid has no start time."""
+def basal_days(d_in, a_f):
+    """For each day: days so far this season (reset at melt-out) favorable for basal facets (depth hoar):
+    a thin pack (5-100 cm) under cold air, (0 degC - daily mean air temperature) / depth > 20 degC/m."""
+    out = []; c = 0
+    for v, a in zip(d_in, a_f):
+        h = None if v is None else v * 2.54
+        t = None if a is None else (a - 32) * 5 / 9
+        if h is None:
+            out.append(c); continue
+        if h < 5:
+            c = 0; out.append(0); continue
+        if t is not None and h < BASAL_HS_CM and (0 - t) / (h / 100) > BASAL_GRAD:
+            c += 1
+        out.append(c)
+    return out
+
+
+def _season_daily(d_in, a_f, start, daily, w_in=None):
+    """Daily depth, temperature and SWE for the season: the daily record, gaps filled from the hourly grid.
+    Returns (first date, d list, a list, w list) or None when the hourly grid has no start time."""
     if not start:
         return None
     t0 = _datetime.strptime(start, "%Y-%m-%d %H:%M")
     byday = {}
-    for i, v in enumerate(d_in):                   # from hourly: first depth of the day, mean temperature
+    for i, v in enumerate(d_in):                   # from hourly: first depth / SWE of the day, mean temperature
         day = (t0 + _td(hours=i)).date()
-        e = byday.setdefault(day, [None, 0.0, 0])
+        e = byday.setdefault(day, [None, 0.0, 0, None])
         if e[0] is None and v is not None:
             e[0] = v
         if a_f and a_f[i] is not None:
             e[1] += a_f[i]; e[2] += 1
-    hd = {k: (e[0], e[1] / e[2] if e[2] >= 12 else None) for k, e in byday.items()}
+        if e[3] is None and w_in and w_in[i] is not None:
+            e[3] = w_in[i]
+    hd = {k: (e[0], e[1] / e[2] if e[2] >= 12 else None, e[3]) for k, e in byday.items()}
     dd = {}
     if daily and daily.get("start") and daily.get("d"):
         d0 = _date.fromisoformat(daily["start"])
         for k, v in enumerate(daily["d"]):
             av = daily["a"][k] if daily.get("a") and k < len(daily["a"]) else None
-            dd[d0 + _td(days=k)] = (v, av)
+            wv = daily["w"][k] if daily.get("w") and k < len(daily["w"]) else None
+            dd[d0 + _td(days=k)] = (v, av, wv)
     days = sorted(set(dd) | set(hd))
     if not days:
         return None
     first, last = days[0], days[-1]
     n = (last - first).days + 1
-    D = [None] * n; Aa = [None] * n
+    D = [None] * n; Aa = [None] * n; Wd = [None] * n
     for k in range(n):
         day = first + _td(days=k)
-        v, av = dd.get(day, (None, None))
-        hv, ha = hd.get(day, (None, None))
+        v, av, wv = dd.get(day, (None, None, None))
+        hv, ha, hw = hd.get(day, (None, None, None))
         D[k] = v if v is not None else hv
         Aa[k] = av if av is not None else ha
-    return first, D, Aa
+        Wd[k] = wv if wv is not None else hw
+    return first, D, Aa, Wd
 
 
 def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None, mu=None, md=None):
@@ -191,8 +218,21 @@ def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None, mu=None,
     mu = mu if mu and len(mu) == n else [None] * n
     md = md if md and len(md) == n else [None] * n
     t_start = start
-    sd = _season_daily(d_in, a_f, t_start, daily)
+    sd = _season_daily(d_in, a_f, t_start, daily, w_in)
     lay = season_layers(sd[1], sd[2]) if sd else []
+    bas = basal_days(sd[1], sd[2]) if sd else []
+
+    def basal_at(i):
+        """(basal facet-potential days, SWE gained in the last 7 days in mm) through the previous day."""
+        if not sd or t0h is None:
+            return 0, 0.0
+        k = ((t0h + _td(hours=i)).date() - _td(days=1) - sd[0]).days
+        if not 0 <= k < len(bas):
+            return 0, 0.0
+        W = sd[3]
+        w7 = [x for x in W[max(0, k - 6): k + 1] if x is not None]
+        l7 = (w7[-1] - min(w7)) * 25.4 if len(w7) >= 2 and W[k] is not None else 0.0
+        return bas[k], l7
     t0h = _datetime.strptime(t_start, "%Y-%m-%d %H:%M") if t_start else None
 
     def layers_at(i):
@@ -265,6 +305,7 @@ def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None, mu=None,
         gain7 = hs[i] - hs[i - 168] if i >= 168 and hs[i] is not None and hs[i - 168] is not None else None
         fdays = (pf[i + 1] - pf[max(0, i - 720)]) / 24
         L = layers_at(i)
+        nb, l7 = basal_at(i)
         wwin = [mu[j] for j in range(max(0, i - 47), i + 1) if mu[j] is not None]
         wmax = max(wwin) if wwin else None
         up = {
@@ -276,10 +317,11 @@ def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None, mu=None,
             "wind": wmax is not None and wmax >= WIND_FLAG_MS and g(hn72[i]) >= 2,
             "facet": bool(L and L[0]),
             "facetload": bool(L and L[0]) and g(ds72[i]) >= 15 and g(hn72[i]) >= 5,
+            "basalload": nb >= BASAL_DAYS and l7 >= BASAL_LOAD7_MM,
         }
         det = {"layers": (L[0] if L else []), "hs": hs[i],
                "hn72": g(hn72[i]), "ds72": g(ds72[i]), "hn24max48": hn24max48, "srate12": srate12,
-               "gain7": gain7, "fdays": fdays, "wmax": wmax}
+               "gain7": gain7, "fdays": fdays, "wmax": wmax, "nb": nb, "l7": l7}
         return [k for k in FLAGS if up[k]], det
 
     score = [None] * n
@@ -326,6 +368,13 @@ def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None, mu=None,
                         ev["swe"] = _r(max(sw))
                 events.append(ev)
             i = j + 1
+    if not latest_only and sd and t0h is not None:   # a basal layer with potential for facets is established
+        for k in range(len(bas)):
+            if bas[k] == BASAL_DAYS and (k == 0 or bas[k - 1] < BASAL_DAYS):
+                day0 = _datetime.combine(sd[0] + _td(days=k), _datetime.min.time())
+                i0 = int(round((day0 - t0h).total_seconds() / 3600))
+                if 0 <= i0 < n:
+                    events.append({"k": "basal", "i0": i0, "i1": i0})
     if not latest_only and sd and t0h is not None:   # burials of facet-forming surfaces
         for k, x in enumerate(lay):
             for spell, _, _ in (x[1] if x else []):
@@ -348,6 +397,10 @@ def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None, mu=None,
             info["big"] = _r(det["hn24max48"])
         if det["gain7"] is not None:
             info["g7"] = _r(det["gain7"])
+        if det["nb"]:
+            info["bd"] = det["nb"]
+        if det["nb"] >= BASAL_DAYS:
+            info["l7"] = _r(det["l7"])
         if det["wmax"] is not None:
             info["wmx"] = round(det["wmax"], 1)                    # m/s, 80 m, last 48 h
             ld = lee_direction(mu, md, last)
