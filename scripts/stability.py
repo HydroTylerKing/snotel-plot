@@ -1,7 +1,8 @@
 """Experimental weather-based instability for one site: a count of avalanche red flags.
 
-Uses only hourly snow depth, SWE (when measured) and air temperature. Each red flag is a yes/no test
-on the record; the site's instability is how many are up (0-7). The flags and their thresholds were
+Uses hourly snow depth, SWE (when measured) and air temperature from the station, plus modeled wind
+80 m above the ground (Open-Meteo, HRRR in the lower 48). Each red flag is a yes/no test on the
+record; the site's instability is how many are up (0-8). The flags and their thresholds were
 chosen and tuned against three winters (2023-24 to 2025-26) of avalanche center forecasts from the
 avalanche.org map layer, paired with 144 SNOTEL sites: they were fitted on the first two winters and
 checked on the third. See stability.html for the results.
@@ -11,6 +12,8 @@ checked on the third. See stability.html for the results.
   big24     >= 30 cm of new snow in 24 h, within the last 48 h
   rate      precipitation >= 1 mm of water an hour (3-h average) in the last 12 h
   gain7     snow depth up >= 20 cm in 7 days
+  wind      modeled 80-m wind >= 14 m/s (31 mph) in at least one hour of the last 48 h, with >= 2 cm of
+            new snow in 72 h (strong enough to drift new snow into wind slabs and cornices)
   facet     buried facet-forming layer: from the season's daily record, a spell of >= 5 facet-forming
             days (gradient > 10 degC/m over a pack < 150 cm) on the snow surface, then buried by >= 15 cm
             of new snow, in the last 60 days and with < 100 cm of snow on top
@@ -18,10 +21,17 @@ checked on the third. See stability.html for the results.
 
 The facet flags describe weather favorable for faceting; a station can't show whether facets formed.
 
-Counts line up with forecast danger as: 0-2 flags most often Moderate, 3-5 Considerable, 6-7 High.
+Counts line up with forecast danger as: 0-2 flags most often Moderate, 3-6 Considerable, 7-8 High.
+
+Loaded aspects: the downwind direction of the last 48 h of drifting wind (80-m wind >= 8 m/s, each hour
+weighted by (speed - 8 + 0.5)^3). Slabs and cornices build on slopes facing that way (lee slopes).
+In the test this direction was one of the forecasters' wind-slab aspects 95% of the time, but always
+guessing "north" scored 94% (centers usually list 5-6 aspects), so it shows no added skill there; it
+is physically based guidance, not a validated aspect forecast.
 Rain on snow, melt and no-refreeze are still detected for the plot notes but are not counted: in the
 test they were no better than chance against the forecasts. A point station cannot see wind loading,
-aspect, terrain or buried layers, so this is not an avalanche forecast.
+terrain or what is in the snowpack, and the modeled wind is a ~3 km grid value, so this is not an
+avalanche forecast.
 
 The same rules are implemented in JavaScript in plot.html (stabilityOf); keep the two in step.
 """
@@ -35,11 +45,29 @@ def _r(x):
     """Round half up (matches JavaScript Math.round)."""
     return int(math.floor(x + 0.5))
 
-FLAGS = ["new72", "water72", "big24", "rate", "gain7", "facet", "facetload"]
+FLAGS = ["new72", "water72", "big24", "rate", "gain7", "wind", "facet", "facetload"]
+WIND_FLAG_MS, WIND_DRIFT_MS = 14.0, 8.0
 # Count bands (upper bound inclusive) and the forecast danger most often issued at that count
 CATS = [(0, "stable", "No red flags"), (2, "some", "1-2 red flags"),
-        (5, "unstable", "3-5 red flags"), (7, "very", "6-7 red flags")]
-TYPICAL = {0: "Moderate", 1: "Moderate", 2: "Moderate", 3: "Considerable", 4: "Considerable", 5: "Considerable", 6: "High", 7: "High"}
+        (6, "unstable", "3-6 red flags"), (8, "very", "7-8 red flags")]
+TYPICAL = {0: "Moderate", 1: "Moderate", 2: "Moderate", 3: "Considerable", 4: "Considerable", 5: "Considerable",
+           6: "Considerable", 7: "High", 8: "High"}
+
+
+def lee_direction(mu, md, i, hours=48):
+    """Downwind direction (deg, 0 = north) of the drifting wind over the hours ending at i, and the
+    share of transport it holds (1 = all from one direction); None without drifting wind."""
+    x = y = tot = 0.0
+    for j in range(max(0, i - hours + 1), i + 1):
+        u, d = mu[j], md[j]
+        if u is None or d is None or u < WIND_DRIFT_MS:
+            continue
+        q = (u - WIND_DRIFT_MS + 0.5) ** 3
+        a = math.radians(d) + math.pi          # wind blows FROM d; snow lands downwind
+        x += q * math.sin(a); y += q * math.cos(a); tot += q
+    if tot <= 0:
+        return None
+    return (math.degrees(math.atan2(x, y)) + 360) % 360, math.hypot(x, y) / tot
 
 
 def _median5(x):
@@ -152,13 +180,16 @@ def _season_daily(d_in, a_f, start, daily):
     return first, D, Aa
 
 
-def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None):
+def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None, mu=None, md=None):
     """d_in: snow depth (in), w_in: SWE (in), a_f: air temperature (degF), hourly lists (None = missing).
     start = the hourly grid's first time ("YYYY-MM-DD HH:MM", station standard time) and daily = the
-    site's daily record {"start", "d", "a"} carry the season-long facet-forming history.
+    site's daily record {"start", "d", "a"} carry the season-long facet-forming history. mu / md:
+    modeled 80-m wind speed (m/s) and direction (deg) on the same hourly grid.
     Returns {"score": [...], "events": [...], "latest": {...} or None}. With latest_only, only the
     last week is worked out (enough for the latest score) and no events are returned."""
     n = len(d_in)
+    mu = mu if mu and len(mu) == n else [None] * n
+    md = md if md and len(md) == n else [None] * n
     t_start = start
     sd = _season_daily(d_in, a_f, t_start, daily)
     lay = season_layers(sd[1], sd[2]) if sd else []
@@ -234,18 +265,21 @@ def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None):
         gain7 = hs[i] - hs[i - 168] if i >= 168 and hs[i] is not None and hs[i - 168] is not None else None
         fdays = (pf[i + 1] - pf[max(0, i - 720)]) / 24
         L = layers_at(i)
+        wwin = [mu[j] for j in range(max(0, i - 47), i + 1) if mu[j] is not None]
+        wmax = max(wwin) if wwin else None
         up = {
             "new72": g(hn72[i]) >= 10,
             "water72": g(ds72[i]) >= 15 and g(hn72[i]) >= 5,
             "big24": hn24max48 >= 30,
             "rate": srate12 >= 1,
             "gain7": gain7 is not None and gain7 >= 20,
+            "wind": wmax is not None and wmax >= WIND_FLAG_MS and g(hn72[i]) >= 2,
             "facet": bool(L and L[0]),
             "facetload": bool(L and L[0]) and g(ds72[i]) >= 15 and g(hn72[i]) >= 5,
         }
         det = {"layers": (L[0] if L else []), "hs": hs[i],
                "hn72": g(hn72[i]), "ds72": g(ds72[i]), "hn24max48": hn24max48, "srate12": srate12,
-               "gain7": gain7, "fdays": fdays}
+               "gain7": gain7, "fdays": fdays, "wmax": wmax}
         return [k for k in FLAGS if up[k]], det
 
     score = [None] * n
@@ -260,8 +294,9 @@ def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None):
         "rate": rate,
         "rain": rain,
         "wet": [hs[i] is not None and hs[i] >= 20 and ((tmin24[i] is not None and tmin24[i] > 0)
-                or (pdd3[i] is not None and pdd3[i] >= 3)) for i in range(n)],
+                or (pdd3[i] is not None and pdd3[i] >= 3 - 1e-9)) for i in range(n)],
         "facet": facet,
+        "wind": [mu[i] is not None and mu[i] >= WIND_FLAG_MS for i in range(n)],
         "settle": [hs[i] is not None and i >= 24 and hs[i - 24] is not None and hs[i] < hs[i - 24] - 2
                    and tmax24[i] is not None and tmax24[i] < 0 for i in range(n)],
     }
@@ -277,8 +312,13 @@ def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None):
                 j += 1
             while not fl[j]:
                 j -= 1
-            if j - i >= 1 or k == "rain":
+            if j - i >= 1 or k in ("rain", "wind"):
                 ev = {"k": k, "i0": i, "i1": j}
+                if k == "wind":
+                    ev["mx"] = round(max(mu[x] for x in range(i, j + 1) if mu[x] is not None), 1)
+                    ld = lee_direction(mu, md, j, j - i + 1)
+                    if ld:
+                        ev["lee"] = _r(ld[0])
                 if k == "storm":
                     ev["hn"] = _r(max((hn24[x] or 0) for x in range(i, j + 1)))
                     sw = [ds24[x] for x in range(i, j + 1) if ds24[x] is not None]
@@ -308,6 +348,11 @@ def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None):
             info["big"] = _r(det["hn24max48"])
         if det["gain7"] is not None:
             info["g7"] = _r(det["gain7"])
+        if det["wmax"] is not None:
+            info["wmx"] = round(det["wmax"], 1)                    # m/s, 80 m, last 48 h
+            ld = lee_direction(mu, md, last)
+            if ld:
+                info["lee"], info["lst"] = _r(ld[0]), _r(ld[1] * 100) / 100
         if det["layers"]:
             top = max(det["layers"], key=lambda x: x[1])          # the most recently buried layer
             k_now = ((t0h + _td(hours=last)).date() - _td(days=1) - sd[0]).days

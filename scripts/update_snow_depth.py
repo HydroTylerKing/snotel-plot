@@ -59,6 +59,84 @@ SYN_SNOTEL_NETWORK = "25"   # Synoptic's network ID for NRCS SNOTEL (already on 
 SYN_BATCH = 20
 
 
+# Modeled wind (Open-Meteo forecast API, free for non-commercial use, CC BY 4.0): 80-m wind speed and
+# direction at each snow-depth site, for the wind red flag and loaded aspects. Fetched at most every
+# WIND_EVERY_H hours (to stay well inside the free daily limit) and kept in the cache between runs.
+OM_API = os.environ.get("OPEN_METEO_API", "https://api.open-meteo.com/v1")
+WIND_EVERY_H = 3
+OM_BATCH = 100
+
+
+def fetch_model_wind(sites, utc_now, oldest):
+    """sites: [{"t","lat","lon","e"(ft)}]. Returns {trip: {"MU": {utc datetime: m/s}, "MD": {...: deg}}}
+    from the cache, refreshed when it is WIND_EVERY_H hours old (31 days on the weekly full refresh)."""
+    cached, full_at = load_cache("model_wind", 1)
+    meta_f = CACHE_DIR / "model_wind_meta.json"
+    try:
+        meta = json.loads(meta_f.read_text())
+        last = datetime.fromisoformat(meta["fetched"])
+    except Exception:  # noqa: BLE001
+        meta, last = {}, None
+    cached = cached or {}
+    want = [s for s in sites if s.get("lat") is not None and s.get("lon") is not None]
+    missing = [s for s in want if s["t"] not in cached]
+    stale = last is None or utc_now - last >= timedelta(hours=WIND_EVERY_H)
+    full = full_at is None or utc_now - full_at > timedelta(days=FULL_REFRESH_DAYS)
+    todo = want if (stale or full) else missing
+    if not todo:
+        print(f"Model wind: using cache from {last:%Y-%m-%d %H:%M} UTC", flush=True)
+        return merge_series(cached, {}, oldest)
+    past = HOURLY_DAYS if full else (3 if not missing or stale else HOURLY_DAYS)
+    new, failed = {}, 0
+    for i in range(0, len(todo), OM_BATCH):
+        batch = todo[i:i + OM_BATCH]
+        q = {"latitude": ",".join(f"{s['lat']:.4f}" for s in batch),
+             "longitude": ",".join(f"{s['lon']:.4f}" for s in batch),
+             "elevation": ",".join(str(round(s["e"] * 0.3048)) if s.get("e") is not None else "nan" for s in batch),
+             "hourly": "wind_speed_80m,wind_direction_80m", "wind_speed_unit": "ms", "timezone": "GMT",
+             "past_days": past, "forecast_days": 1}
+        url = f"{OM_API}/forecast?{urllib.parse.urlencode(q)}"
+        res = None
+        for k in range(3):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA}), timeout=90) as r:
+                    res = json.load(r)
+                break
+            except Exception as e:  # noqa: BLE001
+                err = e
+                time.sleep(5 * (k + 1))
+        if res is None:
+            failed += len(batch)
+            print(f"Model wind: batch {i // OM_BATCH + 1} failed ({err}); keeping cached wind", flush=True)
+            continue
+        if isinstance(res, dict):
+            res = [res]
+        for s, x in zip(batch, res):
+            h = x.get("hourly") or {}
+            mu, md = {}, {}
+            for t, u, d in zip(h.get("time", []), h.get("wind_speed_80m", []), h.get("wind_direction_80m", [])):
+                tt = datetime.fromisoformat(t)
+                if tt > utc_now:
+                    continue
+                if u is not None:
+                    mu[tt] = round(u, 1)
+                if d is not None:
+                    md[tt] = round(d)
+            if mu:
+                new[s["t"]] = {"MU": mu, "MD": md}
+    merged = merge_series({} if full else cached, new, oldest)
+    if failed and full:
+        merged = merge_series(cached, merged, oldest)
+    try:
+        save_cache("model_wind", merged, utc_now if full else (full_at or utc_now), 1)
+        if not failed:
+            meta_f.write_text(json.dumps({"fetched": utc_now.isoformat()}))
+    except Exception as e:  # noqa: BLE001
+        print(f"Cache: could not save model wind: {e}", flush=True)
+    print(f"Model wind: {len(new)} sites from Open-Meteo ({past} days), {failed} failed", flush=True)
+    return merged
+
+
 # NRCS request patience: generous for the weekly full download; short for incremental runs,
 # where a failed site simply keeps its cached data (set in main()).
 NRCS_TIMEOUT, NRCS_TRIES = 180, 4
@@ -487,6 +565,13 @@ def main(out_dir: str) -> int:
     hourly.update(syn_hourly)
     daily.update({t: daily_from_hourly(v) for t, v in syn_hourly.items()})
 
+    depth_sites = [s for s in stations if hourly.get(s["t"], {}).get("SNWD")]
+    try:
+        mwind = fetch_model_wind(depth_sites, utc_now, utc_now - timedelta(days=HOURLY_DAYS, hours=12))
+    except Exception as e:  # noqa: BLE001  model wind is optional
+        print(f"Model wind: skipped ({e})", flush=True)
+        mwind = {}
+
     map_start = utc_now - timedelta(hours=MAP_HOURS)
     map_n = MAP_HOURS + 1
     map_rows, n_sites = [], 0
@@ -509,6 +594,14 @@ def main(out_dir: str) -> int:
                 if 0 <= k < h_len:
                     grid[key][k] = compact(v)
         no_depth = all(v is None for v in grid["d"])
+        mw = mwind.get(s["t"]) or {}
+        if not no_depth and mw.get("MU"):
+            grid["mu"], grid["md"] = [None] * h_len, [None] * h_len
+            for key, code in (("mu", "MU"), ("md", "MD")):
+                for t, v in mw.get(code, {}).items():
+                    k = int(round((t + timedelta(hours=s["tz"]) - h0).total_seconds() / 3600))
+                    if 0 <= k < h_len:
+                        grid[key][k] = v
         for k in ("s", "r", "p"):                  # wind only where measured; precip only without snow depth
             if all(v is None for v in grid[k]) or (k == "p" and not no_depth):
                 del grid[k]
@@ -535,7 +628,8 @@ def main(out_dir: str) -> int:
         if not no_depth and not s.get("daily"):
             try:
                 stab = stability.analyze(grid["d"], grid["w"], grid["a"], latest_only=True,
-                                         start=h0.strftime("%Y-%m-%d %H:%M"), daily=site.get("daily"))["latest"]
+                                         start=h0.strftime("%Y-%m-%d %H:%M"), daily=site.get("daily"),
+                                         mu=grid.get("mu"), md=grid.get("md"))["latest"]
             except Exception as e:  # noqa: BLE001  never let the index break the data job
                 print(f"Stability: {s['t']}: {e}", flush=True)
 

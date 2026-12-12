@@ -8,10 +8,11 @@ Two pages for NRCS SNOTEL snow data:
   Pick a site by state and name, star favorites, and tap the paperclip to copy a link that
   reproduces the exact view. Data comes from files the hourly job publishes; older periods
   are requested from NRCS directly, with a paste fallback.
-- **Red flags (experimental)**: how many of 7 weather red flags each site shows (recent snow, water
-  load, a big storm, heavy precipitation rate, fast snowpack growth, facet-forming conditions, new load after them),
-  tuned against three winters of avalanche center forecasts (0–2 flags most often Moderate, 3–5
-  Considerable, 6–7 High). The Plots page adds a Red flags panel, an event strip and notes; the map
+- **Red flags (experimental)**: how many of 8 weather red flags each site shows (recent snow, water
+  load, a big storm, heavy precipitation rate, fast snowpack growth, strong wind with new snow, a buried
+  facet-forming layer, new load on it), tuned against three winters of avalanche center forecasts and their
+  listed avalanche problems (0–2 flags most often Moderate, 3–6 Considerable, 7–8 High). Wind is modeled
+  80-m wind from Open-Meteo (CC BY 4.0), which also gives likely loaded aspects. The Plots page adds a Red flags panel, an event strip and notes; the map
   can color sites by count. Rules: `scripts/stability.py` (map) and `stabilityOf` in plot.html (same
   rules); method, test results and references on the Info page (`info.html`; `stability.html` redirects there). Not an avalanche forecast.
 - **Select sites** on the map with the select tool (dashed box button): tap sites or drag a box;

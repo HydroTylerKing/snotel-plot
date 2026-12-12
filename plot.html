@@ -121,6 +121,7 @@ details.about[open] summary::before{content:"\25BE"}
 .stabbox li{margin:3px 0}
 .stabbox .ev i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:6px;vertical-align:0}
 .stabbox .when{color:var(--mute);font-size:13px}
+.stabbox .lee{display:flex;gap:8px;align-items:flex-start;margin:8px 0 0}.stabbox .lee svg{flex:none;margin-top:1px}
 .stabbox .cav{color:var(--mute);font-size:12.5px;margin:6px 0 0}
 .stabbox summary{cursor:pointer;font-weight:600;margin-top:4px}
 .stabbox>details>summary{margin-top:0;font-weight:400;list-style-position:outside}
@@ -240,7 +241,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
   </details>
 
 
-  <details class="foot about" id="aboutPlot"><summary>About this data</summary><p>Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. The site keeps 31 days of hourly and 400 days of daily data. Times are station local standard time; in a comparison, sites in other time zones are shifted to the first site’s standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. Time slider: drag across the chart to read the values at that time; with Δ on, the readout gives the change from that time to the latest reading. Wind: the V points downwind (a north wind points down); crowded points are averaged and the window is shown on the panel. Quality check: a depth reading that jumps 3 in or more (SWE 0.3 in) and comes straight back is marked suspect, and a site’s repeated maximum value is treated as a “no data” code and removed. Red flags (experimental): how many of 7 weather red flags in the depth, SWE and temperature record are up (new snow, water load, a big storm, heavy precipitation rate, fast snowpack growth, facet-forming conditions, new load after them), tuned against three winters of avalanche center forecasts; it is not an avalanche forecast. <a href="info.html#red-flags">How it works</a>. Favorites, the comparison list and these settings are saved in this browser.</p><p><a href="info.html">All data sources, methods and references →</a></p></details>
+  <details class="foot about" id="aboutPlot"><summary>About this data</summary><p>Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. The site keeps 31 days of hourly and 400 days of daily data. Times are station local standard time; in a comparison, sites in other time zones are shifted to the first site’s standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. Time slider: drag across the chart to read the values at that time; with Δ on, the readout gives the change from that time to the latest reading. Wind: the V points downwind (a north wind points down); crowded points are averaged and the window is shown on the panel. Quality check: a depth reading that jumps 3 in or more (SWE 0.3 in) and comes straight back is marked suspect, and a site’s repeated maximum value is treated as a “no data” code and removed. Red flags (experimental): how many of 8 weather red flags are up in the depth, SWE and temperature record plus modeled wind (new snow, water load, a big storm, heavy precipitation rate, fast snowpack growth, strong wind with new snow, a buried facet-forming layer, new load on it); modeled wind from Open-Meteo (CC BY 4.0) also gives the likely loaded aspects, tuned against three winters of avalanche center forecasts; it is not an avalanche forecast. <a href="info.html#red-flags">How it works</a>. Favorites, the comparison list and these settings are saved in this browser.</p><p><a href="info.html">All data sources, methods and references →</a></p></details>
 </div>
 <script>
 {
@@ -719,8 +720,22 @@ function updateLink(){
 }
 
 // ---------- derived data ----------
-function derived(){ return derivedOf(state.rows) }
+function derived(){ return derivedOf(modelFill(state.site,state.rows)) }
+// Sites without a wind sensor: fill the Wind panel from the modeled 80-m wind in the site file (hourly only)
+function modelFill(trip,rows){
+  if(!rows||rows.some(r=>r.WIND!=null)) return rows;
+  const f=siteFileData.get(trip), b=f&&f.hourly;
+  if(!b||!b.mu) return rows;
+  const t0=parseTime(b.start), byT=new Map(); b.mu.forEach((u,i)=>{ if(u!=null) byT.set(t0+i*3600e3,i) });
+  let hit=false;
+  const out=rows.map(r=>{ const i=byT.get(r.t); if(i==null) return r; hit=true; return {...r,WIND:b.mu[i]*2.23694,WDIR:b.md?b.md[i]:null} });
+  if(!hit) return rows;
+  out.modeled=true; return out;
+}
 function derivedOf(src){
+  const out=derivedOf0(src); if(src&&src.modeled) out.modeled=true; return out;
+}
+function derivedOf0(src){
   const met=state.units==='met', minD=Math.max(0,parseFloat($('mind').value)||0);
   const minIn=met?minD/2.54:minD;
   return src.map(r=>{
@@ -734,14 +749,24 @@ function derivedOf(src){
 }
 
 // ---------- experimental red-flag count (same rules as scripts/stability.py) ----------
-// Counts weather red flags in hourly snow depth, SWE and air temperature, tuned against three winters
+// Counts weather red flags in hourly snow depth, SWE, air temperature and modeled 80-m wind, tuned against three winters
 // of avalanche center forecasts. Storm, rain, melt, faceting and settling events are still detected for
 // the plot's event strip and notes. See info.html#red-flags.
-// Instability = how many of 7 red flags are up (0-7). Count bands (upper bound inclusive) and the
+// Instability = how many of 8 red flags are up (0-8). Count bands (upper bound inclusive) and the
 // forecast danger most often issued at that count in the 3-winter test (see info.html#red-flags)
-const STAB_FLAGS=['new72','water72','big24','rate','gain7','facet','facetload'];
-const STAB_CATS=[[0,'stable','No red flags'],[2,'some','1\u20132 red flags'],[5,'unstable','3\u20135 red flags'],[7,'very','6\u20137 red flags']];
-const STAB_TYPICAL=['Moderate','Moderate','Moderate','Considerable','Considerable','Considerable','High','High'];
+const STAB_FLAGS=['new72','water72','big24','rate','gain7','wind','facet','facetload'];
+const STAB_CATS=[[0,'stable','No red flags'],[2,'some','1\u20132 red flags'],[6,'unstable','3\u20136 red flags'],[8,'very','7\u20138 red flags']];
+const STAB_TYPICAL=['Moderate','Moderate','Moderate','Considerable','Considerable','Considerable','Considerable','High','High'];
+const WIND_FLAG_MS=14, WIND_DRIFT_MS=8;
+// Downwind direction of the drifting wind (80 m >= 8 m/s) over the hours ending at i, weighted by (u-8+0.5)^3
+function leeDirection(mu,md,i,hours=48){
+  let x=0,y=0,tot=0;
+  for(let j=Math.max(0,i-hours+1);j<=i;j++){ const u=mu[j], d=md[j];
+    if(u==null||d==null||u<WIND_DRIFT_MS) continue;
+    const q=Math.pow(u-WIND_DRIFT_MS+0.5,3), a=d*Math.PI/180+Math.PI; x+=q*Math.sin(a); y+=q*Math.cos(a); tot+=q }
+  if(tot<=0) return null;
+  return [(Math.atan2(x,y)*180/Math.PI+360)%360, Math.hypot(x,y)/tot];
+}
 function stabCat(v){ for(const c of STAB_CATS) if(v<=c[0]) return c; return STAB_CATS[3] }
 // Season-long facet-forming history (daily), as in scripts/stability.py season_layers
 const LAYER_SPELL=5, LAYER_BURY_CM=15, LAYER_MAX_AGE=60, LAYER_MAX_DEPTH_CM=100;
@@ -792,8 +817,9 @@ function seasonDaily(dIn,aF,t0ms,daily){
   }
   return {first,D,Aa};
 }
-function stabilityOf(dIn,wIn,aF,latestOnly,t0ms,daily){
+function stabilityOf(dIn,wIn,aF,latestOnly,t0ms,daily,muIn,mdIn){
   const n=dIn.length, start=latestOnly?Math.max(0,n-160):0;
+  const mu=muIn&&muIn.length===n?muIn:new Array(n).fill(null), md=mdIn&&mdIn.length===n?mdIn:new Array(n).fill(null);
   const sd=seasonDaily(dIn,aF||dIn.map(()=>null),t0ms==null?null:t0ms,daily), lay=sd?seasonLayers(sd.D,sd.Aa):[];
   const dayOf=i=>Math.floor((t0ms+i*3600e3)/864e5);
   const layersAt=i=>{ if(!sd) return null; const k=dayOf(i)-1-sd.first; return k>=0&&k<lay.length?lay[k]:null };
@@ -832,9 +858,11 @@ function stabilityOf(dIn,wIn,aF,latestOnly,t0ms,daily){
     let sr=0; for(let j=Math.max(3,i-12);j<=i;j++) if(swe[j]!=null&&swe[j-3]!=null) sr=Math.max(sr,(swe[j]-swe[j-3])/3);
     const gain7=i>=168&&hs[i]!=null&&hs[i-168]!=null?hs[i]-hs[i-168]:null;
     const fdays=(pf[i+1]-pf[Math.max(0,i-720)])/24, L=layersAt(i), act=!!(L&&L[0].length);
+    let wmax=null; for(let j=Math.max(0,i-47);j<=i;j++) if(mu[j]!=null&&(wmax==null||mu[j]>wmax)) wmax=mu[j];
     const up={new72:g(hn72[i])>=10, water72:g(ds72[i])>=15&&g(hn72[i])>=5, big24:hn48>=30, rate:sr>=1,
-              gain7:gain7!=null&&gain7>=20, facet:act, facetload:act&&g(ds72[i])>=15&&g(hn72[i])>=5};
-    return [STAB_FLAGS.filter(k=>up[k]),{layers:L?L[0]:[],hs:hs[i],hn72:g(hn72[i]),ds72:g(ds72[i]),hn48,sr,gain7,fdays}];
+              gain7:gain7!=null&&gain7>=20, wind:wmax!=null&&wmax>=WIND_FLAG_MS&&g(hn72[i])>=2,
+              facet:act, facetload:act&&g(ds72[i])>=15&&g(hn72[i])>=5};
+    return [STAB_FLAGS.filter(k=>up[k]),{layers:L?L[0]:[],hs:hs[i],hn72:g(hn72[i]),ds72:g(ds72[i]),hn48,sr,gain7,fdays,wmax}];
   }
   const score=A();
   for(let i=Math.max(start,latestOnly?n-8:0);i<n;i++){
@@ -846,8 +874,9 @@ function stabilityOf(dIn,wIn,aF,latestOnly,t0ms,daily){
     const flags={
       storm:hs.map((_,i)=>(hn24[i]||0)>=20||((ds24[i]||0)>=15&&(hn24[i]||0)>=5)),
       rate, rain,
-      wet:hs.map((_,i)=>hs[i]!=null&&hs[i]>=20&&((tmin24[i]!=null&&tmin24[i]>0)||(pdd3[i]!=null&&pdd3[i]>=3))),
+      wet:hs.map((_,i)=>hs[i]!=null&&hs[i]>=20&&((tmin24[i]!=null&&tmin24[i]>0)||(pdd3[i]!=null&&pdd3[i]>=3-1e-9))),
       facet,
+      wind:mu.map(u=>u!=null&&u>=WIND_FLAG_MS),
       settle:hs.map((_,i)=>hs[i]!=null&&i>=24&&hs[i-24]!=null&&hs[i]<hs[i-24]-2&&tmax24[i]!=null&&tmax24[i]<0),
     };
     for(const [k,fl] of Object.entries(flags)){
@@ -857,8 +886,10 @@ function stabilityOf(dIn,wIn,aF,latestOnly,t0ms,daily){
         let j=i;
         while(j+1<n&&(fl[j+1]||fl.slice(j+1,j+5).some(Boolean))) j++;
         while(!fl[j]) j--;
-        if(j-i>=1||k==='rain'){
+        if(j-i>=1||k==='rain'||k==='wind'){
           const ev={k,i0:i,i1:j};
+          if(k==='wind'){ let m=null; for(let x=i;x<=j;x++) if(mu[x]!=null&&(m==null||mu[x]>m)) m=mu[x]; ev.mx=Math.round(m*10)/10;
+            const ld=leeDirection(mu,md,j,j-i+1); if(ld) ev.lee=Math.round(ld[0]) }
           if(k==='storm'){ let m=0; for(let x=i;x<=j;x++) m=Math.max(m,hn24[x]||0); ev.hn=Math.round(m);
             const sw=[]; for(let x=i;x<=j;x++) if(ds24[x]!=null) sw.push(ds24[x]); if(sw.length) ev.swe=Math.round(Math.max(...sw)) }
           events.push(ev);
@@ -880,6 +911,7 @@ function stabilityOf(dIn,wIn,aF,latestOnly,t0ms,daily){
     if(swe[last]!=null) info.swe=Math.round(det.ds72);
     if(up.includes('big24')) info.big=Math.round(det.hn48);
     if(det.gain7!=null) info.g7=Math.round(det.gain7);
+    if(det.wmax!=null){ info.wmx=Math.round(det.wmax*10)/10; const ld=leeDirection(mu,md,last); if(ld){ info.lee=Math.round(ld[0]); info.lst=Math.round(ld[1]*100)/100 } }
     if(det.layers.length){
       let top=det.layers[0]; for(const x of det.layers) if(x[1]>top[1]) top=x;
       info.ly=det.layers.length; info.lfd=Math.max(...det.layers.map(x=>x[0])); info.lage=dayOf(last)-1-sd.first-top[1];
@@ -894,15 +926,16 @@ function stabilityOf(dIn,wIn,aF,latestOnly,t0ms,daily){
 // 30-day faceting look-back and 3-day storm window have data even when the plot is shorter
 function stabFor(trip,rows){
   const m=new Map(), f=siteFileData.get(trip), b=f&&f.hourly;
-  if(b){ const t0=parseTime(b.start); for(let i=0;i<b.d.length;i++) m.set(t0+i*3600e3,{d:b.d[i],w:b.w[i],a:b.a[i]}) }
-  for(const r of rows){ m.set(Math.round(r.t/3600e3)*3600e3,{d:r.SNWD,w:r.WTEQ,a:r.TEMP}) }
+  if(b){ const t0=parseTime(b.start); for(let i=0;i<b.d.length;i++) m.set(t0+i*3600e3,{d:b.d[i],w:b.w[i],a:b.a[i],mu:b.mu?b.mu[i]:null,md:b.md?b.md[i]:null}) }
+  for(const r of rows){ const t=Math.round(r.t/3600e3)*3600e3, o=m.get(t); m.set(t,{d:r.SNWD,w:r.WTEQ,a:r.TEMP,mu:o?o.mu:null,md:o?o.md:null}) }
   if(!m.size) return null;
   const ts=[...m.keys()].sort((a,b)=>a-b), t0=ts[0], n=Math.round((ts[ts.length-1]-t0)/3600e3)+1;
   if(n>24*60) return null;
-  const d=new Array(n).fill(null), w=new Array(n).fill(null), a=new Array(n).fill(null);
-  for(const [t,v] of m){ const i=Math.round((t-t0)/3600e3); d[i]=v.d; w[i]=v.w; a[i]=v.a }
+  const d=new Array(n).fill(null), w=new Array(n).fill(null), a=new Array(n).fill(null), mu=new Array(n).fill(null), md=new Array(n).fill(null);
+  for(const [t,v] of m){ const i=Math.round((t-t0)/3600e3); d[i]=v.d; w[i]=v.w; a[i]=v.a; mu[i]=v.mu; md[i]=v.md }
   if(!d.some(v=>v!=null)) return null;
-  const r=stabilityOf(d,w,a,false,t0,f&&f.daily?f.daily:null), byT=new Map();
+  const hasMu=mu.some(v=>v!=null);
+  const r=stabilityOf(d,w,a,false,t0,f&&f.daily?f.daily:null,hasMu?mu:null,hasMu?md:null), byT=new Map();
   r.score.forEach((v,i)=>{ if(v!=null) byT.set(t0+i*3600e3,v) });
   return {byT, latest:r.latest, latestT:r.latest?t0+r.score.reduce((L,v,i)=>v!=null?i:L,0)*3600e3:null,
           events:r.events.map(e=>({...e,t0:t0+e.i0*3600e3,t1:t0+e.i1*3600e3}))};
@@ -913,10 +946,10 @@ function shiftStab(st,sh){
   return {...st, byT, latestT:st.latestT!=null?st.latestT+sh:null, events:st.events.map(e=>({...e,t0:e.t0+sh,t1:e.t1+sh}))};
 }
 const STAB_COL={stable:'#e6dcf3',some:'#b896de',unstable:'#7a48b6',very:'#3d1569'};
-const EV_STYLE={storm:['#2f7ed8','Storm'],rate:['#0b3c8c','Rate'],rain:['#0f9d8f','Rain'],wet:['#e3a008','Melt'],facet:['#8b5cf6','Facet wx'],bury:['#4c1d95','Buried'],settle:['#3fa34d','Settle']};
+const EV_STYLE={storm:['#2f7ed8','Storm'],rate:['#0b3c8c','Rate'],rain:['#0f9d8f','Rain'],wet:['#e3a008','Melt'],facet:['#8b5cf6','Facet wx'],bury:['#4c1d95','Buried'],wind:['#475569','Wind'],settle:['#3fa34d','Settle']};
 function stabUnits(cm){ return state.units==='met'?`${Math.round(cm)} cm`:`${(cm/2.54).toFixed(cm>=25?0:1)} in` }
 function sweUnits(mm){ return state.units==='met'?`${Math.round(mm)} mm`:`${(mm/25.4).toFixed(1)} in` }
-const STAB_SHORT={new72:'10 cm new in 72 h',water72:'15 mm water in 72 h',big24:'30 cm in 24 h',rate:'heavy precipitation rate',gain7:'depth up 20 cm in 7 days',facet:'buried facet-forming layer',facetload:'load on buried facet-forming layer'};
+const STAB_SHORT={new72:'10 cm new in 72 h',water72:'15 mm water in 72 h',big24:'30 cm in 24 h',rate:'heavy precipitation rate',gain7:'depth up 20 cm in 7 days',wind:'strong wind with new snow',facet:'buried facet-forming layer',facetload:'load on buried facet-forming layer'};
 function stabFactorText(k,L){
   switch(k){
     case 'new72': return `New snow: ${stabUnits(L.hn||0)} in the last 72 h (flag at 10 cm / 4 in). Recent snow hasn\u2019t had time to bond to the old surface.`;
@@ -924,6 +957,7 @@ function stabFactorText(k,L){
     case 'big24': return `Big storm: ${stabUnits(L.big||30)} in 24 h within the last 2 days (flag at 30 cm / 12 in), the classic critical amount for natural avalanches.`;
     case 'rate': return 'Heavy precipitation rate: at least 1 mm of water an hour in the last 12 h. Loading is outpacing the settlement that strengthens new snow.';
     case 'gain7': return `Fast-growing snowpack: depth up ${stabUnits(L.g7||20)} in 7 days (flag at 20 cm / 8 in). A week of loading builds slabs.`;
+    case 'wind': return `Wind loading: modeled wind 80 m above the ground reached ${windSpd(L.wmx||14)} in the last 48 h (flag at 14 m/s / 31 mph) with new snow to move. Expect fresh wind slabs and growing cornices${L.lee!=null?` on ${loadedText(L.lee)}`:''}.`;
     case 'facet': return `Buried facet-forming layer: this season a spell of ${L.lfd||5} or more days of facet-forming conditions on the snow surface (cold air over a shallow pack) was buried${L.ly>1?` (${L.ly} such layers are on record)`:''}, most recently ${(L.lage||0)+1}\u2013${(L.lage||0)+2} days ago, now under about ${stabUnits(L.ldep||0)} of snow. A weak layer may have formed; the station can\u2019t show whether it did. Kept for 60 days after burial or until more than 100 cm (40 in) of snow lies above it.`;
     case 'facetload': return `New load on a buried facet-forming layer: ${sweUnits(L.swe||0)} of water added in 72 h on top of it, the classic setup for persistent slab avalanches if a weak layer did form.`;
   }
@@ -936,13 +970,21 @@ function stabEventText(e){
     case 'rain': return 'Rain on snow: added weight and water weaken the surface layers; most unstable in the first hours.';
     case 'wet': return 'Warm with little or no refreeze: meltwater soaking in; wet loose and wet slab avalanches become possible.';
     case 'facet': return 'Facet-forming conditions: cold air over shallow snow favors weak faceted grains that can persist and be buried.';
+    case 'wind': return `Strong wind: modeled 80-m wind up to ${windSpd(e.mx||14)}${e.lee!=null?`, drifting snow onto ${loadedText(e.lee)}`:''}.`;
     case 'bury': return `Burial: a surface with ${e.fd} days of facet-forming conditions was buried by 15 cm (6 in) or more of new snow. It is tracked as a possible persistent weak layer for up to 60 days.`;
     case 'settle': return 'Settling in cold weather: the snowpack is compacting and gaining strength.';
   }
   return '';
 }
+function windSpd(ms){ return state.units==='met'?`${(+ms).toFixed(0)} m/s`:`${Math.round(ms*2.23694)} mph` }
+const OCT8=['N','NE','E','SE','S','SW','W','NW'], OCT8L=['north','northeast','east','southeast','south','southwest','west','northwest'];
+function loadedText(lee){ const o=Math.round(lee/45)%8; return `${OCT8L[o]}-facing slopes (${OCT8[(o+7)%8]}\u2013${OCT8[o]}\u2013${OCT8[(o+1)%8]}), with cornices overhanging that way`; }
+function leeNote(L){
+  if(L.lee==null) return L.wmx!=null?`<p class="lee">Modeled wind in the last 48 h stayed under 8 m/s (18 mph) at 80 m, too light to drift much snow.</p>`:'';
+  return `<p class="lee"><svg viewBox="-12 -12 24 24" width="22" height="22" aria-hidden="true"><circle r="10.5" fill="none" stroke="var(--line)"/><path d="M0 -9 L4 3 L0 1 L-4 3Z" fill="var(--ink)" transform="rotate(${L.lee})"/></svg><span><b>Likely loaded aspects:</b> ${loadedText(L.lee)}${L.lst!=null&&L.lst<0.6?' (wind direction varied, so cross-loading is likely too)':''}. From modeled wind over the last 48 h; max ${windSpd(L.wmx)} at 80 m.</span></p>`;
+}
 function fmtSpan(t0,t1){ return t1-t0<3600e3*1.5?fmtTime(t0):`${fmtTime(t0)} \u2013 ${fmtTime(t1+3600e3)}` }
-function stabCaveat(){ return '<p class="cav">Experimental index from one station\u2019s snow depth, SWE and air temperature. It can\u2019t see wind loading, slope, aspect or buried layers, so it is not an avalanche forecast: check your local avalanche center (<a href="https://avalanche.org" target="_blank" rel="noopener">avalanche.org</a>) before going into avalanche terrain. <a href="info.html#red-flags">How the score works</a></p>' }
+function stabCaveat(){ return '<p class="cav">Experimental index from one station\u2019s snow depth, SWE and air temperature plus modeled wind. Wind comes from a weather model (Open-Meteo, ~3 km grid), not the station. It can\u2019t see terrain or what is actually in the snowpack, so it is not an avalanche forecast: check your local avalanche center (<a href="https://avalanche.org" target="_blank" rel="noopener">avalanche.org</a>) before going into avalanche terrain. <a href="info.html#red-flags">How the score works</a></p>' }
 const stabOpen=()=>store.get('stabOpen',true)!==false;
 $('stabBox').addEventListener('toggle',e=>{ if(e.target.id==='stabDet') store.set('stabOpen',e.target.open) },true);
 function drawStabBox(xa,xb){
@@ -956,17 +998,17 @@ function drawStabBox(xa,xb){
       const c=stabCat(L.v);
       return `<div class="srow"><i style="background:${g.color}"></i><b>${esc(g.name)}</b><span class="sscore c-${c[1]}" style="font-size:15px;min-width:34px;padding:2px 6px;background:${STAB_COL[c[1]]}">${L.v}</span><span>typically ${STAB_TYPICAL[L.v]}</span><span class="when">${L.f.length?L.f.map(k=>STAB_SHORT[k]).join(', '):'no red flags'}</span></div>`;
     });
-    box.hidden=false; box.innerHTML=`<details id="stabDet"${stabOpen()?' open':''}><summary><b>Red flags (experimental)</b> \u00b7 how many of 7 are up now, and the forecast most often issued at that count</summary>${rowsH.join('')}${stabCaveat()}</details>`;
+    box.hidden=false; box.innerHTML=`<details id="stabDet"${stabOpen()?' open':''}><summary><b>Red flags (experimental)</b> \u00b7 how many of 8 are up now, and the forecast most often issued at that count</summary>${rowsH.join('')}${stabCaveat()}</details>`;
     return;
   }
   const st=state.stab;
   if(!st||!st.latest){ box.hidden=false; box.innerHTML='<b>Red flags</b>: no count for this site right now (it needs recent hourly snow depth of at least 10 cm).'+stabCaveat(); return }
   const L=st.latest, c=stabCat(L.v);
-  const fac=L.f.length?`<ul>${L.f.map(k=>`<li>${stabFactorText(k,L)}</li>`).join('')}</ul>`:'<p style="margin:6px 0 0">None of the 7 red flags is up: no recent load, heavy precipitation, fast snowpack growth or facet-forming conditions.</p>';
+  const fac=L.f.length?`<ul>${L.f.map(k=>`<li>${stabFactorText(k,L)}</li>`).join('')}</ul>`:'<p style="margin:6px 0 0">None of the 8 red flags is up: no recent load, heavy precipitation, fast snowpack growth, strong wind with new snow or buried facet-forming layer.</p>';
   const evs=st.events.filter(e=>e.t1>=xa&&e.t0<=xb).sort((a,b)=>a.t0-b.t0);
   const evH=evs.length?`<details${evs.length<=6?' open':''}><summary>What the weather suggests the snowpack did (${evs.length})</summary><ol>${evs.map(e=>`<li class="ev"><i style="background:${EV_STYLE[e.k][0]}"></i><span class="when">${esc(fmtSpan(e.t0,e.t1))}</span><br>${stabEventText(e)}</li>`).join('')}</ol></details>`:'';
   box.hidden=false;
-  box.innerHTML=`<details id="stabDet"${stabOpen()?' open':''}><summary><div class="shead"><span class="sscore c-${c[1]}" style="background:${STAB_COL[c[1]]}">${L.v}</span><div><b>${L.v} of 7 red flags</b> (experimental)<br><span class="when">Avalanche centers most often rated days with ${L.v} flag${L.v===1?'':'s'} <b>${STAB_TYPICAL[L.v]}</b> \u00b7 as of ${esc(fmtTime(st.latestT))}</span></div></div></summary>${fac}${evH}${stabCaveat()}</details>`;
+  box.innerHTML=`<details id="stabDet"${stabOpen()?' open':''}><summary><div class="shead"><span class="sscore c-${c[1]}" style="background:${STAB_COL[c[1]]}">${L.v}</span><div><b>${L.v} of 8 red flags</b> (experimental)<br><span class="when">Avalanche centers most often rated days with ${L.v} flag${L.v===1?'':'s'} <b>${STAB_TYPICAL[L.v]}</b> \u00b7 as of ${esc(fmtTime(st.latestT))}</span></div></div></summary>${fac}${leeNote(L)}${evH}${stabCaveat()}</details>`;
 }
 // ---------- QA: "no data" codes reported as a site's maximum ----------
 // Some sensors report a fixed value (often the series maximum) in place of a missing reading.
@@ -1086,14 +1128,15 @@ function render(){
   if(state.cmpMode&&state.series&&state.series.length) return renderCmp();
   const svg=$('svg'), W=Math.max(300,$('fig').clientWidth), narrow=W<520;
   const rows=derived(), met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F';
+  state.windModeled=!!rows.modeled;
   const qa=qaFlags(state.rows);
   const noSwe=rows.length&&rows.every(r=>r.WTEQ==null);   // depth-only sites: no SWE or density panels
-  const hasWind=rows.some(r=>r.WIND!=null);   // only sites that measure wind get the wind panel
+  const hasWind=rows.some(r=>r.WIND!=null);   // sites that measure wind, or with modeled wind in the site file
   const noDepth=rows.every(r=>r.SNWD==null), hasPrec=noDepth&&rows.some(r=>r.PREC!=null);   // no snow depth: plot precipitation instead
   const keys=['SNWD','WTEQ','DEN','TEMP','WIND'].map(k=>k==='SNWD'&&hasPrec?'PREC':k).filter(k=>(state.panels.includes(k)||(k==='PREC'&&state.panels.includes('SNWD')))&&!(noSwe&&(k==='WTEQ'||k==='DEN'))&&(k!=='WIND'||hasWind)&&(k!=='SNWD'||!noDepth||!hasPrec));
   const su=met?'mm':'in';
   const wu=met?'m/s':'mph';
-  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`,WIND:`Wind [${wu}]`,PREC:`Precip accum [${lu}]`,STAB:'Red flags'};
+  const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`,WIND:rows.modeled?`Model wind 80 m [${wu}]`:`Wind [${wu}]`,PREC:`Precip accum [${lu}]`,STAB:'Red flags'};
   if(state.stabOn&&state.stab&&!state.sample&&state.res==='hourly'){
     for(const r of rows){ const v=state.stab.byT.get(Math.round(r.t/3600e3)*3600e3); r.STAB=v==null?null:v }
     if(rows.some(r=>r.STAB!=null)) keys.push('STAB');
@@ -1124,7 +1167,7 @@ function render(){
     const pd=(hi-lo)*0.08||1; lo-=pd; hi+=pd;
     if((k==='SNWD'||k==='WTEQ'||k==='DEN'||k==='PREC')&&lo<0&&Math.min(...vals,0)>=0) lo=0;
     if(k==='WIND'){lo=0; hi=Math.max(1,...vals)*1.15}
-    if(k==='STAB'){lo=0; hi=7}
+    if(k==='STAB'){lo=0; hi=8}
     const Y=v=>y1-(v-lo)/(hi-lo)*ph;
     panels.push({k,y0,y1,Y});
     s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${ph}" fill="var(--panel)"/>`;
@@ -1167,7 +1210,7 @@ function render(){
 }
 function stabZones(mL,pw,Y){
   let z='';
-  for(const [lo,hi,c] of [[5.5,7,'very'],[2.5,5.5,'unstable'],[0.5,2.5,'some']])
+  for(const [lo,hi,c] of [[6.5,8,'very'],[2.5,6.5,'unstable'],[0.5,2.5,'some']])
     z+=`<rect x="${mL}" y="${Y(hi).toFixed(1)}" width="${pw}" height="${(Y(lo)-Y(hi)).toFixed(1)}" fill="${STAB_COL[c]}" opacity="${c==='very'?.28:.3}"/>`;
   return z;
 }
@@ -1175,7 +1218,7 @@ function renderCmp(){
   const svg=$('svg'), W=Math.max(300,$('fig').clientWidth), narrow=W<520;
   const met=state.units==='met', lu=met?'cm':'in', tu=met?'C':'F', su=met?'mm':'in', wu=met?'m/s':'mph';
   const S=state.series.map(g=>{
-    const d=derivedOf(g.rows), st=[]; for(let i=1;i<d.length;i++) st.push(d[i].t-d[i-1].t); st.sort((a,b)=>a-b);
+    const d=derivedOf(modelFill(g.t,g.rows)), st=[]; for(let i=1;i<d.length;i++) st.push(d[i].t-d[i-1].t); st.sort((a,b)=>a-b);
     return {...g, d, med:st[Math.floor(st.length/2)]||3600e3, noDepth:d.every(r=>r.SNWD==null)};
   });
   const has=(k,f)=>S.some(x=>(!f||f(x))&&x.d.some(r=>r[k]!=null));
@@ -1215,7 +1258,7 @@ function renderCmp(){
     const pd=(hi-lo)*0.08||1; lo-=pd; hi+=pd;
     if((k==='SNWD'||k==='WTEQ'||k==='DEN'||k==='PREC')&&lo<0&&Math.min(...vals,0)>=0) lo=0;
     if(k==='WIND'){lo=0; hi=Math.max(1,...vals)*1.15}
-    if(k==='STAB'){lo=0; hi=7}
+    if(k==='STAB'){lo=0; hi=8}
     const Y=v=>y1-(v-lo)/(hi-lo)*ph;
     panels.push({k,y0,y1,Y});
     s+=`<rect x="${mL}" y="${y0}" width="${pw}" height="${ph}" fill="var(--panel)"/>`;
@@ -1357,15 +1400,15 @@ function drawHover(){
   const parts=keys.map(k=>{
     if(k==='WIND'){
       const a=valNear(rows,iRef,'WIND',-1), b=valNear(rows,iEnd,'WIND',-1);
-      if(!a||(D&&!b)) return `<span>Wind: –</span>`;
+      if(!a||(D&&!b)) return `<span>${state.windModeled?'Model wind':'Wind'}: –</span>`;
       const f=(x)=>`${(+x.v.toFixed(1)).toLocaleString()} ${geo.wu}${rows[x.i].WDIR!=null?' from '+compass(rows[x.i].WDIR):''}`;
-      return D?`<span>Wind: ${f(a)} → ${f(b)}</span>`:`<span>Wind: ${f(a)}</span>`;
+      return D?`<span>${state.windModeled?'Model wind':'Wind'}: ${f(a)} → ${f(b)}</span>`:`<span>${state.windModeled?'Model wind':'Wind'}: ${f(a)}</span>`;
     }
     const [name,dg,u]=spec[k], a=valNear(rows,iRef,k,-1), b=valNear(rows,iEnd,k,-1);
     if(!D){
       if(!a) return `<span>${name}: –</span>`;
       const r0=v=>(+v.toFixed(dg)).toLocaleString(undefined,{minimumFractionDigits:dg,maximumFractionDigits:dg}), s0=geo.qa&&geo.qa[k]&&geo.qa[k][a.i];
-      return `<span>${name}: ${r0(a.v)}${u}${k==='STAB'?` of 7 (typically ${STAB_TYPICAL[a.v]})`:''}${s0?' <span class="sus">suspect</span>':''}</span>`;
+      return `<span>${name}: ${r0(a.v)}${u}${k==='STAB'?` of 8 (typically ${STAB_TYPICAL[a.v]})`:''}${s0?' <span class="sus">suspect</span>':''}</span>`;
     }
     if(!a||!b) return `<span>${name}: –</span>`;
     const ch=b.v-a.v, r=v=>(+v.toFixed(dg)).toLocaleString(undefined,{minimumFractionDigits:dg,maximumFractionDigits:dg});
@@ -1395,7 +1438,7 @@ function buildCSV(withHeader){
   const qa=qaFlags(state.rows), rf=state.removedFlags;
   const qc=(k,i)=>(rf&&rf[k][i])?'removed (no-data code)':qa[k][i]?'suspect':'';
   const sb=state.stab&&state.res==='hourly'?state.stab.byT:null, sv=t=>{const v=sb&&sb.get(Math.round(t/3600e3)*3600e3);return v==null?'':v};
-  const cols=[`time_local_standard`,`snow_depth_${lu}`,`swe_${met?'mm':'in'}`,`density_pct`,`air_temp_${tu}`,`snow_depth_qc`,`swe_qc`,`wind_speed_${met?'m_s':'mph'}`,`wind_from_deg`,`precip_accum_${lu}`].concat(sb?['red_flags_experimental']:[]);
+  const cols=[`time_local_standard`,`snow_depth_${lu}`,`swe_${met?'mm':'in'}`,`density_pct`,`air_temp_${tu}`,`snow_depth_qc`,`swe_qc`,`${rows.modeled?'model80m_':''}wind_speed_${met?'m_s':'mph'}`,`${rows.modeled?'model80m_':''}wind_from_deg`,`precip_accum_${lu}`].concat(sb?['red_flags_experimental']:[]);
   const lines=rows.map((r,i)=>[fmtISO(r.t),f(r.SNWD),f(r.WTEQ),f(r.DEN),f(r.TEMP),qc('SNWD',i),qc('WTEQ',i),f(r.WIND),r.WDIR==null?'':Math.round(r.WDIR),f(r.PREC)].concat(sb?[sv(r.t)]:[]).join(','));
   const out=[cols.join(',')].concat(lines);
   if(!withHeader) return out.join('\n');
@@ -1406,6 +1449,7 @@ function buildCSV(withHeader){
     `# Site: ${(state.name||id).replace(/, ([A-Z]{2})$/,' ($1)')}${id?` [${id}]`:''}${stn.e?` - elevation ${Math.round(stn.e)} ft`:''}`,
     `# Period: ${rng} (${state.res}) - times in station local standard time`,
     `# Units: depth ${lu}; SWE ${met?'mm':'in'}; air temperature deg ${tu}; wind speed ${met?'m/s':'mph'}; wind direction in degrees the wind blows from; precipitation accumulation ${lu}`,
+    ...(rows.modeled?[`# Wind: this site has no wind sensor; wind columns are modeled 80-m wind from Open-Meteo (https://open-meteo.com, CC BY 4.0), not observations`]:[]),
     syn
       ?`# Data source: Synoptic Data PBC - Synoptic Weather API (https://synopticdata.com) - station ${id.split(':')[0]}; observations reduced to the reading nearest each hour. Provisional data subject to revision.`
       :`# Data source: USDA Natural Resources Conservation Service (NRCS) National Water and Climate Center - SNOTEL network - Air and Water Database (AWDB) REST API (https://wcc.sc.egov.usda.gov/awdbRestApi/). Provisional data subject to revision.`,
