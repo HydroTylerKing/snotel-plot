@@ -285,7 +285,7 @@ function stabLine(st){
 const STAB_ORDER=['new72','water72','big24','rate','gain7','wind','facet','facetload','basalload'];
 const rampCss=()=>`linear-gradient(to right, ${RAMP.map(([x,c])=>`rgb(${c.join(',')}) ${((x+RAMP_MAX)/(2*RAMP_MAX)*100).toFixed(1)}%`).join(', ')})`;
 
-const opt={hours:24,units:'in',state:'',smooth:true,hideZero:false,daily:false,syn:true,nodepth:true,color:'change'};
+const opt={hours:24,units:'cm',state:'',smooth:true,hideZero:false,daily:false,syn:true,nodepth:true,color:'change'};
 let DATA=null, layer=null, map=null, legend=null;
 const markers=new Map();
 
@@ -781,7 +781,7 @@ const sp=new URLSearchParams(location.search); sp.delete('b');
 const q=sp.toString()?sp:new URLSearchParams(store.get('last',''));
 setHours(q.get('hours')||24);
 { const su=sharedUnits.get(), fromLink=new URLSearchParams(location.search).has('units');
-  opt.units=fromLink?(q.get('units')==='cm'?'cm':'in'):(su||(q.get('units')==='cm'?'cm':'in')); }
+  opt.units=fromLink?(q.get('units')==='in'?'in':'cm'):(su||(q.get('units')==='in'?'in':'cm')); }   // metric unless asked otherwise
 showUnits();
 opt.smooth=q.get('smooth')!=='0'; $('smooth').checked=opt.smooth;
 opt.hideZero=q.get('hidezero')==='1'; $('hideZero').checked=opt.hideZero;

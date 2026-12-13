@@ -264,7 +264,7 @@ const sharedUnits={get(){try{const v=localStorage.getItem('snotel:units:shared')
 const DEFAULT_SITE='978:ID:SNTL';
 const ALL_PANELS=['SNWD','WTEQ','DEN','TEMP','WIND'];
 
-const state = {res:'hourly', units:'imp', site:'', name:'', rows:[], sample:true, panels:[...ALL_PANELS], hover:null, live:false,
+const state = {res:'hourly', units:'met', site:'', name:'', rows:[], sample:true, panels:[...ALL_PANELS], hover:null, live:false,
                cmpMode:false, cmp:[], series:null};
 // Comparison: up to 5 sites plotted together; the list is shared with the map page
 const CMP_MAX=5, CMP_COLORS=['var(--trace)','var(--c2)','var(--c3)','var(--c4)','var(--c5)'];
