@@ -108,7 +108,19 @@ def _decay(age):
     return 1.0 if age <= 12 else 0.6 if age <= 36 else 0.3 if age <= 60 else 0.15
 
 
-def category(score):
+# Sites without a SWE sensor (most outside the US) can't raise the four water-based flags, so their
+# counts run lower; their bands were fitted separately on Swiss and Austrian forecasts (2023-24, 2024-25).
+TYPICAL_DEPTH_ONLY = {0: "Moderate", 1: "Moderate"} | {k: "Considerable" for k in range(2, 10)}
+
+
+def typical(score, depth_only=False):
+    return (TYPICAL_DEPTH_ONLY if depth_only else TYPICAL)[score]
+
+
+def category(score, depth_only=False):
+    if depth_only:
+        return (("stable", "No red flags") if score == 0 else ("some", "1 red flag") if score == 1
+                else ("unstable", "2 or more red flags"))
     for hi, code, label in CATS:
         if score <= hi:
             return code, label
@@ -207,7 +219,7 @@ def _season_daily(d_in, a_f, start, daily, w_in=None):
     return first, D, Aa, Wd
 
 
-def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None, mu=None, md=None):
+def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None, mu=None, md=None, keep_flags=False):
     """d_in: snow depth (in), w_in: SWE (in), a_f: air temperature (degF), hourly lists (None = missing).
     start = the hourly grid's first time ("YYYY-MM-DD HH:MM", station standard time) and daily = the
     site's daily record {"start", "d", "a"} carry the season-long facet-forming history. mu / md:
@@ -325,10 +337,14 @@ def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None, mu=None,
         return [k for k in FLAGS if up[k]], det
 
     score = [None] * n
+    kept = [None] * n if keep_flags else None      # per-hour flag lists, for testing
     for i in range(max(start, 0 if not latest_only else n - 8), n):
         if hs[i] is None or hs[i] < 10:
             continue
-        score[i] = len(redflags(i)[0])
+        f_i = redflags(i)[0]
+        score[i] = len(f_i)
+        if keep_flags:
+            kept[i] = f_i
 
     # Events for annotating the plot: runs of flagged hours (gaps <= 3 h merged)
     flags = {
@@ -388,8 +404,10 @@ def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None, mu=None,
     last = max((i for i in range(n) if score[i] is not None), default=None)
     if last is not None and last >= n - 7:
         up, det = redflags(last)
-        code, _ = category(score[last])
+        depth_only = all(v is None for v in w_in)
+        code, _ = category(score[last], depth_only)
         info = {"v": score[last], "c": code, "f": up,
+                **({"do": 1} if depth_only else {}),
                 "hn": _r(det["hn72"]), "fd": _r(det["fdays"])}
         if swe[last] is not None:
             info["swe"] = _r(det["ds72"])
@@ -415,4 +433,7 @@ def analyze(d_in, w_in, a_f, latest_only=False, start=None, daily=None, mu=None,
             if det["hs"] is not None:
                 info["ldep"] = _r(max(0.0, det["hs"] - top[2]))
         latest = info
-    return {"score": score, "events": events, "latest": latest}
+    out = {"score": score, "events": events, "latest": latest}
+    if keep_flags:
+        out["flags"] = kept
+    return out

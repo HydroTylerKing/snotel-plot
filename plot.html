@@ -245,7 +245,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
   </details>
 
 
-  <details class="foot about" id="aboutPlot"><summary>About this data</summary><p>Data: USDA NRCS National Water and Climate Center, and Synoptic Data PBC for sites marked Synoptic; provisional and subject to revision. The site keeps 31 days of hourly and 400 days of daily data. Times are station local standard time; in a comparison, sites in other time zones are shifted to the first site’s standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. Time slider: drag across the chart to read the values at that time; with Δ on, the readout gives the change between two lines: the start, and an end that sits at the latest reading until you drag it (press near either line to move it; “Reset end to latest” puts it back). Wind: the V points downwind (a north wind points down); crowded points are averaged and the window is shown on the panel. Quality check: a depth reading that jumps 3 in or more (SWE 0.3 in) and comes straight back is marked suspect, and a site’s repeated maximum value is treated as a “no data” code and removed. Red flags (experimental): how many of 9 weather red flags are up in the depth, SWE and temperature record plus modeled wind (new snow, water load, a big storm, heavy precipitation rate, fast snowpack growth, strong wind with new snow, a buried layer with potential for facets, new load on it, load on a basal layer with potential for facets); modeled wind from Open-Meteo (CC BY 4.0) also gives the likely loaded aspects, tuned against three winters of avalanche center forecasts; it is not an avalanche forecast. <a href="info.html#red-flags">How it works</a>. Favorites, the comparison list and these settings are saved in this browser.</p><p><a href="info.html">All data sources, methods and references →</a></p></details>
+  <details class="foot about" id="aboutPlot"><summary>About this data</summary><p>Data: USDA NRCS National Water and Climate Center; Synoptic Data PBC; outside the US, SLF (Switzerland), GeoSphere Austria, BC and ECCC (Canada), JMA (Japan), AEMET (Spain) and NOAA GHCN-Daily (<a href="info.html#sources">all sources</a>). Provisional and subject to revision. The site keeps 31 days of hourly and 400 days of daily data (31 days for sites outside NRCS). Times are station local standard time; in a comparison, sites in other time zones are shifted to the first site’s standard time. Density = SWE ÷ depth, shown only where depth is at least the minimum. Time slider: drag across the chart to read the values at that time; with Δ on, the readout gives the change between two lines: the start, and an end that sits at the latest reading until you drag it (press near either line to move it; “Reset end to latest” puts it back). Wind: the V points downwind (a north wind points down); crowded points are averaged and the window is shown on the panel. Quality check: a depth reading that jumps 3 in or more (SWE 0.3 in) and comes straight back is marked suspect, and a site’s repeated maximum value is treated as a “no data” code and removed. Red flags (experimental): how many of 9 weather red flags are up in the depth, SWE and temperature record plus modeled wind (new snow, water load, a big storm, heavy precipitation rate, fast snowpack growth, strong wind with new snow, a buried layer with potential for facets, new load on it, load on a basal layer with potential for facets); modeled wind from Open-Meteo (CC BY 4.0) also gives the likely loaded aspects, tuned against three winters of avalanche center forecasts; it is not an avalanche forecast. <a href="info.html#red-flags">How it works</a>. Favorites, the comparison list and these settings are saved in this browser.</p><p><a href="info.html">All data sources, methods and references →</a></p></details>
 </div>
 <script>
 {
@@ -340,13 +340,26 @@ function parseJSON(text){
 }
 
 
+// Networks served only from this site's data files (no NRCS API): name and data credit
+const NET_INFO={
+  SYN:['Synoptic','Synoptic Data PBC - Synoptic Weather API (https://synopticdata.com); observations reduced to the reading nearest each hour. Provisional data subject to revision.','Synoptic Data PBC'],
+  SLF:['SLF IMIS','WSL Institute for Snow and Avalanche Research SLF - IMIS stations (https://www.slf.ch), CC BY 4.0; half-hourly readings reduced to the hour.','WSL Institute for Snow and Avalanche Research SLF'],
+  GEO:['GeoSphere Austria','GeoSphere Austria Data Hub - TAWES stations (https://data.hub.geosphere.at); 10-minute readings reduced to the hour.','GeoSphere Austria'],
+  BC:['BC snow pillow','Government of British Columbia - Automated Snow Weather Stations (River Forecast Centre), Open Government Licence - British Columbia.','Province of British Columbia'],
+  ECCC:['ECCC','Environment and Climate Change Canada - Meteorological Service of Canada SWOB observations (https://api.weather.gc.ca), Open Government Licence - Canada.','Environment and Climate Change Canada'],
+  JMA:['JMA AMeDAS','Japan Meteorological Agency - AMeDAS (https://www.jma.go.jp), Public Data License 1.0.','Japan Meteorological Agency'],
+  AEMET:['AEMET','Agencia Estatal de Meteorologia - AEMET OpenData (https://opendata.aemet.es). Informacion elaborada por la AEMET.','AEMET'],
+  GHCN:['NOAA GHCN','NOAA National Centers for Environmental Information - GHCN-Daily (https://www.ncei.noaa.gov); once-a-day snow depth, often several days behind.','NOAA NCEI GHCN-Daily']};
+const netOf=t=>String(t||'').split(':')[2]||'';
+const isFile=t=>!!NET_INFO[netOf(t)];
+const netName=t=>(NET_INFO[netOf(t)]||['NRCS'])[0];
 function normSite(v){
-  const syn=String(v||'').trim().toUpperCase().match(/^([A-Z0-9]+):([A-Z]{2}):SYN$/);
-  if(syn) return `${syn[1]}:${syn[2]}:SYN`;
+  const syn=String(v||'').trim().toUpperCase().match(/^([A-Z0-9._-]+):([A-Z]{2,3}):(SYN|SLF|GEO|BC|ECCC|JMA|AEMET|GHCN)$/);
+  if(syn) return `${syn[1]}:${syn[2]}:${syn[3]}`;
   const m=String(v||'').trim().toUpperCase().match(/^(\d+)\s*[:\s-]\s*([A-Z]{2})(?:[:-](SNTL|SNTLT|MSNT))?$/);
   return m?`${m[1]}:${m[2]}:${m[3]||'SNTL'}`:null;
 }
-const isSyn=t=>/:SYN$/.test(t||'');
+const isSyn=isFile;   // older name: any site that comes only from this site's data files
 function currentSite(){ return state.live ? $('site').value : normSite($('manualSite').value) }
 
 function removeSentinels(rows){
@@ -385,7 +398,7 @@ const siteFiles=new Map(), siteFileData=new Map();
 function siteFile(trip){
   if(!siteFiles.has(trip)){
     const [num,st]=trip.split(':');
-    siteFiles.set(trip, fetch(`data/sites/${num}_${st}${isSyn(trip)?'_SYN':''}.json`,{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null).then(f=>{siteFileData.set(trip,f);return f}));
+    siteFiles.set(trip, fetch(`data/sites/${num}_${st}${isFile(trip)?'_'+netOf(trip):''}.json`,{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null).then(f=>{siteFileData.set(trip,f);return f}));
   }
   return siteFiles.get(trip);
 }
@@ -434,7 +447,7 @@ function fillStates(sel){
 }
 function fillSites(stateCode, sel){
   const list=[...stations.values()].filter(s=>s.s===stateCode).sort((a,b)=>a.n.localeCompare(b.n));
-  $('site').innerHTML=list.map(s=>`<option value="${esc(s.t)}"${s.t===sel?' selected':''}>${esc(s.n)}${s.e?` · ${Math.round(s.e).toLocaleString()} ft`:''}${s.src==='syn'?' · Synoptic':''}</option>`).join('');
+  $('site').innerHTML=list.map(s=>`<option value="${esc(s.t)}"${s.t===sel?' selected':''}>${esc(s.n)}${s.e?` · ${Math.round(s.e).toLocaleString()} ft`:''}${isFile(s.t)?' · '+netName(s.t):''}</option>`).join('');
 }
 function selectSite(t){
   if(state.live){
@@ -532,9 +545,9 @@ async function liveLoad(){
   if(isSyn(trip)){
     const keepS=hourly?'31 days of hourly':'31 days of daily';
     if(local&&local.rows.length){
-      try{ingestRows(local.rows,label,trip,$('liveMsg'),`Synoptic sites keep the last ${keepS} data, so the plot starts ${fmtDay(local.first)}.`)}
+      try{ingestRows(local.rows,label,trip,$('liveMsg'),`${netName(trip)} sites keep the last ${keepS} data, so the plot starts ${fmtDay(local.first)}.`)}
       catch(e){setMsg('liveMsg','err',e.message)}
-    } else setMsg('liveMsg','err', local===null?'No data for this Synoptic site yet; it is added by the site\u2019s data job.':`No data for this Synoptic site in that period. Synoptic sites keep the last ${keepS} data.`);
+    } else setMsg('liveMsg','err', local===null?`No data for this ${netName(trip)} site yet; it is added by the site\u2019s data job.`:`No data for this ${netName(trip)} site in that period. These sites keep the last ${keepS} data.`);
     return;
   }
   // Older than this site keeps: ask NRCS directly (works only if NRCS allows browser requests)
@@ -566,7 +579,7 @@ async function refreshNow(){
   const trip=currentSite(); if(!trip){setMsg('liveMsg','err','Pick a site.');return}
   if(isSyn(trip)){
     siteFiles.clear(); await liveLoad();
-    const m=$('liveMsg'); if(!m.className.includes('err')) setMsg('liveMsg','ok','Synoptic sites update with the site\u2019s data job (about every 30 minutes); this is its latest. '+m.textContent);
+    const m=$('liveMsg'); if(!m.className.includes('err')) setMsg('liveMsg','ok',`${netName(trip)} sites update with the site\u2019s data job (about every 30 minutes); this is its latest. `+m.textContent);
     return;
   }
   // If the view ends within the last two days, extend it to today so new readings show
@@ -653,7 +666,7 @@ function fillStList(){
   const dl=$('stList'); if(!dl) return;
   stList=new Map();
   const opts=[...stations.values()].sort((a,b)=>a.s.localeCompare(b.s)||a.n.localeCompare(b.n)).map(st=>{
-    const v=`${st.n}, ${st.s} (${st.src==='syn'?'Synoptic '+st.t.split(':')[0]:st.t.replace(/:SNTL$/,'')})`; stList.set(v.toLowerCase(),st.t);
+    const v=`${st.n}, ${st.s} (${isFile(st.t)?netName(st.t)+' '+st.t.split(':')[0]:st.t.replace(/:SNTL$/,'')})`; stList.set(v.toLowerCase(),st.t);
     return `<option value="${esc(v)}"></option>`;
   });
   dl.innerHTML=opts.join('');
@@ -720,7 +733,7 @@ function nrcsLink(){
 function updateLink(){
   const a=$('open'), url=nrcsLink();
   if(url){a.href=url;a.style.opacity=1;$('linkText').textContent=url}
-  else{a.href='#';a.style.opacity=.5;$('linkText').textContent=isSyn(currentSite())?'Synoptic sites come only from this site\u2019s data job, so there is no NRCS page to paste from.':'Choose a site and both dates first.'}
+  else{a.href='#';a.style.opacity=.5;$('linkText').textContent=isSyn(currentSite())?netName(currentSite())+' sites come only from this site\u2019s data job, so there is no NRCS page to paste from.':'Choose a site and both dates first.'}
 }
 
 // ---------- derived data ----------
@@ -761,6 +774,10 @@ function derivedOf0(src){
 const STAB_FLAGS=['new72','water72','big24','rate','gain7','wind','facet','facetload','basalload'];
 const STAB_CATS=[[0,'stable','No red flags'],[2,'some','1\u20132 red flags'],[7,'unstable','3\u20137 red flags'],[9,'very','8\u20139 red flags']];
 const STAB_TYPICAL=['Moderate','Moderate','Moderate','Considerable','Considerable','Considerable','Considerable','Considerable','High','High'];
+// Sites without a SWE sensor: separate bands (fitted on Swiss and Austrian forecasts)
+const STAB_TYPICAL_DO=['Moderate','Moderate','Considerable','Considerable','Considerable','Considerable','Considerable','Considerable','Considerable','Considerable'];
+const typicalOf=(v,dOnly)=>(dOnly?STAB_TYPICAL_DO:STAB_TYPICAL)[v];
+const stabCatOf=(v,dOnly)=>dOnly?(v===0?[0,'stable','No red flags']:v===1?[1,'some','1 red flag']:[9,'unstable','2 or more red flags']):stabCat(v);
 const BASAL_HS_CM=100, BASAL_GRAD=20, BASAL_DAYS=10, BASAL_LOAD7_MM=20;
 // Days so far this season (reset at melt-out) favorable for basal facets: pack 5-100 cm, (0 - Tair)/HS > 20 C/m
 function basalDays(D,Aa){ const out=[]; let c=0;
@@ -924,8 +941,9 @@ function stabilityOf(dIn,wIn,aF,latestOnly,t0ms,daily,muIn,mdIn){
   let latest=null, last=null;
   for(let i=n-1;i>=0;i--) if(score[i]!=null){last=i;break}
   if(last!=null&&last>=n-7){
-    const [up,det]=redflags(last), c=stabCat(score[last]);
-    const info={v:score[last],c:c[1],f:up,hn:Math.round(det.hn72),fd:Math.round(det.fdays)};
+    const dOnly=!wIn||wIn.every(v=>v==null);
+    const [up,det]=redflags(last), c=stabCatOf(score[last],dOnly);
+    const info={v:score[last],c:c[1],f:up,...(dOnly?{do:1}:{}),hn:Math.round(det.hn72),fd:Math.round(det.fdays)};
     if(swe[last]!=null) info.swe=Math.round(det.ds72);
     if(up.includes('big24')) info.big=Math.round(det.hn48);
     if(det.gain7!=null) info.g7=Math.round(det.gain7);
@@ -1006,7 +1024,7 @@ function leeNote(L){
   return `<p class="lee"><svg viewBox="-12 -12 24 24" width="22" height="22" aria-hidden="true"><circle r="10.5" fill="none" stroke="var(--line)"/><path d="M0 -9 L4 3 L0 1 L-4 3Z" fill="var(--ink)" transform="rotate(${L.lee})"/></svg><span><b>Likely loaded aspects:</b> ${loadedText(L.lee)}${L.lst!=null&&L.lst<0.6?' (wind direction varied, so cross-loading is likely too)':''}. From modeled wind over the last 48 h; max ${windSpd(L.wmx)} at 80 m.</span></p>`;
 }
 function fmtSpan(t0,t1){ return t1-t0<3600e3*1.5?fmtTime(t0):`${fmtTime(t0)} \u2013 ${fmtTime(t1+3600e3)}` }
-function stabCaveat(){ return '<p class="cav">Experimental index from one station\u2019s snow depth, SWE and air temperature plus modeled wind. Wind comes from a weather model (Open-Meteo, ~3 km grid), not the station. It can\u2019t see terrain or what is actually in the snowpack, so it is not an avalanche forecast: check your local avalanche center (<a href="https://avalanche.org" target="_blank" rel="noopener">avalanche.org</a>) before going into avalanche terrain. <a href="info.html#red-flags">How the score works</a></p>' }
+function stabCaveat(){ return `<p class="cav">Experimental index from one station\u2019s snow depth, SWE and air temperature plus modeled wind. Wind comes from a weather model (Open-Meteo, ~3 km grid), not the station. It can\u2019t see terrain or what is actually in the snowpack, so it is not an avalanche forecast: check your local avalanche center (${isFile(state.site)&&netOf(state.site)!=='SYN'?'<a href="https://www.avalanches.org" target="_blank" rel="noopener">avalanches.org</a> in Europe, <a href="https://avalanche.ca" target="_blank" rel="noopener">avalanche.ca</a> in Canada':'<a href="https://avalanche.org" target="_blank" rel="noopener">avalanche.org</a>'}) before going into avalanche terrain. <a href="info.html#red-flags">How the score works</a></p>` }
 const stabOpen=()=>store.get('stabOpen',true)!==false;
 $('stabBox').addEventListener('toggle',e=>{ if(e.target.id==='stabDet') store.set('stabOpen',e.target.open) },true);
 function drawStabBox(xa,xb){
@@ -1017,20 +1035,20 @@ function drawStabBox(xa,xb){
     const rowsH=state.series.map(g=>{
       const L=g.stab&&g.stab.latest;
       if(!L) return `<div class="srow"><i style="background:${g.color}"></i><b>${esc(g.name)}</b><span class="when">no score (needs recent hourly snow depth of at least 10 cm)</span></div>`;
-      const c=stabCat(L.v);
-      return `<div class="srow"><i style="background:${g.color}"></i><b>${esc(g.name)}</b><span class="sscore c-${c[1]}" style="font-size:15px;min-width:34px;padding:2px 6px;background:${STAB_COL[c[1]]}">${L.v}</span><span>typically ${STAB_TYPICAL[L.v]}</span><span class="when">${L.f.length?L.f.map(k=>STAB_SHORT[k]).join(', '):'no red flags'}</span></div>`;
+      const c=stabCatOf(L.v,L.do);
+      return `<div class="srow"><i style="background:${g.color}"></i><b>${esc(g.name)}</b><span class="sscore c-${c[1]}" style="font-size:15px;min-width:34px;padding:2px 6px;background:${STAB_COL[c[1]]}">${L.v}</span><span>typically ${typicalOf(L.v,L.do)}</span><span class="when">${L.f.length?L.f.map(k=>STAB_SHORT[k]).join(', '):'no red flags'}</span></div>`;
     });
     box.hidden=false; box.innerHTML=`<details id="stabDet"${stabOpen()?' open':''}><summary><b>Red flags (experimental)</b> \u00b7 how many of 9 are up now, and the forecast most often issued at that count</summary>${rowsH.join('')}${stabCaveat()}</details>`;
     return;
   }
   const st=state.stab;
   if(!st||!st.latest){ box.hidden=false; box.innerHTML='<b>Red flags</b>: no count for this site right now (it needs recent hourly snow depth of at least 10 cm).'+stabCaveat(); return }
-  const L=st.latest, c=stabCat(L.v);
+  const L=st.latest, c=stabCatOf(L.v,L.do);
   const fac=L.f.length?`<ul>${L.f.map(k=>`<li>${stabFactorText(k,L)}</li>`).join('')}</ul>`:'<p style="margin:6px 0 0">None of the 9 red flags is up: no recent load, heavy precipitation, fast snowpack growth, strong wind with new snow, or load on a layer with potential for facets.</p>';
   const evs=st.events.filter(e=>e.t1>=xa&&e.t0<=xb).sort((a,b)=>a.t0-b.t0);
   const evH=evs.length?`<details${evs.length<=6?' open':''}><summary>What the weather suggests the snowpack did (${evs.length})</summary><ol>${evs.map(e=>`<li class="ev"><i style="background:${EV_STYLE[e.k][0]}"></i><span class="when">${esc(fmtSpan(e.t0,e.t1))}</span><br>${stabEventText(e)}</li>`).join('')}</ol></details>`:'';
   box.hidden=false;
-  box.innerHTML=`<details id="stabDet"${stabOpen()?' open':''}><summary><div class="shead"><span class="sscore c-${c[1]}" style="background:${STAB_COL[c[1]]}">${L.v}</span><div><b>${L.v} of 9 red flags</b> (experimental)<br><span class="when">Avalanche centers most often rated days with ${L.v} flag${L.v===1?'':'s'} <b>${STAB_TYPICAL[L.v]}</b> \u00b7 as of ${esc(fmtTime(st.latestT))}</span></div></div></summary>${fac}${leeNote(L)}${evH}${stabCaveat()}</details>`;
+  box.innerHTML=`<details id="stabDet"${stabOpen()?' open':''}><summary><div class="shead"><span class="sscore c-${c[1]}" style="background:${STAB_COL[c[1]]}">${L.v}</span><div><b>${L.v} of 9 red flags</b> (experimental)<br><span class="when">Avalanche centers most often rated days with ${L.v} flag${L.v===1?'':'s'} <b>${typicalOf(L.v,L.do)}</b> \u00b7 as of ${esc(fmtTime(st.latestT))}</span></div></div></summary>${fac}${L.do?'<p class="lee"><span>This site has no SWE sensor, so the four water-based flags can\u2019t be raised here; its count uses separate bands fitted on Swiss and Austrian forecasts (2 or more flags: most often Considerable).</span></p>':''}${leeNote(L)}${evH}${stabCaveat()}</details>`;
 }
 // ---------- QA: "no data" codes reported as a site's maximum ----------
 // Some sensors report a fixed value (often the series maximum) in place of a missing reading.
@@ -1232,7 +1250,8 @@ function render(){
 }
 function stabZones(mL,pw,Y){
   let z='';
-  for(const [lo,hi,c] of [[7.5,9,'very'],[2.5,7.5,'unstable'],[0.5,2.5,'some']])
+  const dOnlyBands=!state.cmpMode&&state.stab&&state.stab.latest&&state.stab.latest.do;   // sites without SWE: own bands
+  for(const [lo,hi,c] of (dOnlyBands?[[1.5,9,'unstable'],[0.5,1.5,'some']]:[[7.5,9,'very'],[2.5,7.5,'unstable'],[0.5,2.5,'some']]))
     z+=`<rect x="${mL}" y="${Y(hi).toFixed(1)}" width="${pw}" height="${(Y(lo)-Y(hi)).toFixed(1)}" fill="${STAB_COL[c]}" opacity="${c==='very'?.28:.3}"/>`;
   return z;
 }
@@ -1438,7 +1457,7 @@ function drawHover(){
     if(!D){
       if(!a) return `<span>${name}: –</span>`;
       const r0=v=>(+v.toFixed(dg)).toLocaleString(undefined,{minimumFractionDigits:dg,maximumFractionDigits:dg}), s0=geo.qa&&geo.qa[k]&&geo.qa[k][a.i];
-      return `<span>${name}: ${r0(a.v)}${u}${k==='STAB'?` of 9 (typically ${STAB_TYPICAL[a.v]})`:''}${s0?' <span class="sus">suspect</span>':''}</span>`;
+      return `<span>${name}: ${r0(a.v)}${u}${k==='STAB'?` of 9 (typically ${typicalOf(a.v,state.stab&&state.stab.latest&&state.stab.latest.do)})`:''}${s0?' <span class="sus">suspect</span>':''}</span>`;
     }
     if(!a||!b) return `<span>${name}: –</span>`;
     const ch=b.v-a.v, r=v=>(+v.toFixed(dg)).toLocaleString(undefined,{minimumFractionDigits:dg,maximumFractionDigits:dg});
@@ -1486,12 +1505,12 @@ function buildCSV(withHeader){
   const rng=rows.length?`${fmtISO(rows[0].t)} to ${fmtISO(rows[rows.length-1].t)}`:'';
   const head=[
     `# SNOTEL Snow Plotter data export`,
-    `# Site: ${(state.name||id).replace(/, ([A-Z]{2})$/,' ($1)')}${id?` [${id}]`:''}${stn.e?` - elevation ${Math.round(stn.e)} ft`:''}`,
+    `# Site: ${(state.name||id).replace(/, ([A-Z]{2,3})$/,' ($1)')}${id?` [${id}]`:''}${stn.e?` - elevation ${Math.round(stn.e)} ft`:''}`,
     `# Period: ${rng} (${state.res}) - times in station local standard time`,
     `# Units: depth ${lu}; SWE ${met?'mm':'in'}; air temperature deg ${tu}; wind speed ${met?'m/s':'mph'}; wind direction in degrees the wind blows from; precipitation accumulation ${lu}`,
     ...(rows.modeled?[`# Wind: this site has no wind sensor; wind columns are modeled 80-m wind from Open-Meteo (https://open-meteo.com, CC BY 4.0), not observations`]:[]),
     syn
-      ?`# Data source: Synoptic Data PBC - Synoptic Weather API (https://synopticdata.com) - station ${id.split(':')[0]}; observations reduced to the reading nearest each hour. Provisional data subject to revision.`
+      ?`# Data source: ${NET_INFO[netOf(id)][1]} Station ${id.split(':')[0]}.`
       :`# Data source: USDA Natural Resources Conservation Service (NRCS) National Water and Climate Center - SNOTEL network - Air and Water Database (AWDB) REST API (https://wcc.sc.egov.usda.gov/awdbRestApi/). Provisional data subject to revision.`,
     `# Derived: density_pct = SWE / snow depth x 100 where depth >= ${$('mind').value||2} ${lu}. QA: 'suspect' = reading jumps away and straight back (depth 3 in; SWE 0.3 in); 'removed (no-data code)' = repeated maximum value treated as missing and blanked.`,
     `# Exported ${new Date().toISOString().replace(/\.\d+Z$/,'Z')} from ${location.origin}${location.pathname}`,
@@ -1509,11 +1528,11 @@ function buildCSVCmp(withHeader){
   const tzs=new Set(state.series.filter(g=>g.tz!=null).map(g=>g.tz));
   const head=[
     `# SNOTEL Snow Plotter data export - comparison of ${state.series.length} sites`,
-    ...state.series.map(g=>{const st=stations.get(g.t)||{}; return `# Site: ${g.name} (${g.s}) [${g.t}]${st.e?` - elevation ${Math.round(st.e)} ft`:''} - ${isSyn(g.t)?'Synoptic Data PBC':'USDA NRCS SNOTEL'}`}),
+    ...state.series.map(g=>{const st=stations.get(g.t)||{}; return `# Site: ${g.name} (${g.s}) [${g.t}]${st.e?` - elevation ${Math.round(st.e)} ft`:''} - ${isFile(g.t)?NET_INFO[netOf(g.t)][2]:'USDA NRCS SNOTEL'}`}),
     `# Period: ${$('d0').value} to ${$('d1').value} (${state.res}) - ${state.res==='hourly'&&tzs.size>1&&state.tz0!=null?`times shifted to UTC${state.tz0<0?'-':'+'}${Math.abs(state.tz0)} (standard time of ${state.series[0].name}) so the sites line up`:'times in station local standard time'}`,
     `# Units: depth ${lu}; SWE ${met?'mm':'in'}; air temperature deg ${tu}; wind speed ${met?'m/s':'mph'}; wind direction in degrees the wind blows from; precipitation accumulation ${lu}`,
     ...(anyN?[`# Data source: USDA Natural Resources Conservation Service (NRCS) National Water and Climate Center - SNOTEL network - Air and Water Database (AWDB) REST API (https://wcc.sc.egov.usda.gov/awdbRestApi/). Provisional data subject to revision.`]:[]),
-    ...(anySyn?[`# Data source: Synoptic Data PBC - Synoptic Weather API (https://synopticdata.com); observations reduced to the reading nearest each hour. Provisional data subject to revision.`]:[]),
+    ...[...new Set(state.series.filter(g=>isFile(g.t)).map(g=>netOf(g.t)))].map(n=>`# Data source: ${NET_INFO[n][1]}`),
     `# Derived: density_pct = SWE / snow depth x 100 where depth >= ${$('mind').value||2} ${lu}. Repeated maximum values treated as no-data codes were blanked.`,
     `# Exported ${new Date().toISOString().replace(/\.\d+Z$/,'Z')} from ${location.origin}${location.pathname}`,
   ].map(l=>l.replace(/,/g,';'));
@@ -1662,8 +1681,9 @@ function figureCanvas(){
       });
       g.drawImage(img,0,head,W,H);
       g.fillStyle=mute; g.font='11px Helvetica, Arial, sans-serif';
-      const ser=state.cmpMode&&state.series?state.series.map(x=>x.t):[state.site], sy=ser.some(isSyn), nr=ser.some(t=>!isSyn(t));
-      g.fillText((sy&&nr?'Data: USDA NRCS SNOTEL and Synoptic Data PBC (provisional) · ':sy?'Data: Synoptic Data PBC (provisional) · ':'Data: USDA NRCS SNOTEL (provisional) · ')+location.host+location.pathname,10,H+head+16);
+      const ser=state.cmpMode&&state.series?state.series.map(x=>x.t):[state.site];
+      const credits=[...new Set(ser.map(t=>isFile(t)?NET_INFO[netOf(t)][2]:'USDA NRCS SNOTEL'))];
+      g.fillText('Data: '+credits.join(', ')+' (provisional) · '+location.host+location.pathname,10,H+head+16);
       resolve(c);
     };
     img.onerror=()=>reject(new Error('render failed'));

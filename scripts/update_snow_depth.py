@@ -33,6 +33,7 @@ from pathlib import Path as _P
 
 sys.path.insert(0, str(_P(__file__).resolve().parent))
 import stability  # noqa: E402  experimental weather-based stability index (same rules as plot.html)
+import world  # noqa: E402  snow stations outside the US (Switzerland, Austria, Canada, Japan, Spain, NOAA GHCN)
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -589,6 +590,21 @@ def main(out_dir: str) -> int:
     hourly.update(syn_hourly)
     daily.update({t: daily_from_hourly(v) for t, v in syn_hourly.items()})
 
+    # Sites outside the US (each network keeps its own cache and time budget; see scripts/world.py)
+    if os.environ.get("WORLD", "1") != "0":
+        only = {x.strip().upper() for x in os.environ.get("WORLD_NETS", "").split(",") if x.strip()} or None
+        w_stations, w_hourly = world.fetch_all(utc_now, load_cache, save_cache, merge_series, HOURLY_DAYS,
+                                               FULL_REFRESH_DAYS, CACHE_DIR, only)
+        stations += w_stations
+        hourly.update(w_hourly)
+        for st in w_stations:
+            hv = w_hourly[st["t"]]
+            if st.get("daily"):    # read once a day (GHCN): the daily record is that reading
+                daily[st["t"]] = {"SNWD": {t.replace(hour=0): v for t, v in (hv.get("SNWD") or {}).items()},
+                                  "TAVG": {t.replace(hour=0): v for t, v in (hv.get("TOBS") or {}).items()}}
+            else:
+                daily[st["t"]] = daily_from_hourly(hv)
+
     # Sites that can get a red-flag count: hourly snow depth of at least 10 cm (4 in) in the last 7 days
     recent_h = utc_now - timedelta(days=7)
     depth_sites = [s for s in stations if not s.get("daily")
@@ -664,7 +680,7 @@ def main(out_dir: str) -> int:
         if "hourly" in site or "daily" in site:
             n_sites += 1
             num, st, net = s["t"].split(":")[:3]
-            name = f"{num}_{st}_SYN.json" if net == "SYN" else f"{num}_{st}.json"
+            name = f"{num}_{st}_{net}.json" if net == "SYN" or net in world.NETS else f"{num}_{st}.json"
             (out / "sites" / name).write_text(json.dumps(site, separators=(",", ":")))
 
         # Map: hourly snow depth shifted to UTC

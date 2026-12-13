@@ -1,0 +1,478 @@
+"""Snow stations outside the United States, fetched alongside NRCS and Synoptic sites.
+
+Each fetcher returns (stations, hourly) in the same form as the Synoptic sites in update_snow_depth.py:
+  stations: [{"t": "ID:CC:NET", "n": name, "s": region code, "lat", "lon", "e": elevation in ft,
+              "tz": standard-time UTC offset in hours, "src": network code, "daily": bool}]
+  hourly:   {trip: {"SNWD"|"WTEQ"|"TOBS"|"WSPD"|"WDIR": {local standard datetime: value}}}
+with snow depth and SWE in inches, temperature in deg F and wind in mph, keyed to the hour.
+
+Networks (all free and open; attribution on the Info page):
+  SLF    Switzerland: WSL Institute for Snow and Avalanche Research SLF, IMIS stations (CC BY 4.0)
+  GEO    Austria: GeoSphere Austria TAWES stations (Data Hub)
+  BC     British Columbia: Automated Snow Weather Stations (Open Government Licence - BC)
+  ECCC   Western Canada: Environment and Climate Change Canada SWOB observations (OGL - Canada)
+  JMA    Japan: Japan Meteorological Agency AMeDAS (Public Data License 1.0)
+  AEMET  Spain: AEMET OpenData (needs AEMET_API_KEY; free)
+  GHCN   Elsewhere: NOAA NCEI GHCN-Daily, daily snow depth (often a week behind)
+
+Each network keeps its own cache and its own time budget, and a failing network only drops its
+own sites for that run.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import json
+import math
+import os
+import time
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+UA = "snotel-plot (https://hydrotylerking.github.io/snotel-plot/)"
+CM_IN = 1 / 2.54
+NETS = ("SLF", "GEO", "BC", "ECCC", "JMA", "AEMET", "GHCN")
+NET_NAMES = {"SLF": "SLF IMIS", "GEO": "GeoSphere Austria", "BC": "BC snow pillow", "ECCC": "ECCC",
+             "JMA": "JMA AMeDAS", "AEMET": "AEMET", "GHCN": "NOAA GHCN"}
+SLF_API = os.environ.get("SLF_API", "https://measurement-api.slf.ch/public/api")
+GEO_API = os.environ.get("GEO_API", "https://dataset.api.hub.geosphere.at/v1")
+BC_CSV = os.environ.get("BC_ASWS", "https://www.env.gov.bc.ca/wsd/data_searches/snow/asws/data")
+BC_WFS = os.environ.get("BC_WFS", "https://openmaps.gov.bc.ca/geo/pub/wfs")
+ECCC_API = os.environ.get("ECCC_API", "https://api.weather.gc.ca")
+JMA_API = os.environ.get("JMA_API", "https://www.jma.go.jp/bosai/amedas")
+AEMET_API = os.environ.get("AEMET_API", "https://opendata.aemet.es/opendata/api")
+AEMET_KEY = os.environ.get("AEMET_API_KEY", "").strip()
+GHCN_API = os.environ.get("GHCN_API", "https://www.ncei.noaa.gov/access/services/data/v1")
+ECCC_BBOX = "-141,48,-110,70"        # BC, Alberta west of 110 W, Yukon, western NWT
+
+# GHCN stations picked from ghcnd-inventory (snow depth reported in 2026, outside the networks above,
+# at least 800 m up, or 400 m in Norway, Sweden and Finland, poleward of 25 degrees). Written by
+# scripts/pick_ghcn.py into ghcn_stations.json next to this file.
+GHCN_FILE = os.path.join(os.path.dirname(__file__), "ghcn_stations.json")
+# Region codes double as the map's state filter, so countries use 3-letter ISO codes (2-letter ones
+# clash with US states: DE, MN, ME, AR, CA ...)
+FIPS_ISO = {"NO": "NOR", "SW": "SWE", "FI": "FIN", "MG": "MNG", "CH": "CHN", "GM": "DEU", "AM": "ARM", "TI": "TJK",
+            "KZ": "KAZ", "TU": "TUR", "KG": "KGZ", "MX": "MEX", "UZ": "UZB", "AG": "DZA", "AR": "ARG", "AY": "ATA",
+            "BK": "BIH", "EZ": "CZE", "GG": "GEO", "IT": "ITA", "MJ": "MNE", "PK": "PAK", "RO": "ROU", "SI": "SVN",
+            "CI": "CHL", "NZ": "NZL", "FR": "FRA", "PL": "POL", "IR": "IRN", "AF": "AFG", "IN": "IND", "NP": "NPL"}
+
+
+def _get(url, timeout=60, tries=3, headers=None, raw=False, retry_4xx=False):
+    err = None
+    for k in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, **(headers or {})})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                b = r.read()
+            if raw:
+                return b
+            try:
+                return json.loads(b)
+            except UnicodeDecodeError:
+                return json.loads(b.decode("latin-1"))
+        except urllib.error.HTTPError as e:
+            err = e
+            if e.code in (400, 401, 403, 404) and not retry_4xx:
+                break
+            time.sleep(3 * (k + 1))
+        except Exception as e:  # noqa: BLE001
+            err = e
+            time.sleep(3 * (k + 1))
+    raise RuntimeError(f"{url.split('?')[0]}: {err}")
+
+
+def _hour_pick(series, local, value):
+    """Keep the reading closest to the top of the hour for each local hour."""
+    if value is None:
+        return
+    hour = (local + timedelta(minutes=29)).replace(minute=0, second=0, microsecond=0)   # :30 goes to the earlier hour
+    dist = abs((local - hour).total_seconds())
+    old = series.get(hour)
+    if old is None or dist < old[0]:
+        series[hour] = (dist, value)
+
+
+def _finish(raw):
+    return {code: {h: round(v, 2) for h, (_, v) in s.items()} for code, s in raw.items() if s}
+
+
+def f_from_c(c):
+    return None if c is None else c * 9 / 5 + 32
+
+
+def mph(ms):
+    return None if ms is None else ms * 2.23694
+
+
+def _station(t, n, s, lat, lon, elev_m, tz, src, daily=False):
+    return {"t": t, "n": n, "s": s, "lat": round(float(lat), 5), "lon": round(float(lon), 5),
+            "e": round(elev_m * 3.28084) if elev_m is not None else None, "tz": tz, "src": src.lower(),
+            **({"daily": True} if daily else {})}
+
+
+# ---------------------------------------------------------------- Switzerland (SLF IMIS)
+def fetch_slf(utc_now, full, budget_s=150):
+    t0 = time.monotonic()
+    meta = _get(f"{SLF_API}/imis/stations", timeout=60)
+    stations, raw = [], {}
+    for m in meta:
+        if m.get("lat") is None:
+            continue
+        cc = m.get("country_code") or "CH"
+        trip = f"{m['code']}:{cc}:SLF"
+        stations.append(_station(trip, m.get("label") or m["code"], cc, m["lat"], m["lon"], m.get("elevation"), 1.0, "slf"))
+    recs = []
+    if full:      # last 7 days per station (once a week, or when the cache is new)
+        for st in stations:
+            if time.monotonic() - t0 > budget_s:
+                print("SLF: time budget used; remaining stations get the last 24 h only", flush=True)
+                break
+            code = st["t"].split(":")[0]
+            try:
+                recs += _get(f"{SLF_API}/imis/station/{code}/measurements?period_in_days=7", timeout=60)
+            except Exception as e:  # noqa: BLE001
+                print(f"SLF: {code}: {e}", flush=True)
+    recs += _get(f"{SLF_API}/imis/measurements", timeout=120)      # all stations, last 24 h
+    for r in recs:
+        trip = next((s["t"] for s in stations if s["t"].startswith(r["station_code"] + ":")), None)
+        if not trip:
+            continue
+        t = datetime.strptime(r["measure_date"][:16], "%Y-%m-%dT%H:%M") + timedelta(hours=1)
+        s = raw.setdefault(trip, {"SNWD": {}, "TOBS": {}, "WSPD": {}, "WDIR": {}})
+        hs = r.get("HS")
+        _hour_pick(s["SNWD"], t, max(hs, 0) * CM_IN if hs is not None else None)
+        _hour_pick(s["TOBS"], t, f_from_c(r.get("TA_30MIN_MEAN")))
+        _hour_pick(s["WSPD"], t, mph(r.get("VW_30MIN_MEAN")))
+        _hour_pick(s["WDIR"], t, r.get("DW_30MIN_MEAN"))
+    return stations, {k: _finish(v) for k, v in raw.items()}
+
+
+# ---------------------------------------------------------------- Austria (GeoSphere TAWES)
+def fetch_geo(utc_now, since, budget_s=120):
+    t0 = time.monotonic()
+    meta = _get(f"{GEO_API}/station/historical/tawes-v1-10min/metadata", timeout=60)
+    act = {s["id"]: s for s in meta["stations"] if s.get("is_active")}
+    cur = _get(f"{GEO_API}/station/current/tawes-v1-10min?" + urllib.parse.urlencode(
+        {"parameters": "SCHNEE", "station_ids": ",".join(act)}), timeout=60)
+    snow = [f["properties"]["station"] for f in cur["features"]
+            if any(v is not None for v in f["properties"]["parameters"]["SCHNEE"]["data"])]
+    stations = [_station(f"{i}:AT:GEO", act[i]["name"].title(), "AT", act[i]["lat"], act[i]["lon"],
+                         act[i].get("altitude"), 1.0, "geo") for i in snow]
+    raw = {}
+    start = since
+    while start < utc_now and time.monotonic() - t0 < budget_s:
+        end = min(start + timedelta(days=7), utc_now)
+        q = {"parameters": "SCHNEE,TL,FF,DD", "station_ids": ",".join(snow), "output_format": "geojson",
+             "start": start.strftime("%Y-%m-%dT%H:%M"), "end": end.strftime("%Y-%m-%dT%H:%M")}
+        d = _get(f"{GEO_API}/station/historical/tawes-v1-10min?" + urllib.parse.urlencode(q), timeout=180)
+        times = [datetime.strptime(x[:16], "%Y-%m-%dT%H:%M") + timedelta(hours=1) for x in d["timestamps"]]
+        for f in d["features"]:
+            trip = f"{f['properties']['station']}:AT:GEO"
+            p = f["properties"]["parameters"]
+            s = raw.setdefault(trip, {"SNWD": {}, "TOBS": {}, "WSPD": {}, "WDIR": {}})
+            for i, t in enumerate(times):
+                if t.minute not in (0, 50, 10):
+                    continue
+                v = p["SCHNEE"]["data"][i]
+                _hour_pick(s["SNWD"], t, max(v, 0) * CM_IN if v is not None else None)
+                _hour_pick(s["TOBS"], t, f_from_c(p["TL"]["data"][i]))
+                _hour_pick(s["WSPD"], t, mph(p["FF"]["data"][i]))
+                _hour_pick(s["WDIR"], t, p["DD"]["data"][i])
+        start = end
+    return stations, {k: _finish(v) for k, v in raw.items()}
+
+
+# ---------------------------------------------------------------- British Columbia (snow pillows)
+def fetch_bc(utc_now, since):
+    try:
+        loc = _get(f"{BC_WFS}?" + urllib.parse.urlencode(
+            {"service": "WFS", "version": "2.0.0", "request": "GetFeature", "outputFormat": "json",
+             "typeName": "pub:WHSE_WATER_MANAGEMENT.SSL_SNOW_ASWS_STNS_SP", "srsName": "EPSG:4326"}), timeout=90,
+            tries=4, retry_4xx=True)   # this service sometimes answers 400 for a moment
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError(f"station locations: {e}")
+    where = {}
+    for f in loc.get("features", []):
+        p = f.get("properties") or {}
+        sid = str(p.get("LOCATION_ID") or p.get("SNOW_ASWS_STN_ID") or "").strip()
+        g = f.get("geometry") or {}
+        if sid and g.get("type") == "Point":
+            lon, lat = g["coordinates"][:2]
+            el = p.get("ELEVATION")
+            where[sid] = (lat, lon, float(el) if el not in (None, "") else None, (p.get("LOCATION_NAME") or "").strip())
+    raw, names = {}, {}
+    for code, fname, conv in (("SNWD", "SD", lambda v: v * CM_IN), ("WTEQ", "SW", lambda v: v / 25.4),
+                              ("TOBS", "TA", f_from_c)):
+        text = _get(f"{BC_CSV}/{fname}.csv", timeout=120, raw=True).decode("utf-8", "replace")
+        rows = list(csv.reader(io.StringIO(text)))
+        head = rows[0]
+        for row in rows[1:]:
+            try:
+                t = datetime.strptime(row[0][:16], "%Y-%m-%d %H:%M")
+            except ValueError:
+                continue
+            if t < since:
+                continue
+            local = t - timedelta(hours=8)          # BC snow pillows: Pacific standard time
+            for j, v in enumerate(row[1:], 1):
+                if not v.strip() or j >= len(head):
+                    continue
+                sid, _, nm = head[j].partition(" ")
+                names[sid] = nm.strip()
+                try:
+                    x = float(v)
+                except ValueError:
+                    continue
+                if code in ("SNWD", "WTEQ") and x < 0:
+                    x = 0.0
+                raw.setdefault(f"{sid}:BC:BC", {}).setdefault(code, {})[local] = (0, conv(x))
+    stations = []
+    for trip in list(raw):
+        sid = trip.split(":")[0]
+        if sid not in where:
+            raw.pop(trip)
+            continue
+        lat, lon, el, nm = where[sid]
+        stations.append(_station(trip, (names.get(sid) or nm or sid).title(), "BC", lat, lon, el, -8.0, "bc"))
+    return stations, {k: _finish(v) for k, v in raw.items()}
+
+
+# ---------------------------------------------------------------- Western Canada (ECCC SWOB)
+def _swob_val(p, key):
+    v = p.get(key)
+    if v in (None, "", "MSNG"):
+        return None
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def fetch_eccc(utc_now, since, budget_s=150, max_hours=36):
+    t0 = time.monotonic()
+    hours = []
+    t = since.replace(minute=0, second=0, microsecond=0)
+    while t <= utc_now - timedelta(minutes=20):
+        hours.append(t)
+        t += timedelta(hours=1)
+    hours = hours[-max_hours:]
+    stations, raw = {}, {}
+    for h in reversed(hours):                                  # newest first, so a short budget keeps "now"
+        if time.monotonic() - t0 > budget_s:
+            print(f"ECCC: time budget used after {len(hours) - hours.index(h) - 1} of {len(hours)} hours", flush=True)
+            break
+        q = {"f": "json", "limit": "10000", "bbox": ECCC_BBOX, "datetime": h.strftime("%Y-%m-%dT%H:%M:%SZ")}
+        try:
+            d = _get(f"{ECCC_API}/collections/swob-realtime/items?" + urllib.parse.urlencode(q), timeout=120)
+        except Exception as e:  # noqa: BLE001
+            print(f"ECCC: {h:%Y-%m-%d %H}Z: {e}", flush=True)
+            continue
+        for f in d.get("features", []):
+            p = f.get("properties") or {}
+            hs = _swob_val(p, "snw_dpth")
+            if hs is None:
+                hs = _swob_val(p, "avg_snw_dpth_pst5mts")
+            sid = str(p.get("msc_id-value") or p.get("clim_id-value") or p.get("tc_id-value") or "").strip()
+            g = f.get("geometry") or {}
+            if not sid or g.get("type") != "Point":
+                continue
+            trip = f"{sid}:CAN:ECCC"
+            if hs is None and trip not in raw:
+                continue
+            lon, lat = g["coordinates"][:2]
+            el = g["coordinates"][2] if len(g["coordinates"]) > 2 else None
+            tz = -7.0 if lon > -120 or lat >= 60 else -8.0
+            stations.setdefault(trip, _station(trip, (p.get("stn_nam-value") or sid).title(), "CAN", lat, lon, el, tz, "eccc"))
+            local = h + timedelta(hours=tz)
+            s = raw.setdefault(trip, {"SNWD": {}, "TOBS": {}, "WSPD": {}, "WDIR": {}})
+            if hs is not None:
+                s["SNWD"][local] = (0, max(hs, 0) * CM_IN)
+            ta = _swob_val(p, "air_temp")
+            if ta is not None:
+                s["TOBS"][local] = (0, f_from_c(ta))
+            ws = _swob_val(p, "avg_wnd_spd_10m_pst10mts")
+            if ws is not None:
+                unit = str(p.get("avg_wnd_spd_10m_pst10mts-uom") or "km/h")
+                s["WSPD"][local] = (0, ws * 0.621371 if "km" in unit else mph(ws))
+            wd = _swob_val(p, "avg_wnd_dir_10m_pst10mts")
+            if wd is not None:
+                s["WDIR"][local] = (0, wd % 360)
+    return list(stations.values()), {k: _finish(v) for k, v in raw.items()}
+
+
+# ---------------------------------------------------------------- Japan (JMA AMeDAS)
+def fetch_jma(utc_now, since, budget_s=150):
+    t0 = time.monotonic()
+    tab = _get(f"{JMA_API}/const/amedastable.json", timeout=60)
+    snow = {k: v for k, v in tab.items() if len(v.get("elems", "")) > 5 and v["elems"][5] == "1"}
+    stations = [_station(f"{k}:JP:JMA", v.get("enName") or v.get("kjName") or k, "JP",
+                         v["lat"][0] + v["lat"][1] / 60, v["lon"][0] + v["lon"][1] / 60, v.get("alt"), 9.0, "jma")
+                for k, v in snow.items()]
+    latest = _get(f"{JMA_API}/data/latest_time.txt", raw=True, timeout=30).decode().strip()
+    t_last = datetime.fromisoformat(latest).astimezone(timezone(timedelta(hours=9))).replace(tzinfo=None, minute=0, second=0)
+    t = max(since + timedelta(hours=9), t_last - timedelta(days=9)).replace(minute=0, second=0, microsecond=0)
+    raw = {}
+    times = []
+    while t <= t_last:
+        times.append(t)
+        t += timedelta(hours=1)
+    for tt in reversed(times):
+        if time.monotonic() - t0 > budget_s:
+            print("JMA: time budget used; older hours come on later runs", flush=True)
+            break
+        try:
+            snap = _get(f"{JMA_API}/data/map/{tt:%Y%m%d%H%M%S}.json", timeout=30, tries=2)
+        except Exception as e:  # noqa: BLE001
+            print(f"JMA: {tt:%Y-%m-%d %H}: {e}", flush=True)
+            continue
+        for k, v in snap.items():
+            if k not in snow:
+                continue
+            s = raw.setdefault(f"{k}:JP:JMA", {"SNWD": {}, "TOBS": {}, "WSPD": {}, "WDIR": {}})
+            ok = lambda x: x is not None and len(x) > 1 and x[1] == 0 and x[0] is not None   # quality flag 0 = normal
+            if ok(v.get("snow")):
+                s["SNWD"][tt] = (0, max(v["snow"][0], 0) * CM_IN)
+            if ok(v.get("temp")):
+                s["TOBS"][tt] = (0, f_from_c(v["temp"][0]))
+            if ok(v.get("wind")):
+                s["WSPD"][tt] = (0, mph(v["wind"][0]))
+            if ok(v.get("windDirection")) and v["windDirection"][0]:
+                s["WDIR"][tt] = (0, (v["windDirection"][0] * 22.5) % 360)   # 16 points, 16 = north
+    return stations, {k: _finish(v) for k, v in raw.items()}
+
+
+# ---------------------------------------------------------------- Spain (AEMET)
+def fetch_aemet(utc_now):
+    if not AEMET_KEY:
+        raise RuntimeError("no AEMET_API_KEY set")
+    hdr = {"api_key": AEMET_KEY, "cache-control": "no-cache"}
+    meta = _get(f"{AEMET_API}/observacion/convencional/todas", headers=hdr, timeout=60)
+    if not isinstance(meta, dict) or not meta.get("datos"):
+        raise RuntimeError(f"no data link ({str(meta.get('descripcion') if isinstance(meta, dict) else meta)[:80]})")
+    obs = _get(meta["datos"], timeout=120)
+    stations, raw = {}, {}
+    for o in obs:
+        sid = str(o.get("idema") or "").strip()
+        if not sid or o.get("lat") is None:
+            continue
+        trip = f"{sid}:ES:AEMET"
+        try:
+            t = datetime.strptime(str(o["fint"])[:16], "%Y-%m-%dT%H:%M")
+        except (KeyError, ValueError):
+            continue
+        tz = 0.0 if float(o["lon"]) < -12 else 1.0             # Canary Islands
+        local = t + timedelta(hours=tz)
+        s = raw.setdefault(trip, {"SNWD": {}, "TOBS": {}, "WSPD": {}, "WDIR": {}})
+        if o.get("nieve") is not None:
+            s["SNWD"][local] = (0, max(float(o["nieve"]), 0) * CM_IN)
+        if o.get("ta") is not None:
+            s["TOBS"][local] = (0, f_from_c(float(o["ta"])))
+        if o.get("vv") is not None:
+            s["WSPD"][local] = (0, mph(float(o["vv"])))
+        if o.get("dv") is not None:
+            s["WDIR"][local] = (0, float(o["dv"]) % 360)
+        stations.setdefault(trip, _station(trip, str(o.get("ubi") or sid).title(), "ES", o["lat"], o["lon"],
+                                           o.get("alt"), tz, "aemet"))
+    keep = [t for t, s in raw.items() if s["SNWD"]]          # only stations that measure snow depth
+    return [stations[t] for t in keep], {t: _finish(raw[t]) for t in keep}
+
+
+# ---------------------------------------------------------------- Elsewhere (NOAA GHCN-Daily)
+def fetch_ghcn(utc_now, days=45, batch=50):
+    try:
+        picks = json.load(open(GHCN_FILE))
+    except Exception as e:  # noqa: BLE001
+        raise RuntimeError(f"{GHCN_FILE}: {e}")
+    stations, raw = [], {}
+    meta = {p["id"]: p for p in picks}
+    for p in picks:
+        cc = FIPS_ISO.get(p["id"][:2], "XXX")
+        tz = float(round(p["lon"] / 15))
+        stations.append(_station(f"{p['id']}:{cc}:GHCN", p["name"].title(), cc, p["lat"], p["lon"], p.get("elev"), tz, "ghcn", daily=True))
+    start = (utc_now - timedelta(days=days)).strftime("%Y-%m-%d")
+    end = utc_now.strftime("%Y-%m-%d")
+    ids = [p["id"] for p in picks]
+    for i in range(0, len(ids), batch):
+        q = {"dataset": "daily-summaries", "stations": ",".join(ids[i:i + batch]), "dataTypes": "SNWD,TAVG,TMAX,TMIN",
+             "startDate": start, "endDate": end, "format": "json", "units": "metric"}
+        try:
+            rows = _get(f"{GHCN_API}?" + urllib.parse.urlencode(q), timeout=180)
+        except Exception as e:  # noqa: BLE001
+            print(f"GHCN: batch {i // batch + 1}: {e}", flush=True)
+            continue
+        for r in rows:
+            sid = r.get("STATION")
+            if sid not in meta:
+                continue
+            cc = FIPS_ISO.get(sid[:2], "XXX")
+            day = datetime.strptime(r["DATE"], "%Y-%m-%d").replace(hour=7)     # read once a day, morning
+            s = raw.setdefault(f"{sid}:{cc}:GHCN", {"SNWD": {}, "TOBS": {}})
+            num = lambda k: float(r[k]) if r.get(k) not in (None, "") else None
+            sn = num("SNWD")
+            if sn is not None:
+                s["SNWD"][day] = (0, max(sn, 0) / 25.4)                         # mm
+            ta = num("TAVG")
+            if ta is None and num("TMAX") is not None and num("TMIN") is not None:
+                ta = (num("TMAX") + num("TMIN")) / 2
+            if ta is not None:
+                s["TOBS"][day] = (0, f_from_c(ta))
+    keep = {t for t, s in raw.items() if s["SNWD"]}
+    return [s for s in stations if s["t"] in keep], {t: _finish(raw[t]) for t in keep}
+
+
+def fetch_all(utc_now, load_cache, save_cache, merge_series, hourly_days, full_refresh_days, cache_dir, only=None):
+    """Fetch every network, merge with its cache, and return (stations, hourly). Never raises.
+
+    New readings always merge into the cache (several networks only serve their last day or week, so
+    history here is built up across runs). The weekly "full" pass only reaches further back."""
+    stations, hourly = [], {}
+    oldest = utc_now - timedelta(days=hourly_days, hours=12)
+    for net in NETS:
+        if only and net not in only:
+            continue
+        t0 = time.monotonic()
+        name = f"world_{net.lower()}"
+        cached, full_at = load_cache(name, 1)
+        cached = cached or {}
+        full = full_at is None or utc_now - full_at > timedelta(days=full_refresh_days)
+        st_file = cache_dir / f"{name}_stations.json"
+        try:
+            last = max((max(v) for s in cached.values() for v in s.values() if v), default=None)
+            # cache keys are local standard time (UTC+9 to UTC-8 here); start early enough for all of them
+            since = (utc_now - timedelta(days=hourly_days)) if (full or last is None) else (last - timedelta(hours=15))
+            if net == "SLF":
+                st, hv = fetch_slf(utc_now, full)
+            elif net == "GEO":
+                st, hv = fetch_geo(utc_now, since)
+            elif net == "BC":
+                st, hv = fetch_bc(utc_now, since)
+            elif net == "ECCC":
+                st, hv = fetch_eccc(utc_now, max(since, utc_now - timedelta(days=3)))
+            elif net == "JMA":
+                st, hv = fetch_jma(utc_now, since)
+            elif net == "AEMET":
+                st, hv = fetch_aemet(utc_now)
+            else:
+                st, hv = fetch_ghcn(utc_now)
+            ok = True
+        except Exception as e:  # noqa: BLE001  one network failing must not stop the others
+            print(f"World: {net}: {e}; keeping cached data", flush=True)
+            ok, hv = False, {}
+            try:
+                st = json.loads(st_file.read_text())
+            except Exception:  # noqa: BLE001
+                st = []
+        merged = merge_series(cached, hv, oldest)
+        try:
+            save_cache(name, merged, utc_now if (full and ok) else (full_at or utc_now), 1)
+            if ok and st:
+                cache_dir.mkdir(parents=True, exist_ok=True)
+                st_file.write_text(json.dumps(st, separators=(",", ":")))
+        except Exception as e:  # noqa: BLE001
+            print(f"Cache: could not save {net}: {e}", flush=True)
+        have = [s for s in st if merged.get(s["t"])]
+        stations += have
+        hourly.update({s["t"]: merged[s["t"]] for s in have})
+        print(f"World: {net}: {len(have)} stations ({time.monotonic() - t0:.0f} s)", flush=True)
+    return stations, hourly
