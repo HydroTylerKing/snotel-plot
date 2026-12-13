@@ -157,6 +157,8 @@ tbody tr{cursor:pointer}
 #refreshBtn.busy svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#refreshBtn.busy svg{animation:none}}
+.rfrow{display:flex;align-items:center;gap:1px;margin:4px 0 2px;flex-wrap:wrap}.rfrow .rf{color:#b9c0c7;flex:none}.rfrow .rf.on{color:#d62828}
+.rfrow .rfn{margin-left:6px;font-size:12px;color:#36404a}.rfrow a{margin-left:4px;font-size:12px;font-weight:400}
 </style>
 <!-- Visit counts (GoatCounter: no cookies, no personal data). Counts the page only, not the site or settings in the address. -->
 <script>window.goatcounter={path:function(){return location.pathname.replace(/index\.html$/,'')||'/'}}</script>
@@ -273,9 +275,13 @@ function stabLine(st){
   const b=st.stab; if(!b) return '';
   const f=(b.f||[]).map(k=>STAB_F[k]).filter(Boolean);
   const O=['north','northeast','east','southeast','south','southwest','west','northwest'], o=b.lee!=null?Math.round(b.lee/45)%8:null;
-  const lee=o!=null?`<br><span style="color:#5b6670">Likely wind-loaded: ${O[o]}-facing slopes (model wind, last 48 h)</span>`:'';
-  return `<br>Red flags <b>${b.v}</b> of 9 · most often rated ${esc(STAB_TYPICAL[b.v]||'')}${f.length?`<br><span style="color:#5b6670">${esc(f.join(', '))}</span>`:''}${lee} <a href="info.html#red-flags" title="How the experimental instability score works" style="font-weight:400">(how?)</a>`;
+  const lee=o!=null?`<span style="color:#5b6670">Likely wind-loaded: ${O[o]}-facing slopes (model wind, last 48 h)</span>`:'';
+  const up=new Set(b.f||[]);
+  const icons=STAB_ORDER.map(k=>{ const on=up.has(k), nm=STAB_F[k]+(on?' (up)':' (not up)');
+    return `<svg class="rf${on?' on':''}" viewBox="0 0 12 14" width="13" height="15" role="img" aria-label="${esc(nm)}"><title>${esc(nm)}</title><path d="M2 1v12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M2.6 1.6h7.6l-2 2.7 2 2.7H2.6z" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/></svg>` }).join('');
+  return `<div class="rfrow" title="Red flags: filled = up">${icons}<span class="rfn"><b>${b.v}</b>/9 · usually ${esc(STAB_TYPICAL[b.v]||'')}</span> <a href="info.html#red-flags" title="How the experimental red-flag count works">how?</a></div>${[f.length?`<span style="color:#5b6670">${esc(f.join(', '))}</span>`:'',lee].filter(Boolean).join('<br>')}`;
 }
+const STAB_ORDER=['new72','water72','big24','rate','gain7','wind','facet','facetload','basalload'];
 const rampCss=()=>`linear-gradient(to right, ${RAMP.map(([x,c])=>`rgb(${c.join(',')}) ${((x+RAMP_MAX)/(2*RAMP_MAX)*100).toFixed(1)}%`).join(', ')})`;
 
 const opt={hours:24,units:'in',state:'',smooth:true,hideZero:false,daily:false,syn:true,nodepth:true,color:'change'};
