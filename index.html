@@ -118,6 +118,11 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .lgnd i.ci{border:.8px solid #222;background:#e2e2e2;width:11px;height:11px}
 .lgnd i.sq{border-radius:1px;border:.8px solid #222;background:#e2e2e2;width:11px;height:11px}
 .sqm{background:none;border:0}
+.locbtn{width:34px;height:34px;display:flex;align-items:center;justify-content:center;background:var(--card,#fff);color:var(--ink,#222);border:0;cursor:pointer;padding:0}
+.locbtn.busy svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.locdot{width:14px;height:14px;border-radius:50%;background:#1f6fc5;border:2.5px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3),0 0 10px rgba(31,111,197,.6);box-sizing:border-box}
+
 .trim{background:none;border:0;color:#3a4147}
 #map.darkbase .trim{color:#e3e7ea}
 .lgnd .tri{color:var(--ink)}
@@ -233,7 +238,7 @@ tbody tr{cursor:pointer}
     </table>
   </div>
   <p class="foot" id="updated"></p>
-  <details class="foot about" id="aboutTbl"><summary>About this data</summary><p>Data: USDA NRCS SNOTEL hourly snow depth, plus Synoptic Data PBC sites (squares) where available; all provisional, updated about every 30 minutes. Change = latest reading minus the reading the chosen number of hours earlier. Hourly depth sensors are noisy by an inch or two; smoothing helps. Colors run continuously from red (loss) through grey to blue (gain), maxing out at ±12 in. The refresh button updates SNOTEL sites; Synoptic sites update with the site's data job. Hollow triangles are sites without a snow depth sensor (their pop-up shows the latest temperature, wind and precipitation). Hollow grey dots have no reading in the last 3 hours or at the start of the window.</p><p><a href="info.html">All data sources, methods and references →</a></p></details>
+  <details class="foot about" id="aboutTbl"><summary>About this data</summary><p>Data: USDA NRCS SNOTEL hourly snow depth, plus Synoptic Data PBC sites and snow networks outside the US (squares: non-SNOTEL); all provisional, updated about every 30 minutes. Change = latest reading minus the reading the chosen number of hours earlier. Hourly depth sensors are noisy by an inch or two; smoothing helps. Colors run continuously from red (loss) through grey to blue (gain), maxing out at ±12 in. The refresh button updates SNOTEL sites; Synoptic sites update with the site's data job. Hollow triangles are sites without a snow depth sensor (their pop-up shows the latest temperature, wind and precipitation). Hollow grey dots have no reading in the last 3 hours or at the start of the window.</p><p><a href="info.html">All data sources, methods and references →</a></p></details>
 </aside>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
@@ -399,7 +404,7 @@ const REGION_NAMES={CH:'Switzerland',LI:'Liechtenstein',AT:'Austria',BC:'British
   GEO:'Georgia',ITA:'Italy',MNE:'Montenegro',PAK:'Pakistan',ROU:'Romania',SVN:'Slovenia',CHL:'Chile',NZL:'New Zealand',FRA:'France',POL:'Poland',
   IRN:'Iran',AFG:'Afghanistan',IND:'India',NPL:'Nepal'};
 const idLabelOf=st=>st.src==='syn'?`Synoptic ${esc(st.t.split(':')[0])}`:NET_LABEL[st.src]?`${NET_LABEL[st.src]} ${esc(st.t.split(':')[0])}`:`SNOTEL ${esc(st.t)}`;
-// Synoptic sites are drawn as small squares (SNOTEL as circles), same colors
+// Non-SNOTEL sites (Synoptic and networks outside the US) are drawn as small squares (SNOTEL as circles), same colors
 function square(st,fill,big){
   const px=fill?(big?14:11):8;
   const style=fill?`width:${px}px;height:${px}px;background:${fill};border:.8px solid #222`
@@ -424,17 +429,17 @@ function draw(){
       if(c) rows.push({st,c});
       if(st.stab){
         const fill=STAB_COL[st.stab.c]||'#ccc', big=st.stab.c==='unstable'||st.stab.c==='very';
-        m=st.src==='syn'?square(st,fill,big):L.circleMarker([st.lat,st.lon],{radius:big?8:6.5,color:'#222',weight:.7,fillColor:fill,fillOpacity:.95});
+        m=st.src?square(st,fill,big):L.circleMarker([st.lat,st.lon],{radius:big?8:6.5,color:'#222',weight:.7,fillColor:fill,fillOpacity:.95});
       }else{
         noData++;
-        m=st.src==='syn'?square(st,null,false):L.circleMarker([st.lat,st.lon],{radius:4,color:'#8a8f94',weight:1.2,fillOpacity:0,opacity:.8});
+        m=st.src?square(st,null,false):L.circleMarker([st.lat,st.lon],{radius:4,color:'#8a8f94',weight:1.2,fillOpacity:0,opacity:.8});
       }
     }else if(!c){
       noData++;
-      m=st.src==='syn'?square(st,null,false):L.circleMarker([st.lat,st.lon],{radius:4,color:'#8a8f94',weight:1.2,fillOpacity:0,opacity:.8});
+      m=st.src?square(st,null,false):L.circleMarker([st.lat,st.lon],{radius:4,color:'#8a8f94',weight:1.2,fillOpacity:0,opacity:.8});
     }else{
       const big=Math.abs(c.ch)>=6;
-      m=st.src==='syn'?square(st,colorOf(c.ch),big)
+      m=st.src?square(st,colorOf(c.ch),big)
         :L.circleMarker([st.lat,st.lon],{radius:big?8:6.5,color:'#222',weight:.7,fillColor:colorOf(c.ch),fillOpacity:.92});
       rows.push({st,c});
     }
@@ -541,7 +546,7 @@ function drawLegend(){
   legend=L.control({position:'bottomleft'});
   legend.onAdd=()=>{
     const d=L.DomUtil.create('div','legend'); L.DomEvent.disableClickPropagation(d);
-    const open=store.get('legendOpen',true), u=opt.units, k=u==='cm'?2.54:1, hasSyn=opt.syn&&!!(DATA&&DATA.stations.some(x=>x.src==='syn')), hasOther=opt.nodepth&&!opt.hideZero&&!!(DATA&&(DATA.other||[]).length);
+    const open=store.get('legendOpen',true), u=opt.units, k=u==='cm'?2.54:1, hasSyn=!!(DATA&&DATA.stations.some(x=>x.src&&(x.src!=='syn'||opt.syn))), hasOther=opt.nodepth&&!opt.hideZero&&!!(DATA&&(DATA.other||[]).length);
     const ticks=[-12,-6,0,6,12].map(v=>{const n=Math.round(v*k);return `<span style="left:${(v+RAMP_MAX)/(2*RAMP_MAX)*100}%">${n>0?'+'+n:n<0?'−'+Math.abs(n):'0'}</span>`}).join('');
     const stabMode=opt.color==='stab';
     d.innerHTML=`<button type="button" class="lgtoggle" aria-expanded="${open}"><span>${stabMode?'Red flags (experimental)':`${opt.hours}-hr change (${u})`}</span><span class="chev" aria-hidden="true">▾</span></button>
@@ -552,7 +557,7 @@ function drawLegend(){
         <div class="ticks">${ticks}</div>
         <div class="lgnote"><span>loss</span><span>gain</span></div>
         <div class="lgnd"><i></i>no recent data</div>`}
-        ${hasSyn?'<div class="lgnd"><i class="ci"></i>SNOTEL<i class="sq" style="margin-left:10px"></i>Synoptic</div>':''}
+        ${hasSyn?'<div class="lgnd" style="white-space:nowrap"><i class="ci"></i>SNOTEL<i class="sq" style="margin-left:8px"></i>non-SNOTEL</div>':''}
         ${hasOther?'<div class="lgnd"><span class="tri">'+TRI_SVG+'</span>no snow depth sensor</div>':''}
         ${avyOn?`<div class="lgnd" style="margin-top:6px;font-weight:600">Avalanche danger</div><div class="avyscale">${AVY_LEVELS.slice(1).map(([lv,n,c])=>`<span title="${lv} ${n}" style="background:${c}"></span>`).join('')}</div><div class="lgnote"><span>Low</span><span>Extreme</span></div><div class="lgnote" style="display:block;max-width:190px;white-space:normal">Zones: avalanche.org forecasts (A3 &amp; USFS NAC). Grey = no rating.</div>`:''}
       </div>`;
@@ -805,6 +810,34 @@ opt.nodepth=q.get('nodepth')!=='0'; $('showNoDepth').checked=opt.nodepth;
 const view=q.has('lat')&&q.has('lon')&&q.has('z')?{c:[+q.get('lat'),+q.get('lon')],z:+q.get('z')}:null;
 
 map=L.map('map',{zoomControl:true,worldCopyJump:true}).setView(view?view.c:[42.5,-112],view?view.z:4);
+// Locate me: zoom to the device's location (asked only when the button is pressed)
+{
+  const ctl=L.control({position:'topleft'}); let locLayer=null;
+  ctl.onAdd=()=>{
+    const wrap=L.DomUtil.create('div','leaflet-bar'); L.DomEvent.disableClickPropagation(wrap);
+    wrap.innerHTML='<button type="button" class="locbtn" aria-label="Zoom to my location" title="Zoom to my location"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg></button>';
+    const b=wrap.querySelector('button');
+    b.addEventListener('click',()=>{
+      if(!navigator.geolocation){toast('Location isn’t available in this browser.','err');return}
+      b.classList.add('busy');
+      navigator.geolocation.getCurrentPosition(pos=>{
+        b.classList.remove('busy');
+        const ll=[pos.coords.latitude,pos.coords.longitude], acc=pos.coords.accuracy||0;
+        if(locLayer) locLayer.remove();
+        locLayer=L.layerGroup([
+          ...(acc>50?[L.circle(ll,{radius:acc,color:'#1f6fc5',weight:1,fillOpacity:.08,interactive:false})]:[]),
+          L.marker(ll,{icon:L.divIcon({className:'sqm',html:'<div class="locdot"></div>',iconSize:[14,14],iconAnchor:[7,7]}),keyboard:false,interactive:false})
+        ]).addTo(map);
+        map.setView(ll,Math.max(map.getZoom(),9));
+      },err=>{
+        b.classList.remove('busy');
+        toast(err.code===1?'Location permission was denied.':'Couldn’t get your location.','err');
+      },{enableHighAccuracy:true,timeout:15000,maximumAge:60000});
+    });
+    return wrap;
+  };
+  ctl.addTo(map);
+}
 // Basemaps: Esri light and dark gray canvas (no token needed); default follows the device setting
 const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
 const ESRI_ATTR='Tiles &copy; Esri &mdash; Esri, HERE, Garmin, USGS, &copy; OpenStreetMap contributors';

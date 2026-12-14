@@ -64,15 +64,6 @@ jobs:
         run: python scripts/update_snow_depth.py _site/data
         # DATA_CACHE defaults to .cache, which the cache step above restores and saves
 
-      # Temporary: see which Chilean (Meteochile) stations report snow depth and how current they are.
-      - name: Probe Meteochile web services
-        continue-on-error: true
-        timeout-minutes: 6
-        env:
-          METEOCHILE_USER: ${{ secrets.METEOCHILE_USER }}
-          METEOCHILE_TOKEN: ${{ secrets.METEOCHILE_TOKEN }}
-        run: python scripts/probe_meteochile.py _site/data
-
       # If NRCS is down, keep the map working with the last published data.
       # If NRCS is down, keep the site working with the last published map data and station list.
       # (Per-site files are only rebuilt on success; the plot page then falls back to NRCS or paste.)
