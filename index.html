@@ -397,7 +397,7 @@ function cleanStations(list){
   return n;
 }
 // Sites outside the US: network names (popups, table) and region names (the region filter)
-const NET_LABEL={slf:'SLF IMIS',geo:'GeoSphere Austria',bc:'BC snow pillow',eccc:'ECCC',jma:'JMA AMeDAS',aemet:'AEMET',ghcn:'NOAA GHCN',syn:'Synoptic'};
+const NET_LABEL={slf:'SLF IMIS',geo:'GeoSphere Austria',bc:'BC snow pillow',eccc:'ECCC',jma:'JMA AMeDAS',aemet:'AEMET',ghcn:'NOAA GHCN',dmc:'DMC Chile',syn:'Synoptic'};
 const inRegion=(s,r)=>!r||(r==='US'?!REGION_NAMES[s.s]:s.s===r);
 const REGION_NAMES={CH:'Switzerland',LI:'Liechtenstein',AT:'Austria',BC:'British Columbia',CAN:'Canada (ECCC)',JP:'Japan',ES:'Spain',
   NOR:'Norway',SWE:'Sweden',FIN:'Finland',MNG:'Mongolia',CHN:'China',DEU:'Germany',ARM:'Armenia',TJK:'Tajikistan',KAZ:'Kazakhstan',TUR:'Turkey',

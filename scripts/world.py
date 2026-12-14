@@ -14,6 +14,8 @@ Networks (all free and open; attribution on the Info page):
   JMA    Japan: Japan Meteorological Agency AMeDAS (Public Data License 1.0)
   AEMET  Spain: AEMET OpenData (needs AEMET_API_KEY; free)
   GHCN   Elsewhere: NOAA NCEI GHCN-Daily, daily snow depth (often a week behind)
+  DMC    Chile: Dirección Meteorológica de Chile automatic stations (weather only, no snow depth;
+         needs METEOCHILE_USER and METEOCHILE_TOKEN; data are public, cite DMC)
 
 Each network keeps its own cache and its own time budget, and a failing network only drops its
 own sites for that run.
@@ -32,9 +34,9 @@ from datetime import datetime, timedelta, timezone
 
 UA = "snotel-plot (https://hydrotylerking.github.io/snotel-plot/)"
 CM_IN = 1 / 2.54
-NETS = ("SLF", "GEO", "BC", "ECCC", "JMA", "AEMET", "GHCN")
+NETS = ("SLF", "GEO", "BC", "ECCC", "JMA", "AEMET", "GHCN", "DMC")
 NET_NAMES = {"SLF": "SLF IMIS", "GEO": "GeoSphere Austria", "BC": "BC snow pillow", "ECCC": "ECCC",
-             "JMA": "JMA AMeDAS", "AEMET": "AEMET", "GHCN": "NOAA GHCN"}
+             "JMA": "JMA AMeDAS", "AEMET": "AEMET", "GHCN": "NOAA GHCN", "DMC": "DMC Chile"}
 SLF_API = os.environ.get("SLF_API", "https://measurement-api.slf.ch/public/api")
 GEO_API = os.environ.get("GEO_API", "https://dataset.api.hub.geosphere.at/v1")
 BC_CSV = os.environ.get("BC_ASWS", "https://www.env.gov.bc.ca/wsd/data_searches/snow/asws/data")
@@ -43,6 +45,9 @@ ECCC_API = os.environ.get("ECCC_API", "https://api.weather.gc.ca")
 JMA_API = os.environ.get("JMA_API", "https://www.jma.go.jp/bosai/amedas")
 AEMET_API = os.environ.get("AEMET_API", "https://opendata.aemet.es/opendata/api")
 AEMET_KEY = os.environ.get("AEMET_API_KEY", "").strip()
+DMC_API = os.environ.get("DMC_API", "https://climatologia.meteochile.gob.cl/application/servicios")
+DMC_USER = os.environ.get("METEOCHILE_USER", "").strip()
+DMC_TOKEN = os.environ.get("METEOCHILE_TOKEN", "").strip()
 GHCN_API = os.environ.get("GHCN_API", "https://www.ncei.noaa.gov/access/services/data/v1")
 ECCC_BBOX = "-141,48,-110,70"        # BC, Alberta west of 110 W, Yukon, western NWT
 
@@ -421,6 +426,56 @@ def fetch_ghcn(utc_now, days=45, batch=50):
     return [s for s in stations if s["t"] in keep], {t: _finish(raw[t]) for t in keep}
 
 
+# ---------------------------------------------------------------- Chile (DMC automatic stations)
+def _num(v):
+    """Numbers come as numbers or strings, sometimes with units ("12.3 °C")."""
+    if v is None:
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    try:
+        return float(str(v).strip().split()[0].replace(",", "."))
+    except (ValueError, IndexError):
+        return None
+
+
+def fetch_dmc(utc_now):
+    if not (DMC_USER and DMC_TOKEN):
+        raise RuntimeError("no METEOCHILE_USER / METEOCHILE_TOKEN set")
+    auth = urllib.parse.urlencode({"usuario": DMC_USER, "token": DMC_TOKEN})
+    meta = _get(f"{DMC_API}/getEstacionesRedEma?{auth}", timeout=90)
+    regions = {str(m.get("codigoNacional")): m for m in (meta or {}).get("datosEstacion") or []}
+    d = _get(f"{DMC_API}/getDatosRecientesRedEma?{auth}", timeout=180)
+    if not isinstance(d, dict) or not d.get("datosEstaciones"):
+        raise RuntimeError(f"no data ({str((d or {}).get('mensaje', ''))[:80]})")
+    stations, raw = [], {}
+    for e in d["datosEstaciones"]:
+        info = e.get("estacion") or {}
+        code = str(info.get("codigoNacional") or "")
+        lat, lon = _num(info.get("latitud")), _num(info.get("longitud"))
+        if not code or lat is None or lon is None:
+            continue
+        reg = _num((regions.get(code) or {}).get("region"))
+        tz = -3.0 if reg in (11, 12) or (reg is None and lat < -43.5) else -4.0   # Aysén and Magallanes: UTC-3
+        trip = f"{code}:CHL:DMC"
+        s = raw.setdefault(trip, {"TOBS": {}, "WSPD": {}, "WDIR": {}})
+        for r in e.get("datos") or []:
+            try:
+                t = datetime.strptime(str(r["momento"])[:16], "%Y-%m-%d %H:%M")   # UTC
+            except (KeyError, ValueError):
+                continue
+            local = t + timedelta(hours=tz)
+            _hour_pick(s["TOBS"], local, f_from_c(_num(r.get("temperatura"))))
+            kt = _num(r.get("fuerzaDelVientoPromedio10Minutos"))
+            _hour_pick(s["WSPD"], local, None if kt is None else kt * 1.15078)
+            dd = _num(r.get("direccionDelVientoPromedio10Minutos"))
+            _hour_pick(s["WDIR"], local, None if dd is None else dd % 360)
+        name = str(info.get("nombreEstacion") or code).strip()
+        stations.append(_station(trip, name, "CHL", lat, lon, _num(info.get("altura")), tz, "dmc"))
+    keep = {t for t, s in raw.items() if any(s.values())}
+    return [s for s in stations if s["t"] in keep], {t: _finish(raw[t]) for t in keep}
+
+
 def fetch_all(utc_now, load_cache, save_cache, merge_series, hourly_days, full_refresh_days, cache_dir, only=None):
     """Fetch every network, merge with its cache, and return (stations, hourly). Never raises.
 
@@ -453,6 +508,8 @@ def fetch_all(utc_now, load_cache, save_cache, merge_series, hourly_days, full_r
                 st, hv = fetch_jma(utc_now, since)
             elif net == "AEMET":
                 st, hv = fetch_aemet(utc_now)
+            elif net == "DMC":
+                st, hv = fetch_dmc(utc_now)
             else:
                 st, hv = fetch_ghcn(utc_now)
             ok = True
