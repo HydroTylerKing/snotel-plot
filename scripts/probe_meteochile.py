@@ -47,10 +47,11 @@ else:
     st = []
     if cat:
         for f in cat.get("features", []):
+            f = f.get("features") if isinstance(f.get("features"), dict) else f   # catastro nests each feature
             p = f.get("properties", {}) or {}
             p = {k: v for k, v in walk(p)} | p; g = (f.get("geometry") or {}).get("coordinates") or [None, None]
             st.append(dict(code=p.get("CodigoNacional") or p.get("codigoNacional"), name=p.get("nombreEstacion") or p.get("NombreEstacion"),
-                           alt=p.get("altura") or p.get("Altura"), lon=g[0], lat=g[1]))
+                           alt=p.get("altitud") or p.get("altura") or p.get("Altura"), lon=g[0], lat=g[1] if g[1] is not None else p.get("latitud")))
         out["catastro_count"] = len(st)
         out["catastro_props"] = sorted((cat.get("features") or [{}])[0].get("properties", {}).keys())
     red = get("servicios/getDatosRecientesRedEma")
@@ -70,7 +71,7 @@ else:
                                  last=((e.get("datos") or [{}])[0]).get("momento")))
         out["redema_with_snow"] = hits
     # metadata + manned-station (SACLIM) data for high or southern stations
-    cand = [s for s in st if (s.get("alt") or 0) >= 900 or (s.get("lat") or 0) < -40][:45]
+    cand = [s for s in st if s.get("code") and (s.get("alt") or 0) >= 900 or (s.get("lat") or 0) < -40][:45]
     meta = []
     for s in cand:
         m = get(f"servicios/getEstacion/{s['code']}")
@@ -82,6 +83,7 @@ else:
             meta.append(dict(s, elementos=els[:6], saclim_snow=dict(list(sk.items())[:6]), saclim_time=times))
         time.sleep(0.3)
     out["checked"] = len(cand)
+    out["token_check"] = (red or {}).get("mensaje")
     out["stations_with_snow"] = meta
 
 os.makedirs(sys.argv[1], exist_ok=True)
