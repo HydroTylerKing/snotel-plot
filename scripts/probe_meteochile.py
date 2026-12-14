@@ -40,16 +40,22 @@ issnow = lambda k: any(s in k.lower() for s in SNOW)
 if not (U and T):
     out["errors"].append("METEOCHILE_USER / METEOCHILE_TOKEN not set")
 else:
+    def shape(o, n=1500):
+        return json.dumps(o, ensure_ascii=False)[:n].replace(T, "***").replace(U, "***") if o is not None else None
     cat = get("geoservicios/getCatastroEstacionesGeo")
+    out["catastro_sample"] = shape({k: (v[:2] if isinstance(v, list) else v) for k, v in (cat or {}).items()})
     st = []
     if cat:
         for f in cat.get("features", []):
-            p = f.get("properties", {}); g = (f.get("geometry") or {}).get("coordinates") or [None, None]
+            p = f.get("properties", {}) or {}
+            p = {k: v for k, v in walk(p)} | p; g = (f.get("geometry") or {}).get("coordinates") or [None, None]
             st.append(dict(code=p.get("CodigoNacional") or p.get("codigoNacional"), name=p.get("nombreEstacion") or p.get("NombreEstacion"),
                            alt=p.get("altura") or p.get("Altura"), lon=g[0], lat=g[1]))
         out["catastro_count"] = len(st)
         out["catastro_props"] = sorted((cat.get("features") or [{}])[0].get("properties", {}).keys())
     red = get("servicios/getDatosRecientesRedEma")
+    out["redema_sample"] = shape(red)
+    out["estacionesredema_sample"] = shape(get("servicios/getEstacionesRedEma"))
     if red:
         keys = sorted({k for k, _ in walk(red)})
         out["redema_keys"] = keys[:200]
