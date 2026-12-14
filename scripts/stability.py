@@ -109,7 +109,8 @@ def _decay(age):
 
 
 # Sites without a SWE sensor (most outside the US) can't raise the four water-based flags, so their
-# counts run lower; their bands were fitted separately on Swiss and Austrian forecasts (2023-24, 2024-25).
+# counts run lower; their bands were fitted separately on Swiss and Austrian forecasts (2023-24, 2024-25,
+# with modeled wind) and checked on 2025-26.
 TYPICAL_DEPTH_ONLY = {0: "Moderate", 1: "Moderate"} | {k: "Considerable" for k in range(2, 10)}
 
 
