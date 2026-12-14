@@ -190,7 +190,7 @@ tbody tr{cursor:pointer}
           <label class="chk"><input type="checkbox" id="hideZero"> Hide sites with no snow</label>
           <label class="chk" id="synRow" hidden><input type="checkbox" id="showSyn" checked> Show Synoptic sites</label>
           <label class="chk" id="nodRow" hidden><input type="checkbox" id="showNoDepth" checked> Show sites without snow depth</label>
-          <label class="chk" id="dailyRow" hidden><input type="checkbox" id="showDaily"> Show daily-read sites (COOP)</label>
+          <label class="chk" id="dailyRow" hidden><input type="checkbox" id="showDaily"> Show US daily-read sites (COOP)</label>
           <label class="chk"><input type="checkbox" id="smooth" checked> Smooth sensor noise (3-hr median)</label>
         </div>
       </div>
@@ -292,9 +292,19 @@ const markers=new Map();
 function median3(a,i){const v=[a[i-1],a[i],a[i+1]].filter(x=>x!=null); if(!v.length) return null; v.sort((x,y)=>x-y); return v[Math.floor((v.length-1)/2)]}
 function valAt(d,i){return opt.smooth?median3(d,i):d[i]}
 // Latest index with data in the last 3 hours, and the reading ~hours earlier (±1 hr)
+// Once-a-day sites (GHCN): change between the latest daily reading and the one the window's days earlier
+function dailyChange(st){
+  const v=st.dd&&st.dd.v; if(!v) return null;
+  let i=v.length-1; while(i>=0&&v[i]==null) i--;
+  if(i<0) return null;
+  const days=Math.max(1,Math.round(opt.hours/24)), j=i-days;
+  const day=new Date(Date.parse(st.dd.s+'T12:00:00Z')+i*864e5);
+  return {now:v[i], then:j>=0?v[j]:null, ch:j>=0&&v[j]!=null?v[i]-v[j]:null, day, days};
+}
 function change(st){
   const d=st.d, n=d.length;
   let iEnd=-1; for(let i=n-1;i>=Math.max(0,n-4);i--){if(d[i]!=null){iEnd=i;break}}
+  if(iEnd<0&&st.dd){const c=dailyChange(st); return c&&c.ch!=null?c:null}
   if(iEnd<0) return null;
   const target=iEnd-opt.hours; if(target<0) return null;
   let iStart=-1; for(const o of [0,-1,1]){const j=target+o; if(j>=0&&j<iEnd&&d[j]!=null){iStart=j;break}}
@@ -404,7 +414,7 @@ function draw(){
   let shown=0,noData=0;
   for(const st of DATA.stations){
     if(!inRegion(st,opt.state)) continue;
-    if(st.daily&&!opt.daily) continue;   // once-a-day (COOP) sites are off unless turned on
+    if(st.daily&&!opt.daily&&!REGION_NAMES[st.s]) continue;   // US once-a-day (COOP) sites are off unless turned on
     if(st.src==='syn'&&!opt.syn) continue;
     const c=change(st);
     if(opt.hideZero&&(!c||(c.now<=0&&c.then<=0))) continue;
@@ -429,7 +439,9 @@ function draw(){
       rows.push({st,c});
     }
     const body=c
-      ?`${opt.hours}-hr change: <b>${fmtCh(c.ch)}</b><br>Depth now: ${fmtD(c.now)} (was ${fmtD(c.then)})<br><span style="color:#5b6670">As of ${esc(fmtLocal(timeAt(c.iEnd)))}</span>`
+      ?(c.day?`${c.days}-day change: <b>${fmtCh(c.ch)}</b><br>Depth: ${fmtD(c.now)} (was ${fmtD(c.then)})<br><span style="color:#5b6670">Once-a-day report for ${esc(c.day.toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'}))}; NOAA receives these several days late.</span>`
+        :`${opt.hours}-hr change: <b>${fmtCh(c.ch)}</b><br>Depth now: ${fmtD(c.now)} (was ${fmtD(c.then)})<br><span style="color:#5b6670">As of ${esc(fmtLocal(timeAt(c.iEnd)))}</span>`)
+      :(st.dd&&dailyChange(st))?(()=>{const dc=dailyChange(st);return `Latest depth: <b>${fmtD(dc.now)}</b> on ${esc(dc.day.toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'}))}<br><span style="color:#5b6670">Once-a-day report; NOAA receives these several days late. No ${dc.days}-day change available.</span>`})()
       :`<span style="color:#5b6670">No recent reading for this window.</span>`;
     const idLabel=idLabelOf(st);
     m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${idLabel}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br>${body}${stabLine(st)}<br><a href="${esc(plotLink(st))}">Plot this site →</a><div class="pc" data-t="${esc(st.t)}"></div>`);
@@ -471,7 +483,7 @@ function drawTable(){
   for(const s of DATA.stations){
     if(only&&!sel.has(s.t)) continue;
     if(!only&&!inRegion(s,st)) continue;
-    if(s.daily&&!opt.daily) continue;
+    if(s.daily&&!opt.daily&&!REGION_NAMES[s.s]) continue;
     if(s.src==='syn'&&!opt.syn) continue;
     const c=change(s);
     if(!c){noData++;continue}
@@ -834,7 +846,7 @@ drawCmpCtl();
 function applyData(j, first, liveNote){
   cleanStations(j.stations);
   DATA=j;
-  $('dailyRow').hidden=!j.stations.some(x=>x.daily);
+  $('dailyRow').hidden=!j.stations.some(x=>x.daily&&!REGION_NAMES[x.s]);
   $('synRow').hidden=!j.stations.some(x=>x.src==='syn');
   $('nodRow').hidden=!(j.other||[]).length;
   const states=[...new Set(j.stations.map(s=>s.s))].sort();

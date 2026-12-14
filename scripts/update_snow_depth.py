@@ -689,8 +689,15 @@ def main(out_dir: str) -> int:
             k = int(round(((t - timedelta(hours=s["tz"])) - map_start).total_seconds() / 3600))
             if 0 <= k < map_n:
                 md[k] = compact(v)
-        if any(v is not None for v in md):
+        # Once-a-day sites (GHCN) often report a week late: give the map their last 3 weeks of daily depth
+        dd = None
+        if s.get("daily") and site.get("daily"):
+            dv_d = site["daily"]["d"][-21:]
+            if any(v is not None for v in dv_d):
+                dd = {"s": (today - timedelta(days=len(dv_d) - 1)).strftime("%Y-%m-%d"), "v": dv_d}
+        if any(v is not None for v in md) or dd:
             map_rows.append({k: s[k] for k in ("t", "n", "s", "lat", "lon", "e", "tz")} | {"d": md}
+                            | ({"dd": dd} if dd else {})
                             | ({"src": s["src"]} if s.get("src") else {}) | ({"daily": True} if s.get("daily") else {})
                             | ({"stab": stab} if stab else {}))
         elif not hv.get("SNWD"):
