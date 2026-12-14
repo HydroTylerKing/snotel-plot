@@ -382,6 +382,7 @@ function cleanStations(list){
 }
 // Sites outside the US: network names (popups, table) and region names (the region filter)
 const NET_LABEL={slf:'SLF IMIS',geo:'GeoSphere Austria',bc:'BC snow pillow',eccc:'ECCC',jma:'JMA AMeDAS',aemet:'AEMET',ghcn:'NOAA GHCN',syn:'Synoptic'};
+const inRegion=(s,r)=>!r||(r==='US'?!REGION_NAMES[s.s]:s.s===r);
 const REGION_NAMES={CH:'Switzerland',LI:'Liechtenstein',AT:'Austria',BC:'British Columbia',CAN:'Canada (ECCC)',JP:'Japan',ES:'Spain',
   NOR:'Norway',SWE:'Sweden',FIN:'Finland',MNG:'Mongolia',CHN:'China',DEU:'Germany',ARM:'Armenia',TJK:'Tajikistan',KAZ:'Kazakhstan',TUR:'Turkey',
   KGZ:'Kyrgyzstan',MEX:'Mexico',UZB:'Uzbekistan',DZA:'Algeria',ARG:'Argentina',ATA:'Antarctica',BIH:'Bosnia and Herzegovina',CZE:'Czechia',
@@ -402,7 +403,7 @@ function draw(){
   const rows=[];
   let shown=0,noData=0;
   for(const st of DATA.stations){
-    if(opt.state&&st.s!==opt.state) continue;
+    if(!inRegion(st,opt.state)) continue;
     if(st.daily&&!opt.daily) continue;   // once-a-day (COOP) sites are off unless turned on
     if(st.src==='syn'&&!opt.syn) continue;
     const c=change(st);
@@ -437,7 +438,7 @@ function draw(){
     m.addTo(layer); markers.set(st.t,m);
   }
   if(opt.nodepth&&!opt.hideZero) for(const st of (DATA.other||[])){
-    if(opt.state&&st.s!==opt.state) continue;
+    if(!inRegion(st,opt.state)) continue;
     if(st.src==='syn'&&!opt.syn) continue;
     // Sites without snow depth: small hollow triangles (SNOTEL and Synoptic alike)
     const m=L.marker([st.lat,st.lon],{icon:L.divIcon({className:'trim',html:TRI_SVG,iconSize:[12,11],iconAnchor:[6,6],popupAnchor:[0,-6],tooltipAnchor:[0,-6]}),keyboard:false});
@@ -469,7 +470,7 @@ function drawTable(){
   $('selOnlyRow').hidden=!sel.size; $('selOnly').checked=!!only;
   for(const s of DATA.stations){
     if(only&&!sel.has(s.t)) continue;
-    if(!only&&st&&s.s!==st) continue;
+    if(!only&&!inRegion(s,st)) continue;
     if(s.daily&&!opt.daily) continue;
     if(s.src==='syn'&&!opt.syn) continue;
     const c=change(s);
@@ -512,7 +513,7 @@ new ResizeObserver(()=>{headerHeight(); if(map) map.invalidateSize()}).observe(d
 function drawStatus(){
   // Small print: the change being mapped, plus only the settings that differ from the defaults
   const bits=[opt.color==='stab'?'<b>Red flags (experimental)</b>':`<b>${opt.hours}-hr change in snow depth (${opt.units==='cm'?'cm':'in'})</b>`];
-  if(opt.state) bits.push(esc(REGION_NAMES[opt.state]||opt.state));
+  if(opt.state) bits.push(esc(opt.state==='US'?'United States':REGION_NAMES[opt.state]||opt.state));
   if(opt.hideZero) bits.push('snow sites only');
   if(!opt.syn) bits.push('SNOTEL only');
   else if(opt.daily) bits.push('with daily-read sites');
@@ -613,7 +614,7 @@ $('shareBtn').addEventListener('click',share);
 $('shareCopy').addEventListener('click',copyShare);
 
 function fitState(){
-  const pts=DATA.stations.filter(s=>!opt.state||s.s===opt.state).map(s=>[s.lat,s.lon]);
+  const pts=DATA.stations.filter(s=>inRegion(s,opt.state)&&!(opt.state==='US'&&s.s==='AK')).map(s=>[s.lat,s.lon]);
   if(pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.08),{maxZoom:8});
 }
 
@@ -838,10 +839,10 @@ function applyData(j, first, liveNote){
   $('nodRow').hidden=!(j.other||[]).length;
   const states=[...new Set(j.stations.map(s=>s.s))].sort();
   const us=states.filter(x=>!REGION_NAMES[x]), world=states.filter(x=>REGION_NAMES[x]).sort((a,b)=>REGION_NAMES[a].localeCompare(REGION_NAMES[b]));
-  const opts='<option value="">All regions</option><optgroup label="United States">'+us.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('')+'</optgroup>'
+  const opts='<option value="">All regions</option><option value="US">United States</option><optgroup label="US states">'+us.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('')+'</optgroup>'
     +(world.length?'<optgroup label="Outside the US">'+world.map(s=>`<option value="${esc(s)}">${esc(REGION_NAMES[s])}</option>`).join('')+'</optgroup>':'');
   $('stateSel').innerHTML=opts; $('tState').innerHTML=opts;
-  if(first&&q.get('state')&&states.includes(q.get('state'))) opt.state=q.get('state');
+  if(first&&q.get('state')&&(states.includes(q.get('state'))||q.get('state')==='US')) opt.state=q.get('state');
   $('stateSel').value=opt.state||'';
   const gen=new Date(j.generated), ageH=(Date.now()-gen)/3600e3;
   const upd=(liveNote?'Refreshed from NRCS ':'Data updated ')+fmtLocal(gen)+(ageH>3?` (${Math.round(ageH)} hours ago; the hourly job may be delayed)`:'');
