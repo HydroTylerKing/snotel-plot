@@ -220,7 +220,7 @@ tbody tr{cursor:pointer}
     <button class="tb close" type="button" id="sheetClose" aria-label="Close table">×</button>
   </div>
   <div class="sheetctl">
-    <label for="tState">State</label>
+    <label for="tState">Region</label>
     <select id="tState"><option value="">All states</option></select>
     <label class="chk" id="selOnlyRow" hidden><input type="checkbox" id="selOnly"> Selected only</label>
   </div>
@@ -233,6 +233,7 @@ tbody tr{cursor:pointer}
         <th class="n" aria-sort="none"><button type="button" data-k="now">Depth</button></th>
         <th class="n" aria-sort="none"><button type="button" data-k="e">Elev ft</button></th>
         <th class="n" aria-sort="none"><button type="button" data-k="sv" title="Experimental count of weather red flags, 0 to 9">Flags</button></th>
+        <th class="n" aria-sort="none" id="distTh" hidden><button type="button" data-k="dist" title="Distance from your location">Dist</button></th>
       </tr></thead>
       <tbody id="tbody"></tbody>
     </table>
@@ -478,41 +479,60 @@ function draw(){
 }
 // ---------- table pop-up: sortable, filterable by state ----------
 const tsort={k:'ch',dir:-1};   // default: most to least gain
-let tState=null;               // null = follow the map's state filter
+let tState=null;               // null = follow the map's state filter; 'near' = sites near my location
+let myLoc=null;                // [lat,lon] once the locate button has been used
+const NEAR_KM=100, NEAR_MIN=15;  // near me: sites within 100 km, or the 15 nearest if fewer
+function distKm(a,b){const r=Math.PI/180,dl=(b[0]-a[0])*r,dn=(b[1]-a[1])*r,x=Math.sin(dl/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dn/2)**2;return 12742*Math.asin(Math.sqrt(x))}
+const fmtDist=km=>opt.units==='cm'?`${km<10?km.toFixed(1):Math.round(km)} km`:`${(km/1.609)<10?(km/1.609).toFixed(1):Math.round(km/1.609)} mi`;
 function drawTable(){
   if(!DATA) return;
-  const st=tState==null?opt.state:tState;
+  const near=tState==='near'&&myLoc;
+  const st=near?'':tState==null?opt.state:tState;
   const rows=[]; let noData=0;
+  let nearSet=null;
+  if(near){
+    const ds=DATA.stations.map(x=>[x.t,distKm(myLoc,[x.lat,x.lon])]).sort((a,b)=>a[1]-b[1]);
+    const within=ds.filter(x=>x[1]<=NEAR_KM);
+    nearSet=new Map((within.length>=NEAR_MIN?within:ds.slice(0,NEAR_MIN)).map(x=>[x[0],x[1]]));
+  }
   const only=selOnly&&sel.size;
   $('selOnlyRow').hidden=!sel.size; $('selOnly').checked=!!only;
   for(const s of DATA.stations){
     if(only&&!sel.has(s.t)) continue;
+    if(near&&!only&&!nearSet.has(s.t)) continue;
     if(!only&&!inRegion(s,st)) continue;
     if(s.daily&&!opt.daily&&!REGION_NAMES[s.s]) continue;
     if(s.src==='syn'&&!opt.syn) continue;
     const c=change(s);
     if(!c){noData++;continue}
     if(opt.hideZero&&c.now<=0&&c.then<=0) continue;
-    rows.push({t:s.t,n:s.n,s:s.s,src:s.src,e:s.e??-1,ch:c.ch,now:c.now,then:c.then,sv:s.stab?s.stab.v:null,sc:s.stab?s.stab.c:null});
+    rows.push({t:s.t,n:s.n,s:s.s,src:s.src,e:s.e??-1,ch:c.ch,now:c.now,then:c.then,sv:s.stab?s.stab.v:null,sc:s.stab?s.stab.c:null,dist:myLoc?distKm(myLoc,[s.lat,s.lon]):null});
   }
+  $('distTh').hidden=!myLoc;
+  if(!myLoc&&tsort.k==='dist'){tsort.k='ch';tsort.dir=-1}
   const k=tsort.k, d=tsort.dir;
   rows.sort((a,b)=>k==='n'?d*a.n.localeCompare(b.n):((a[k]==null)-(b[k]==null))||d*((a[k]??0)-(b[k]??0))||a.n.localeCompare(b.n));   // blanks last
   for(const th of $('tbl').querySelectorAll('th')){const bk=th.querySelector('button').dataset.k; th.setAttribute('aria-sort',bk===k?(d>0?'ascending':'descending'):'none')}
-  $('tbody').innerHTML=rows.length?rows.map(r=>`<tr data-t="${esc(r.t)}"${sel.has(r.t)?' class="sel"':''}><td><button type="button" class="go" data-t="${esc(r.t)}">${esc(r.n)}</button> <span class="st">${esc(r.s)}${r.src==='syn'?' · <span class="syn">Synoptic</span>':''}</span></td><td class="n">${fmtCh(r.ch)}</td><td class="n">${fmtD(r.now)}</td><td class="n">${r.e>=0?r.e.toLocaleString():'–'}</td><td class="n">${r.sv!=null?`<span class="sdot" style="background:${STAB_COL[r.sc]}"></span>${r.sv}`:'–'}</td></tr>`).join('')
-    :'<tr><td colspan="5" style="color:var(--mute)">No sites with readings for this window.</td></tr>';
-  $('tState').value=st||'';
+  $('tbody').innerHTML=rows.length?rows.map(r=>`<tr data-t="${esc(r.t)}"${sel.has(r.t)?' class="sel"':''}><td><button type="button" class="go" data-t="${esc(r.t)}">${esc(r.n)}</button> <span class="st">${esc(r.s)}${r.src==='syn'?' · <span class="syn">Synoptic</span>':''}</span></td><td class="n">${fmtCh(r.ch)}</td><td class="n">${fmtD(r.now)}</td><td class="n">${r.e>=0?r.e.toLocaleString():'–'}</td><td class="n">${r.sv!=null?`<span class="sdot" style="background:${STAB_COL[r.sc]}"></span>${r.sv}`:'–'}</td>${myLoc?`<td class="n">${fmtDist(r.dist)}</td>`:''}</tr>`).join('')
+    :`<tr><td colspan="${myLoc?6:5}" style="color:var(--mute)">No sites with readings for this window.</td></tr>`;
+  $('tState').value=near?'near':(st||'');
   $('sheetTitle').textContent=`${opt.hours}-hr change · ${rows.length}${only?' selected':''} site${rows.length===1?'':'s'}`;
   const up=rows.filter(r=>r.ch>=2).length, down=rows.filter(r=>r.ch<=-2).length;
   const thr=opt.units==='cm'?'5 cm':'2 in', sites=n=>`<b>${n}</b> site${n===1?'':'s'}`;
-  $('summary').innerHTML=`Last <b>${opt.hours} hour${opt.hours===1?'':'s'}</b>${st?` in <b>${esc(st)}</b>`:''}: ${sites(up)} gained ${thr} or more and ${sites(down)} lost ${thr} or more${noData?` (${noData} without a recent reading)`:''}.`;
+  $('summary').innerHTML=`Last <b>${opt.hours} hour${opt.hours===1?'':'s'}</b>${near?` within <b>${fmtDist(Math.max(...nearSet.values()))}</b> of you`:st?` in <b>${esc(st)}</b>`:''}: ${sites(up)} gained ${thr} or more and ${sites(down)} lost ${thr} or more${noData?` (${noData} without a recent reading)`:''}.`;
 }
 $('tbl').querySelector('thead').addEventListener('click',e=>{
   const b=e.target.closest('button[data-k]'); if(!b) return;
-  if(tsort.k===b.dataset.k) tsort.dir=-tsort.dir; else {tsort.k=b.dataset.k; tsort.dir=b.dataset.k==='n'?1:-1}   // flags: most first
+  if(tsort.k===b.dataset.k) tsort.dir=-tsort.dir; else {tsort.k=b.dataset.k; tsort.dir=(b.dataset.k==='n'||b.dataset.k==='dist')?1:-1}   // flags: most first
   drawTable();
 });
 $('tState').addEventListener('change',()=>{tState=$('tState').value; drawTable()});
 $('selOnly').addEventListener('change',()=>{selOnly=$('selOnly').checked; drawTable()});
+function addNearOpt(){
+  if(!myLoc||$('tState').querySelector('option[value="near"]')) return;
+  const o=document.createElement('option'); o.value='near'; o.textContent='Near me';
+  $('tState').insertBefore(o,$('tState').options[1]||null);
+}
 function setSheet(open){
   $('sheet').hidden=!open; $('tableBtn').setAttribute('aria-expanded',String(open));
   if(open){closePops(); drawTable(); $('sheet').querySelector('.tscroll').scrollTop=0}
@@ -829,6 +849,8 @@ map=L.map('map',{zoomControl:true,worldCopyJump:true}).setView(view?view.c:[42.5
           L.marker(ll,{icon:L.divIcon({className:'sqm',html:'<div class="locdot"></div>',iconSize:[14,14],iconAnchor:[7,7]}),keyboard:false,interactive:false})
         ]).addTo(map);
         map.setView(ll,Math.max(map.getZoom(),9));
+        myLoc=ll; addNearOpt(); tState='near'; tsort.k='dist'; tsort.dir=1;
+        setSheet(true);
       },err=>{
         b.classList.remove('busy');
         toast(err.code===1?'Location permission was denied.':'Couldn’t get your location.','err');
@@ -886,7 +908,7 @@ function applyData(j, first, liveNote){
   const us=states.filter(x=>!REGION_NAMES[x]), world=states.filter(x=>REGION_NAMES[x]).sort((a,b)=>REGION_NAMES[a].localeCompare(REGION_NAMES[b]));
   const opts='<option value="">All regions</option><option value="US">United States</option><optgroup label="US states">'+us.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('')+'</optgroup>'
     +(world.length?'<optgroup label="Outside the US">'+world.map(s=>`<option value="${esc(s)}">${esc(REGION_NAMES[s])}</option>`).join('')+'</optgroup>':'');
-  $('stateSel').innerHTML=opts; $('tState').innerHTML=opts;
+  $('stateSel').innerHTML=opts; $('tState').innerHTML=opts; addNearOpt();
   if(first&&q.get('state')&&(states.includes(q.get('state'))||q.get('state')==='US')) opt.state=q.get('state');
   $('stateSel').value=opt.state||'';
   const gen=new Date(j.generated), ageH=(Date.now()-gen)/3600e3;
