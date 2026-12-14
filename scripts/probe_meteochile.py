@@ -16,20 +16,24 @@ def get(path):
     url = f"{B}/{path}?" + urllib.parse.urlencode({"usuario": U, "token": T})
     try:
         with urllib.request.urlopen(url, timeout=90) as r:
-            return json.load(r)
+            raw = r.read()
+        try:
+            return json.loads(raw.decode("utf-8"))
+        except UnicodeDecodeError:
+            return json.loads(raw.decode("latin-1"))
     except Exception as e:
         out["errors"].append(f"{path.split('?')[0]}: {str(e).replace(T, '***').replace(U, '***')[:200]}")
         return None
 
 
-def walk(o, pre=""):
-    """Yield (path, value) for every leaf."""
+def walk(o, pre="", lim=3):
+    """Yield (path, value) for every leaf (first `lim` items of each list)."""
     if isinstance(o, dict):
         for k, v in o.items():
-            yield from walk(v, f"{pre}.{k}" if pre else k)
+            yield from walk(v, f"{pre}.{k}" if pre else k, lim)
     elif isinstance(o, list):
-        for v in o[:3]:
-            yield from walk(v, pre + "[]")
+        for v in o[:lim]:
+            yield from walk(v, pre + "[]", lim)
     else:
         yield pre, o
 
@@ -58,7 +62,7 @@ else:
     out["redema_sample"] = shape(red)
     out["estacionesredema_sample"] = shape(get("servicios/getEstacionesRedEma"))
     if red:
-        keys = sorted({k for k, _ in walk(red)})
+        keys = sorted({k for k, _ in walk(red, lim=10**6)})
         out["redema_keys"] = keys[:200]
         out["redema_snow_keys"] = [k for k in keys if issnow(k)]
         hits = []
@@ -84,6 +88,16 @@ else:
         time.sleep(0.3)
     out["checked"] = len(cand)
     out["token_check"] = (red or {}).get("mensaje")
+    bol = get("servicios/getBoletinClimatologicoDiario")
+    bk = sorted({k for k, _ in walk(bol or {}, lim=10**6)})
+    out["boletin_keys"] = bk[:150]
+    out["boletin_snow"] = [dict(v) for v in []]
+    hits = []
+    for e in (bol or {}).get("datos", bol or {}).get("estaciones", []) if isinstance(bol, dict) else []:
+        sn = {k: v for k, v in walk(e, lim=10**6) if issnow(k) and v not in (None, "", "null", 0)}
+        if sn: hits.append(dict(name=str(e)[:120], snow=dict(list(sn.items())[:5])))
+    out["boletin_snow"] = hits[:30]
+    out["boletin_sample"] = shape(bol, 2500)
     out["stations_with_snow"] = meta
 
 os.makedirs(sys.argv[1], exist_ok=True)
