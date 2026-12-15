@@ -1,6 +1,7 @@
 name: Update snow depth and deploy site
 
-# Runs every 30 minutes, on every push to main, and on demand (Actions tab -> Run workflow).
+# Runs about every 30 minutes (each run starts the next; the schedule is a fallback), on every push
+# to main, and on demand (Actions tab -> Run workflow).
 # The data file is built fresh and published straight to GitHub Pages; it is never
 # committed, so the repo does not grow every hour.
 on:
@@ -17,12 +18,12 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
   build:
+    # Only one update builds and deploys at a time (the chain job below holds no lock while it waits)
+    concurrency:
+      group: pages-build
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -95,6 +96,9 @@ jobs:
   # straight after the upload sometimes failed with "No artifacts named github-pages".
   deploy:
     needs: build
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -112,3 +116,30 @@ jobs:
       - id: deploy2
         if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
+
+  # GitHub runs the schedule above only a few times a day, and several networks (AEMET, SLF's
+  # latest-day feed, ECCC, DMC) only serve their most recent readings, so gaps lose data for good.
+  # Each run therefore starts the next one about 30 minutes after it began. Only the newest run
+  # continues the chain, so pushes don't multiply it; if the chain ever breaks, the schedule restarts it.
+  next:
+    needs: deploy
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      actions: write
+    steps:
+      - name: Wait, then start the next update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          started=$(gh run view "$GITHUB_RUN_ID" -R "$REPO" --json createdAt -q .createdAt)
+          wait=$(( $(date -d "$started" +%s) + 1800 - $(date +%s) ))
+          [ "$wait" -gt 0 ] && sleep "$wait"
+          newest=$(gh run list -R "$REPO" -w update-and-deploy.yml -L 1 --json databaseId -q '.[0].databaseId')
+          if [ "$newest" = "$GITHUB_RUN_ID" ]; then
+            gh workflow run update-and-deploy.yml -R "$REPO" --ref main && echo "Started the next update"
+          else
+            echo "A newer run ($newest) carries the chain"
+          fi

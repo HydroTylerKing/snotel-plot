@@ -497,7 +497,9 @@ def fetch_all(utc_now, load_cache, save_cache, merge_series, hourly_days, full_r
             # cache keys are local standard time (UTC+9 to UTC-8 here); start early enough for all of them
             since = (utc_now - timedelta(days=hourly_days)) if (full or last is None) else (last - timedelta(hours=15))
             if net == "SLF":
-                st, hv = fetch_slf(utc_now, full)
+                # the all-station feed covers only 24 h; after a longer gap, fetch each station's last week
+                gap = last is None or (utc_now + timedelta(hours=1)) - last > timedelta(hours=20)
+                st, hv = fetch_slf(utc_now, full or gap)
             elif net == "GEO":
                 st, hv = fetch_geo(utc_now, since)
             elif net == "BC":
