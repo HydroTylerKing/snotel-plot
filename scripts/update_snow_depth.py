@@ -576,7 +576,9 @@ def main(out_dir: str) -> int:
         syn_last = datetime.strptime(syn_last_file.read_text().strip(), "%Y-%m-%dT%H:%M")
     except Exception:  # noqa: BLE001
         syn_last = None
-    syn_due = syn_last is None or utc_now - syn_last >= timedelta(hours=SYN_EVERY_H) - timedelta(minutes=10)
+    # runs started by a push (code or settings changes) always try, so a new token is tested at once
+    syn_due = (syn_last is None or os.environ.get("GITHUB_EVENT_NAME") == "push"
+               or utc_now - syn_last >= timedelta(hours=SYN_EVERY_H) - timedelta(minutes=10))
     syn_stations, syn_hourly = [], {}
     if SYN_TOKEN and syn_due:
         try:
