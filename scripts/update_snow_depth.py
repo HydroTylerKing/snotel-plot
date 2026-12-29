@@ -26,6 +26,7 @@ import math
 import os
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -58,6 +59,9 @@ SYN_STIDS = [x.strip() for x in os.environ.get("SYNOPTIC_STIDS", "BSU01,MRKI1,BS
 SYN_STATES = os.environ.get("SYNOPTIC_STATES", "ID")
 SYN_SNOTEL_NETWORK = "25"   # Synoptic's network ID for NRCS SNOTEL (already on the map from NRCS)
 SYN_BATCH = 20
+# Synoptic is asked at most every 2 hours (about 100 requests each time); in between, and when a
+# request fails, the map keeps the cached Synoptic sites.
+SYN_EVERY_H = float(os.environ.get("SYN_EVERY_H", "2"))
 
 
 # Modeled wind (Open-Meteo forecast API, free for non-commercial use, CC BY 4.0): 80-m wind speed and
@@ -284,15 +288,28 @@ def syn_get(endpoint: str, params: dict, tries: int = 3):
     for attempt in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-            with urllib.request.urlopen(req, timeout=180) as r:
-                j = json.load(r)
+            try:
+                with urllib.request.urlopen(req, timeout=180) as r:
+                    j = json.load(r)
+            except urllib.error.HTTPError as he:
+                # keep Synoptic's own explanation (e.g. an expired account or a usage limit)
+                raw = he.read().decode("utf-8", "replace")
+                try:
+                    body = json.loads(raw)
+                    why = (body.get("SUMMARY") or {}).get("RESPONSE_MESSAGE") or str(body)[:300]
+                except Exception:  # noqa: BLE001
+                    why = " ".join(raw.split())[:300]
+                why = why.replace(SYN_TOKEN, "***") if SYN_TOKEN else why
+                if he.code in (401, 403):
+                    raise RuntimeError(f"{he}: {why}" if why else str(he)) from None
+                raise RuntimeError(f"{he}: {why}" if why else str(he)) from None
             code = (j.get("SUMMARY") or {}).get("RESPONSE_CODE")
             if code not in (1, 2):   # 2 = no stations matched
                 raise RuntimeError(f"Synoptic response {code}: {(j.get('SUMMARY') or {}).get('RESPONSE_MESSAGE')}")
             return j
         except Exception as e:  # noqa: BLE001
             msg = str(e).replace(SYN_TOKEN, "***") if SYN_TOKEN else str(e)
-            if attempt == tries - 1:
+            if attempt == tries - 1 or "HTTP Error 401" in msg or "HTTP Error 403" in msg:
                 raise RuntimeError(msg) from None
             print(f"  Synoptic retry {attempt + 1}: {msg}", flush=True)
             time.sleep(5 * (attempt + 1))
@@ -554,16 +571,45 @@ def main(out_dir: str) -> int:
                 sr[obs] = merged
 
     syn_full = c_syn is None or full_s is None or utc_now - full_s > timedelta(days=FULL_REFRESH_DAYS)
-    # Synoptic: always ask for at least 7 days so sites that report rarely (e.g. once a day) stay listed
-    syn_stations, syn_hourly = fetch_synoptic(utc_now, HOURLY_DAYS if syn_full else 7)
+    syn_st_file, syn_last_file = CACHE_DIR / "syn_stations.json", CACHE_DIR / "syn_last_try.txt"
+    try:
+        syn_last = datetime.strptime(syn_last_file.read_text().strip(), "%Y-%m-%dT%H:%M")
+    except Exception:  # noqa: BLE001
+        syn_last = None
+    syn_due = syn_last is None or utc_now - syn_last >= timedelta(hours=SYN_EVERY_H) - timedelta(minutes=10)
+    syn_stations, syn_hourly = [], {}
+    if SYN_TOKEN and syn_due:
+        try:
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            syn_last_file.write_text(utc_now.strftime("%Y-%m-%dT%H:%M"))   # successful or not, wait 2 h
+        except Exception:  # noqa: BLE001
+            pass
+        # Synoptic: always ask for at least 7 days so sites that report rarely (e.g. once a day) stay listed
+        syn_stations, syn_hourly = fetch_synoptic(utc_now, HOURLY_DAYS if syn_full else 7)
+    elif SYN_TOKEN:
+        print(f"Synoptic: last asked {syn_last:%Y-%m-%d %H:%M} UTC; using cached sites until {SYN_EVERY_H:g} h have passed", flush=True)
+    fetched = bool(syn_stations)
+    if fetched:
+        try:
+            syn_st_file.write_text(json.dumps(syn_stations, separators=(",", ":")))
+        except Exception as e:  # noqa: BLE001
+            print(f"Cache: could not save Synoptic station list: {e}", flush=True)
+    elif SYN_TOKEN and c_syn:
+        try:
+            syn_stations = json.loads(syn_st_file.read_text())
+            print(f"Synoptic: showing {len(syn_stations)} cached sites", flush=True)
+        except Exception:  # noqa: BLE001
+            syn_stations = []
     if SYN_TOKEN:
         # Keep building Synoptic history across runs (the token may only return the last few days)
-        all_syn = merge_series({} if syn_full else c_syn, syn_hourly, oldest_h)
-        try:
-            save_cache("syn_hourly", all_syn, utc_now if syn_full else full_s, 1)
-        except Exception as e:  # noqa: BLE001
-            print(f"Cache: could not save Synoptic cache: {e}", flush=True)
-        syn_hourly = {t: all_syn[t] for t in syn_hourly if t in all_syn}
+        all_syn = merge_series({} if (syn_full and fetched) else (c_syn or {}), syn_hourly, oldest_h)
+        if fetched:
+            try:
+                save_cache("syn_hourly", all_syn, utc_now if syn_full else (full_s or utc_now), 1)
+            except Exception as e:  # noqa: BLE001
+                print(f"Cache: could not save Synoptic cache: {e}", flush=True)
+        syn_stations = [st for st in syn_stations if all_syn.get(st["t"])]
+        syn_hourly = {st["t"]: all_syn[st["t"]] for st in syn_stations}
     # Where a Synoptic site is the same site as an NRCS one (within 0.75 km and 150 ft of elevation),
     # use the NRCS data source. Nearby sites at different elevations (e.g. BSU03 Clear Creek, 380 ft
     # above Bogus Basin) are kept.
