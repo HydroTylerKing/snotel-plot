@@ -433,8 +433,8 @@ async function loadStations(){
     const cached=store.get('stations2',null);
     if(cached&&cached.list&&Date.now()-cached.at<7*864e5) list=cached.list;
     else{
-      const raw=JSON.parse(await getText(`${API}/stations?stationTriplets=${encodeURIComponent('*:*:SNTL')}&activeOnly=true`));
-      list=raw.filter(s=>/:SNTL$/.test(s.stationTriplet||'')).map(s=>({t:s.stationTriplet,n:s.name,s:s.stateCode,e:s.elevation}));
+      const raw=JSON.parse(await getText(`${API}/stations?stationTriplets=${encodeURIComponent('*:*:SNTL,*:*:SNTLT')}&activeOnly=true`));
+      list=raw.filter(s=>/:SNTLT?$/.test(s.stationTriplet||'')).map(s=>({t:s.stationTriplet,n:s.name,s:s.stateCode,e:s.elevation}));
       store.set('stations2',{at:Date.now(),list});
     }
   }
