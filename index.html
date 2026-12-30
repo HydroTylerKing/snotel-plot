@@ -118,6 +118,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .lgnd i.ci{border:.8px solid #222;background:#e2e2e2;width:11px;height:11px}
 .lgnd i.sq{border-radius:1px;border:.8px solid #222;background:#e2e2e2;width:11px;height:11px}
 .sqm{background:none;border:0}
+.mlbl{width:auto!important;height:auto!important;white-space:nowrap;font:700 11px/1 system-ui,-apple-system,sans-serif;color:#111;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 4px #fff;pointer-events:none}
 .locbtn{width:34px;height:34px;display:flex;align-items:center;justify-content:center;background:var(--card,#fff);color:var(--ink,#222);border:0;cursor:pointer;padding:0}
 .locbtn.busy svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -307,6 +308,18 @@ function dailyChange(st){
   const day=new Date(Date.parse(st.dd.s+'T12:00:00Z')+i*864e5);
   return {now:v[i], then:j>=0?v[j]:null, ch:j>=0&&v[j]!=null?v[i]-v[j]:null, day, days};
 }
+// Value labels beside each site once zoomed in (change, or red-flag count); only those in view are drawn
+const LABEL_ZOOM=9; let lblData=[], lblLayer=null;
+function drawLabels(){
+  if(!lblLayer){ lblLayer=L.layerGroup().addTo(map); map.on('zoomend moveend',drawLabels); }
+  lblLayer.clearLayers();
+  if(map.getZoom()<LABEL_ZOOM) return;
+  const b=map.getBounds().pad(0.2);
+  for(const d of lblData){
+    if(!b.contains([d.lat,d.lon])) continue;
+    lblLayer.addLayer(L.marker([d.lat,d.lon],{icon:L.divIcon({className:'mlbl',html:esc(d.txt),iconSize:null,iconAnchor:[d.big?-11:-9,6]}),interactive:false,keyboard:false}));
+  }
+}
 function change(st){
   const d=st.d, n=d.length;
   let iEnd=-1; for(let i=n-1;i>=Math.max(0,n-4);i--){if(d[i]!=null){iEnd=i;break}}
@@ -416,7 +429,7 @@ function square(st,fill,big){
 function draw(){
   if(!DATA||!map) return;
   if(layer) layer.remove();
-  layer=L.layerGroup(); markers.clear();
+  layer=L.layerGroup(); markers.clear(); lblData=[];
   const rows=[];
   let shown=0,noData=0;
   for(const st of DATA.stations){
@@ -431,6 +444,7 @@ function draw(){
       if(c) rows.push({st,c});
       if(st.stab){
         const fill=STAB_COL[st.stab.c]||'#ccc', big=st.stab.c==='unstable'||st.stab.c==='very';
+        lblData.push({lat:st.lat,lon:st.lon,txt:String(st.stab.v),big});
         m=isSq(st)?square(st,fill,big):L.circleMarker([st.lat,st.lon],{radius:big?8:6.5,color:'#222',weight:.7,fillColor:fill,fillOpacity:.95});
       }else{
         noData++;
@@ -441,6 +455,7 @@ function draw(){
       m=isSq(st)?square(st,null,false):L.circleMarker([st.lat,st.lon],{radius:4,color:'#8a8f94',weight:1.2,fillOpacity:0,opacity:.8});
     }else{
       const big=Math.abs(c.ch)>=6;
+      lblData.push({lat:st.lat,lon:st.lon,txt:fmtCh(c.ch),big});
       m=isSq(st)?square(st,colorOf(c.ch),big)
         :L.circleMarker([st.lat,st.lon],{radius:big?8:6.5,color:'#222',weight:.7,fillColor:colorOf(c.ch),fillOpacity:.92});
       rows.push({st,c});
@@ -471,7 +486,7 @@ function draw(){
     m.on('click',()=>{ if(selMode){ m.closePopup(); toggleSel(st.t) } });
     m.addTo(layer); markers.set(st.t,m);
   }
-  layer.addTo(map);
+  layer.addTo(map); drawLabels();
   drawHalos(); drawSelBar();
   drawTable();
   drawLegend(); drawStatus();
