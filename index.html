@@ -201,6 +201,7 @@ tbody tr{cursor:pointer}
             <label for="minDepth">Min depth (<span class="fu">in</span>)</label><input id="minDepth" type="number" step="any" min="0" inputmode="decimal" placeholder="any">
             <label for="maxFlags">Max red flags</label><input id="maxFlags" type="number" step="1" min="0" max="9" inputmode="numeric" placeholder="any">
           </div>
+          <label class="chk"><input type="checkbox" class="showSites" checked> Show stations</label>
           <label class="chk" id="synRow" hidden><input type="checkbox" id="showSyn" checked> Show Synoptic sites</label>
           <label class="chk" id="nodRow" hidden><input type="checkbox" id="showNoDepth" checked> Show weather stations with no snow data</label>
           <label class="chk" id="dailyRow" hidden><input type="checkbox" id="showDaily"> Show once-a-day volunteer sites (CoCoRaHS)</label>
@@ -216,11 +217,13 @@ tbody tr{cursor:pointer}
       <div class="tool"><button class="tb" type="button" id="stabMapBtn" aria-pressed="false" aria-label="Map red flags (experimental)" title="Color sites by red flags (experimental)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M3 13.5c3-1.5 6 1 9-.5s6-2 9-.5M3 9c3-1.5 6 1 9-.5s6-2 9-.5"/><path d="M14 4l-2 5 3 2-2 5" stroke-width="1.6"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" data-pop="pSnodas" aria-expanded="false" id="snodasBtn" aria-label="Snow layers: model snow depth and forecast snowfall" title="Snow layers: model snow depth (SNODAS) and forecast snowfall (NWS)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="M12 7v10M7.7 9.5l8.6 5M16.3 9.5l-8.6 5" stroke-width="1.6"/></svg></button>
         <div class="pop" id="pSnodas" hidden>
+          <label class="chk"><input type="checkbox" class="showSites" checked> Show stations</label>
+          <div style="font-weight:600;margin:8px 0 2px">Map layer</div>
           <label class="chk"><input type="radio" name="snodas" value="" checked> Off</label>
-          <div style="font-weight:600;margin:6px 0 2px">Snow model now (NOAA SNODAS)</div>
-          <label class="chk"><input type="radio" name="snodas" value="depth"> Snow depth</label>
-          <label class="chk"><input type="radio" name="snodas" value="change"> 24-hour change</label>
-          <div style="font-weight:600;margin:6px 0 2px">Forecast snowfall (NWS)</div>
+          <div style="font-weight:600;margin:6px 0 2px">Past: snow model analysis (NOAA SNODAS)</div>
+          <label class="chk"><input type="radio" name="snodas" value="depth"> Snow depth now</label>
+          <label class="chk"><input type="radio" name="snodas" value="change"> Change over the past 24 hours</label>
+          <div style="font-weight:600;margin:6px 0 2px">Future: forecast snowfall (NWS)</div>
           <label class="chk"><input type="radio" name="snodas" value="fc_d1"> Next 24 hours</label>
           <label class="chk"><input type="radio" name="snodas" value="fc_d2"> 24–48 hours</label>
           <label class="chk"><input type="radio" name="snodas" value="fc_d3"> 48–72 hours</label>
@@ -312,7 +315,7 @@ function stabLine(st){
 const STAB_ORDER=['new72','water72','big24','rate','gain7','wind','facet','facetload','basalload'];
 const rampCss=()=>`linear-gradient(to right, ${RAMP.map(([x,c])=>`rgb(${c.join(',')}) ${((x+RAMP_MAX)/(2*RAMP_MAX)*100).toFixed(1)}%`).join(', ')})`;
 
-const opt={hours:24,units:'cm',state:'',smooth:true,daily:false,syn:true,nodepth:true,color:'change',minCh:null,minDepth:null,maxFlags:null};   // minCh/minDepth in inches
+const opt={hours:24,units:'cm',state:'',smooth:true,daily:false,syn:true,nodepth:true,sites:true,color:'change',minCh:null,minDepth:null,maxFlags:null};   // minCh/minDepth in inches
 const numFilt=()=>opt.minCh!=null||opt.minDepth!=null||opt.maxFlags!=null;
 // Sites pass the number filters only with the values to test (no reading, or no flags, fails an active filter)
 function passNum(st,c){
@@ -341,7 +344,7 @@ const LABEL_ZOOM=9; let lblData=[], lblLayer=null;
 function drawLabels(){
   if(!lblLayer){ lblLayer=L.layerGroup().addTo(map); map.on('zoomend moveend',drawLabels); }
   lblLayer.clearLayers();
-  if(map.getZoom()<LABEL_ZOOM) return;
+  if(map.getZoom()<LABEL_ZOOM||!opt.sites) return;
   const b=map.getBounds().pad(0.2);
   for(const d of lblData){
     if(!b.contains([d.lat,d.lon])) continue;
@@ -522,11 +525,12 @@ function draw(){
     m.on('click',()=>{ if(selMode){ m.closePopup(); toggleSel(st.t) } });
     m.addTo(layer); markers.set(st.t,m);
   }
-  layer.addTo(map); drawLabels();
+  if(opt.sites) layer.addTo(map); else layer.remove();
+  drawLabels();
   drawHalos(); drawSelBar();
   drawTable();
   drawLegend(); drawStatus();
-  $('filterDot').hidden=!(opt.state||!opt.smooth||opt.daily||!opt.syn||!opt.nodepth||numFilt());
+  $('filterDot').hidden=!(opt.state||!opt.smooth||opt.daily||!opt.syn||!opt.nodepth||!opt.sites||numFilt());
   syncUrl();
 }
 // ---------- table pop-up: sortable, filterable by state ----------
@@ -601,7 +605,7 @@ new ResizeObserver(()=>{headerHeight(); if(map) map.invalidateSize()}).observe(d
 
 function drawStatus(){
   // Small print: the change being mapped, plus only the settings that differ from the defaults
-  const bits=[opt.color==='stab'?'<b>Red flags (experimental)</b>':`<b>${opt.hours}-hr change in snow depth (${opt.units==='cm'?'cm':'in'})</b>`];
+  const bits=[opt.color==='stab'?'<b>Red flags (experimental)</b>':(opt.sites?`<b>Measured change in snow depth, past ${opt.hours} hr (${opt.units==='cm'?'cm':'in'})</b>`:'<b>Stations hidden</b>')];
   if(opt.state) bits.push(esc(opt.state==='US'?'United States':REGION_NAMES[opt.state]||opt.state));
   if(opt.minCh!=null) bits.push(`change ≥ ${fmtCh(opt.minCh)}`);
   if(opt.minDepth!=null) bits.push(`depth ≥ ${fmtD(opt.minDepth)}`);
@@ -623,16 +627,17 @@ function drawLegend(){
     const open=store.get('legendOpen',true), u=opt.units, k=u==='cm'?2.54:1, hasSyn=!!(DATA&&DATA.stations.some(x=>(x.src&&(x.src!=='syn'||opt.syn))||/:(SNTLT|SCAN)$/.test(x.t))), hasOther=opt.nodepth&&!!(DATA&&(DATA.other||[]).length);
     const ticks=[-12,-6,0,6,12].map(v=>{const n=Math.round(v*k);return `<span style="left:${(v+RAMP_MAX)/(2*RAMP_MAX)*100}%">${n>0?'+'+n:n<0?'−'+Math.abs(n):'0'}</span>`}).join('');
     const stabMode=opt.color==='stab';
-    d.innerHTML=`<button type="button" class="lgtoggle" aria-expanded="${open}"><span>${stabMode?'Red flags (experimental)':`${opt.hours}-hr change (${u})`}</span><span class="chev" aria-hidden="true">▾</span></button>
+    d.innerHTML=`<button type="button" class="lgtoggle" aria-expanded="${open}"><span>${!opt.sites?'Map layer':stabMode?'Red flags (experimental)':`Past ${opt.hours}-hr change (${u})`}</span><span class="chev" aria-hidden="true">▾</span></button>
       <div class="lgbody"${open?'':' hidden'}>
-        ${stabMode?['stable','some','unstable','very'].map(k=>`<div class="lgnd"><span class="lgsw" style="background:${STAB_COL[k]}"></span>${STAB_LBL[k]} <span style="color:var(--mute)">· typ. ${STAB_TYP[k]}</span></div>`).join('')
+        ${!opt.sites?'':stabMode?['stable','some','unstable','very'].map(k=>`<div class="lgnd"><span class="lgsw" style="background:${STAB_COL[k]}"></span>${STAB_LBL[k]} <span style="color:var(--mute)">· typ. ${STAB_TYP[k]}</span></div>`).join('')
           +'<div class="lgnd"><i></i>no count</div><div class="lgnote" style="display:block;max-width:190px;white-space:normal">Weather signals only, not an avalanche forecast. <a href="info.html#red-flags">How it works</a></div>'
         :`<div class="ramp" style="background:${rampCss()}"></div>
         <div class="ticks">${ticks}</div>
         <div class="lgnote"><span>loss</span><span>gain</span></div>
+        <div class="lgnote" style="display:block;max-width:190px;white-space:normal">Station sensors, measured (not a forecast).</div>
         <div class="lgnd"><i></i>no recent data</div>`}
-        ${hasSyn?'<div class="lgnd" style="white-space:nowrap"><i class="ci"></i>SNOTEL<i class="sq" style="margin-left:8px"></i>non-SNOTEL</div>':''}
-        ${hasOther?'<div class="lgnd"><span class="tri">'+TRI_SVG+'</span>weather station, no snow data</div>':''}
+        ${hasSyn&&opt.sites?'<div class="lgnd" style="white-space:nowrap"><i class="ci"></i>SNOTEL<i class="sq" style="margin-left:8px"></i>non-SNOTEL</div>':''}
+        ${hasOther&&opt.sites?'<div class="lgnd"><span class="tri">'+TRI_SVG+'</span>weather station, no snow data</div>':''}
         ${snodasLegend()}
         ${avyOn?`<div class="lgnd" style="margin-top:6px;font-weight:600">Avalanche danger</div><div class="avyscale">${AVY_LEVELS.slice(1).map(([lv,n,c])=>`<span title="${lv} ${n}" style="background:${c}"></span>`).join('')}</div><div class="lgnote"><span>Low</span><span>Extreme</span></div><div class="lgnote" style="display:block;max-width:190px;white-space:normal">Zones: avalanche.org forecasts (A3 &amp; USFS NAC). Grey = no rating.</div>`:''}
       </div>`;
@@ -658,6 +663,7 @@ function params(){
   if(opt.daily) p.set('daily','1');
   if(!opt.syn) p.set('syn','0');
   if(!opt.nodepth) p.set('nodepth','0');
+  if(!opt.sites) p.set('sites','0');
   if(map){const c=map.getCenter();p.set('lat',c.lat.toFixed(3));p.set('lon',c.lng.toFixed(3));p.set('z',String(map.getZoom()))}
   return p;
 }
@@ -712,6 +718,7 @@ for(const id of ['minCh','minDepth','maxFlags']) $(id).addEventListener('input',
 });
 $('showDaily').addEventListener('change',()=>{opt.daily=$('showDaily').checked;draw()});
 $('showNoDepth').addEventListener('change',()=>{opt.nodepth=$('showNoDepth').checked;draw()});
+for(const c of document.querySelectorAll('.showSites')) c.addEventListener('change',()=>{opt.sites=c.checked; for(const o of document.querySelectorAll('.showSites')) o.checked=opt.sites; draw()});
 function setColorMode(m){
   opt.color=m==='stab'?'stab':'change'; $('colorSel').value=opt.color;
   $('stabMapBtn').setAttribute('aria-pressed',String(opt.color==='stab'));
@@ -878,13 +885,13 @@ async function setSnodas(mode){
           attribution:'Forecast snowfall: <a href="https://digital.weather.gov/" target="_blank" rel="noopener">NWS NDFD</a>'}).addTo(map);
         const iss=new Date(ndfdMeta.issued), h=snodasMode==='fc_d1'?[0,24]:snodasMode==='fc_d2'?[24,48]:snodasMode==='fc_d3'?[48,72]:[0,72];
         const fmt=d=>d.toLocaleString([],{weekday:'short',hour:'numeric'});
-        $('snodasNote').textContent=`NWS forecast issued ${iss.toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}: snowfall ${fmt(new Date(+iss+h[0]*3600e3))} to ${fmt(new Date(+iss+h[1]*3600e3))}. 2.5 km, continental US only.`;
+        $('snodasNote').textContent=`Future: NWS forecast issued ${iss.toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}: snowfall ${fmt(new Date(+iss+h[0]*3600e3))} to ${fmt(new Date(+iss+h[1]*3600e3))}. 2.5 km, continental US only.`;
       } else {
         if(!snodasMeta){ const r=await fetch('data/snodas/meta.json',{cache:'no-cache'}); if(!r.ok) throw new Error('HTTP '+r.status); snodasMeta=await r.json() }
         if(snodasMode==='change'&&!snodasMeta.change) throw new Error('no change layer today');
         snodasLayer=L.imageOverlay(`data/snodas/${snodasMode}.png?d=${snodasMeta.date}`,snodasMeta.bounds,{pane:'snodas',opacity:.72,interactive:false,
           attribution:'Snow model: <a href="https://nsidc.org/data/g02158" target="_blank" rel="noopener">NOAA NOHRSC SNODAS</a> via NSIDC'}).addTo(map);
-        $('snodasNote').textContent=`Modeled, 1 km, for ${new Date(snodasMeta.date+'T12:00Z').toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'})} (6 am Eastern). Continental US only.`;
+        $('snodasNote').textContent=`Past, not a forecast: modeled, 1 km, for ${new Date(snodasMeta.date+'T12:00Z').toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'})} (6 am Eastern). Continental US only.`;
       }
     }catch(e){
       toast(`The snow model layer isn\u2019t available right now (${e.message}).`,'err',false,6000);
@@ -899,14 +906,14 @@ function snodasLegend(){
   if(snodasMode.startsWith('fc_')&&ndfdMeta){
     const k=opt.units==='cm'?2.54:1, f=v=>Math.round(v*k*10)/10, b=ndfdMeta.bins, c=ndfdMeta.colors;
     const lbl=snodasMode==='fc_d1'?'next 24 hr':snodasMode==='fc_d2'?'24–48 hr':snodasMode==='fc_d3'?'48–72 hr':'next 72 hr';
-    return `<div class="lgnd" style="margin-top:6px;font-weight:600">Forecast snowfall, ${lbl} (${opt.units})</div><div class="avyscale">${c.map((x,i)=>`<span title="${i===0?'0.1–'+f(b[0]):i===c.length-1?'> '+f(b[i-1]):f(b[i-1])+'–'+f(b[i])} ${opt.units}" style="background:rgb(${x.join(',')})"></span>`).join('')}</div><div class="lgnote"><span>${f(0.1)}</span><span>${f(b[b.length-1])}+</span></div>`;
+    return `<div class="lgnd" style="margin-top:6px;font-weight:600">FORECAST snowfall, ${lbl} (${opt.units})</div><div class="avyscale">${c.map((x,i)=>`<span title="${i===0?'0.1–'+f(b[0]):i===c.length-1?'> '+f(b[i-1]):f(b[i-1])+'–'+f(b[i])} ${opt.units}" style="background:rgb(${x.join(',')})"></span>`).join('')}</div><div class="lgnote"><span>${f(0.1)}</span><span>${f(b[b.length-1])}+</span></div>`;
   }
   if(!snodasMode||!snodasMeta) return '';
   const k=opt.units==='cm'?2.54:1, f=v=>Math.round(v*k);
   const ch=snodasMode==='change', bins=ch?snodasMeta.change_bins:snodasMeta.depth_bins, cols=ch?snodasMeta.change_colors:snodasMeta.depth_colors;
   const sw=cols.map((c,i)=>c?`<span title="${i===0?'≤ '+f(bins[0]):i===cols.length-1?'> '+f(bins[i-1]):f(bins[i-1])+'–'+f(bins[i])} ${opt.units}" style="background:rgb(${c.join(',')})"></span>`:'<span style="background:transparent;border:1px dashed #999"></span>').join('');
   const lo=ch?`−${Math.abs(f(bins[0]))}`:f(bins[0]), hi=ch?`+${f(bins[bins.length-1])}`:`${f(bins[bins.length-1])}+`;
-  return `<div class="lgnd" style="margin-top:6px;font-weight:600">SNODAS ${ch?'24-hr change':'snow depth'} (${opt.units})</div><div class="avyscale">${sw}</div><div class="lgnote"><span>${lo}</span><span>${hi}</span></div>`;
+  return `<div class="lgnd" style="margin-top:6px;font-weight:600">SNODAS ${ch?'change, past 24 hr':'snow depth now'} (${opt.units})</div><div class="avyscale">${sw}</div><div class="lgnote"><span>${lo}</span><span>${hi}</span></div><div class="lgnote" style="display:block;max-width:190px;white-space:normal">Model analysis of what already happened, not a forecast.</div>`;
 }
 
 function flyToSite(t){
@@ -950,7 +957,7 @@ opt.smooth=q.get('smooth')!=='0'; $('smooth').checked=opt.smooth;
 opt.daily=q.get('daily')==='1'; $('showDaily').checked=opt.daily;
 opt.color=q.get('color')==='stab'?'stab':'change'; $('colorSel').value=opt.color; $('stabMapBtn').setAttribute('aria-pressed',String(opt.color==='stab'));
 opt.syn=q.get('syn')!=='0'; $('showSyn').checked=opt.syn; $('showDaily').disabled=!opt.syn;
-opt.nodepth=q.get('nodepth')!=='0'; $('showNoDepth').checked=opt.nodepth;
+opt.nodepth=q.get('nodepth')!=='0'; $('showNoDepth').checked=opt.nodepth; opt.sites=q.get('sites')!=='0'; for(const o of document.querySelectorAll('.showSites')) o.checked=opt.sites;
 const view=q.has('lat')&&q.has('lon')&&q.has('z')?{c:[+q.get('lat'),+q.get('lon')],z:+q.get('z')}:null;
 
 map=L.map('map',{zoomControl:true,worldCopyJump:true}).setView(view?view.c:[42.5,-112],view?view.z:4);
