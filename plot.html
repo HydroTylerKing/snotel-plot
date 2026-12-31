@@ -409,6 +409,13 @@ function siteFile(trip){
   }
   return siteFiles.get(trip);
 }
+// A site that reports once a day (GHCN, CoCoRaHS, NOHRSC): its file has daily values but no hourly snow depth
+function dailyOnly(f){
+  if(!f||!f.daily) return false;
+  const n=a=>Array.isArray(a)?a.reduce((k,v)=>k+(v!=null),0):0, h=f.hourly||{};
+  const hn=Math.max(n(h.d),n(h.w),n(h.a)), dn=Math.max(n(f.daily.d),n(f.daily.w),n(f.daily.a));
+  return dn>0&&hn<=dn*2;     // about one hourly value per day: a once-a-day site
+}
 function fromSiteFile(f, hourly, d0, d1){
   const b=f&&(hourly?f.hourly:f.daily); if(!b) return null;
   const t0=parseTime(b.start), step=hourly?3600e3:864e5, lo=parseTime(d0), hi=parseTime(d1)+864e5-1;
@@ -536,7 +543,12 @@ async function liveLoad(){
   const trip=currentSite(), d0=$('d0').value, d1=$('d1').value;
   if(!trip){setMsg('liveMsg','err','Pick a site.');return}
   if(!d0||!d1||d0>d1){setMsg('liveMsg','err','Check the start and end dates.');return}
-  const hourly=state.res==='hourly';
+  let hourly=state.res==='hourly', dailyNote='';
+  if(hourly&&isFile(trip)){
+    // once-a-day sites have nothing hourly to plot: switch to Daily
+    let f0=null; try{ f0=await siteFile(trip) }catch(e){}
+    if(dailyOnly(f0)){ state.res='daily'; setSeg('res','daily'); hourly=false; syncUrl(); dailyNote='This site reports once a day, so the plot is set to Daily. ' }
+  }
   if(hourly&&(new Date(d1)-new Date(d0))/864e5>366){setMsg('liveMsg','err','Hourly data is limited to one year. Choose Daily for longer periods.');return}
   const seq=++loadSeq; setMsg('liveMsg','','Loading…');
   const label=siteName(trip)||trip;
@@ -545,14 +557,14 @@ async function liveLoad(){
   try{ local=fromSiteFile(await siteFile(trip), hourly, d0, d1) }catch(e){}
   if(seq!==loadSeq) return;
   if(local&&local.covered&&local.rows.length){
-    try{ingestRows(local.rows,label,trip,$('liveMsg'))}
+    try{ingestRows(local.rows,label,trip,$('liveMsg'),dailyNote||undefined)}
     catch(e){setMsg('liveMsg','err',e.message)}
     return;
   }
   if(isSyn(trip)){
     const keepS=hourly?'31 days of hourly':'31 days of daily';
     if(local&&local.rows.length){
-      try{ingestRows(local.rows,label,trip,$('liveMsg'),`${netName(trip)} sites keep the last ${keepS} data, so the plot starts ${fmtDay(local.first)}.`)}
+      try{ingestRows(local.rows,label,trip,$('liveMsg'),`${dailyNote}${netName(trip)} sites keep the last ${keepS} data, so the plot starts ${fmtDay(local.first)}.`)}
       catch(e){setMsg('liveMsg','err',e.message)}
     } else setMsg('liveMsg','err', local===null?`No data for this ${netName(trip)} site yet; it is added by the site\u2019s data job.`:`No data for this ${netName(trip)} site in that period. These sites keep the last ${keepS} data.`);
     return;
@@ -624,7 +636,7 @@ function nrcsUrl(trip,d0,d1,hourly){
 // Rows for one site: the site's published file, or NRCS directly when the file doesn't cover the period (or on refresh)
 async function loadSiteRows(trip,d0,d1,hourly,live){
   let f=null, local=null;
-  try{ f=await siteFile(trip); local=fromSiteFile(f,hourly,d0,d1) }catch(e){}
+  try{ f=await siteFile(trip); local=fromSiteFile(f,hourly&&!dailyOnly(f),d0,d1) }catch(e){}   // once-a-day sites: daily values
   let rows=null, partial=false;
   if(!live&&local&&local.covered&&local.rows.length) rows=local.rows;
   else if(!isSyn(trip)){
@@ -1037,7 +1049,7 @@ $('stabBox').addEventListener('toggle',e=>{ if(e.target.id==='stabDet') store.se
 function drawStabBox(xa,xb){
   const box=$('stabBox');
   if(!state.stabOn||state.sample){ box.hidden=true; return }
-  if(state.res!=='hourly'){ box.hidden=false; box.innerHTML='<b>Red flags</b>: switch Settings to Hourly to see it (it needs hourly readings).'+stabCaveat(); return }
+  if(state.res!=='hourly'){ box.hidden=false; box.innerHTML=(dailyOnly(siteFileData.get(state.site))?'<b>Red flags</b>: not available for this site; it reports once a day, and the count needs hourly readings.':'<b>Red flags</b>: switch Settings to Hourly to see it (it needs hourly readings).')+stabCaveat(); return }
   if(state.cmpMode&&state.series){
     const rowsH=state.series.map(g=>{
       const L=g.stab&&g.stab.latest;
