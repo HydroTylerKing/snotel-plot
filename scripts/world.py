@@ -34,9 +34,10 @@ from datetime import datetime, timedelta, timezone
 
 UA = "snotel-plot (https://hydrotylerking.github.io/snotel-plot/)"
 CM_IN = 1 / 2.54
-NETS = ("SLF", "GEO", "BC", "ECCC", "JMA", "AEMET", "GHCN", "DMC")
+NETS = ("SLF", "GEO", "BC", "ECCC", "JMA", "AEMET", "GHCN", "DMC", "CRYO")
 NET_NAMES = {"SLF": "SLF IMIS", "GEO": "GeoSphere Austria", "BC": "BC snow pillow", "ECCC": "ECCC",
-             "JMA": "JMA AMeDAS", "AEMET": "AEMET", "GHCN": "NOAA GHCN", "DMC": "DMC Chile"}
+             "JMA": "JMA AMeDAS", "AEMET": "AEMET", "GHCN": "NOAA GHCN", "DMC": "DMC Chile",
+             "CRYO": "Boise State CryoGARS"}
 SLF_API = os.environ.get("SLF_API", "https://measurement-api.slf.ch/public/api")
 GEO_API = os.environ.get("GEO_API", "https://dataset.api.hub.geosphere.at/v1")
 BC_CSV = os.environ.get("BC_ASWS", "https://www.env.gov.bc.ca/wsd/data_searches/snow/asws/data")
@@ -476,6 +477,63 @@ def fetch_dmc(utc_now):
     return [s for s in stations if s["t"] in keep], {t: _finish(raw[t]) for t in keep}
 
 
+# ---------------------------------------------------------------- Idaho (Boise State CryoGARS)
+# Four Boise State CryoGARS stations, published every 15 minutes as monthly CSVs (MST, raw, not
+# quality controlled). The catalog has no coordinates, so they are listed here (public station
+# listings, Dec 2026).
+CRYO_BASE = os.environ.get("CRYO_BASE", "https://tvanderweide.github.io/cryogars-wx")
+CRYO_SITES = {   # repo id: (name, lat, lon, elevation ft)
+    "BogusWx": ("Clear Creek (Bogus Basin)", 43.7572, -116.0909, 6752),
+    "BrundageWx": ("Lakeview (Brundage)", 44.9991, -116.1334, 7382),
+    "FreemanWx": ("Freeman (Mores Creek Summit)", 43.9409, -115.7019, 7858),
+    "SummitCreekWx": ("Summit Creek (Mores Creek Summit)", 43.9485, -115.6786, 7559),
+}
+
+
+def fetch_cryo(utc_now, full):
+    import csv, io
+    cat = _get(f"{CRYO_BASE}/index.json", timeout=60)
+    tz = float(cat.get("utc_offset_hours", -7))
+    local_now = utc_now + timedelta(hours=tz)
+    months = sorted({(local_now - timedelta(days=d)).strftime("%Y-%m") for d in ((0, 2, 33) if full else (0, 2))})
+    stations, out = [], {}
+    for st in cat.get("stations") or []:
+        sid = st.get("id")
+        if sid not in CRYO_SITES:
+            continue
+        name, lat, lon, eft = CRYO_SITES[sid]
+        trip = f"{sid.upper()}:ID:CRYO"
+        raw = {"SNWD": {}, "TOBS": {}, "WSPD": {}, "WDIR": {}, "WTEQ": {}, "PREC": {}}
+        for mo in months:
+            if mo not in (st.get("months") or {}):
+                continue
+            ver = st["months"][mo]
+            txt = _get(f"{CRYO_BASE}/data/{sid}/{mo}.csv?v={ver}", timeout=90, raw=True).decode("utf-8", "replace")
+            for r in csv.DictReader(io.StringIO(txt)):
+                try:
+                    local = datetime.strptime(r["time"][:16], "%Y-%m-%d %H:%M")
+                except (KeyError, ValueError):
+                    continue
+
+                def val(k, lo, hi):
+                    v = _num(r.get(k))
+                    return v if v is not None and lo <= v <= hi else None   # drops 7999-type fill values
+                d = val("snow_depth_1", -0.2, 8)
+                _hour_pick(raw["SNWD"], local, None if d is None else max(d, 0) / 0.0254)
+                _hour_pick(raw["TOBS"], local, f_from_c(val("air_temp_avg", -50, 45)))
+                _hour_pick(raw["WSPD"], local, mph(val("wind_speed", 0, 80)))
+                _hour_pick(raw["WDIR"], local, val("wind_dir", 0, 360))
+                w = val("swe", 0, 5000)
+                _hour_pick(raw["WTEQ"], local, None if w is None else w / 25.4)
+                pa = val("precip_accum", 0, 20000)
+                _hour_pick(raw["PREC"], local, None if pa is None else pa / 25.4)
+        hv = _finish(raw)
+        if hv:
+            out[trip] = hv
+            stations.append(_station(trip, name, "ID", lat, lon, eft / 3.28084, tz, "cryo"))
+    return stations, out
+
+
 def fetch_all(utc_now, load_cache, save_cache, merge_series, hourly_days, full_refresh_days, cache_dir, only=None):
     """Fetch every network, merge with its cache, and return (stations, hourly). Never raises.
 
@@ -512,6 +570,8 @@ def fetch_all(utc_now, load_cache, save_cache, merge_series, hourly_days, full_r
                 st, hv = fetch_aemet(utc_now)
             elif net == "DMC":
                 st, hv = fetch_dmc(utc_now)
+            elif net == "CRYO":
+                st, hv = fetch_cryo(utc_now, full)
             else:
                 st, hv = fetch_ghcn(utc_now)
             ok = True
