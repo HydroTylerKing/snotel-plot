@@ -540,6 +540,7 @@ def fetch_cryo(utc_now, full):
 NWS_API = os.environ.get("NWS_API", "https://api.weather.gov")
 NWS_STATIONS = {   # station id: (name shown on the map, state, standard UTC offset)
     # (Pilot Peak, LLFI1, now comes with all the other RAWS below)
+    "SW2ID": ("Shaw Twin", "ID", -7.0),   # Payette-area avalanche-network station (MesoWest via NWS); no snow depth here
 }
 
 
