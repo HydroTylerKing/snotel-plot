@@ -827,9 +827,11 @@ def fetch_coco(utc_now, last, cache_dir):
 # NOHRSC's national table of snow depth observations. Kept: stations from mesonets (ids ending _MADIS:
 # ski areas, avalanche centers, others) and other networks with short ids (e.g. Utah ski areas).
 # SNOTEL, CoCoRaHS and the 5-character NWS ids (SNOTEL, COOP, CDEC) are left out: they come from their
-# own sources here. One value a day per station; fetched every 3 hours.
+# own sources here. The table gives each station's latest reading in a 24-hour window, and the window can
+# end now, so asking every hour builds an hourly record (with gaps where a station is late). The first
+# run also reads the past week's daily tables.
 NOHRSC = os.environ.get("NOHRSC_BASE", "https://www.nohrsc.noaa.gov/nsa/reports.html")
-NOHRSC_EVERY_H = float(os.environ.get("NOHRSC_EVERY_H", "3"))
+NOHRSC_EVERY_H = float(os.environ.get("NOHRSC_EVERY_H", "1"))
 _US_POLY = None
 _US_TZ = {**{c: -8.0 for c in "WA OR CA NV".split()}, **{c: -7.0 for c in "MT ID WY UT CO AZ NM".split()},
           **{c: -6.0 for c in "ND SD NE KS OK TX MN IA MO AR LA WI IL MS AL TN".split()}, "AK": -9.0, "HI": -10.0}
@@ -875,9 +877,12 @@ def fetch_nohrsc(utc_now, last, cache_dir):
     pat = re.compile(r'<tr><td class="desc" title="\(([-\d.]+) N, ([-\d.]+) W\)"><a [^>]*station=([^"&]+)">[^<]*</a>'
                      r'</td><td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td><td class="desc">([^<]*)</td>')
     meta, raw = {}, {}
-    for k in range(7 if last is None else 2):
-        day = (utc_now - timedelta(days=k)).date()
-        page = _get(f"{NOHRSC}?region=National&var=snowdepth&dy={day.year}&dm={day.month}&dd={day.day}"
+    # window ending at the next 6-hour mark (so it reaches the latest readings), then past days at 06 UTC
+    nxt = utc_now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=(6 - utc_now.hour % 6) % 6 or 6)
+    ends = [nxt] + [(utc_now - timedelta(days=k)).replace(hour=6, minute=0, second=0, microsecond=0)
+                    for k in range(1, 8 if last is None else 1)]
+    for end in ends:
+        page = _get(f"{NOHRSC}?region=National&var=snowdepth&dy={end.year}&dm={end.month}&dd={end.day}&dh={end.hour}"
                     f"&units=e&sort=value&filter=0", timeout=120, raw=True).decode("utf-8", "replace")
         for lat, lon, sid, when, val, elev, desc in pat.findall(page):
             if not (sid.endswith("_MADIS") or not (re.match(r"^[A-Z]{2,3}-[A-Z]{2}-\d+", sid)
@@ -908,7 +913,7 @@ def fetch_nohrsc(utc_now, last, cache_dir):
             st, tz, name, la, lo, e_ft = meta[trip_key]
             trip = f"{trip_key}:{st}:NOHRSC"
             raw.setdefault(trip, {"SNWD": {}})["SNWD"][(t + timedelta(hours=tz)).replace(minute=0)] = (0, v)
-    stations = [_station(f"{k}:{m[0]}:NOHRSC", m[2], m[0], m[3], m[4], m[5] / 3.28084, m[1], "nohrsc", daily=True)
+    stations = [_station(f"{k}:{m[0]}:NOHRSC", m[2], m[0], m[3], m[4], m[5] / 3.28084, m[1], "nohrsc")
                 for k, m in meta.items() if m and f"{k}:{m[0]}:NOHRSC" in raw]
     return stations, {t: _finish(v) for t, v in raw.items()}
 
