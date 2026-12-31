@@ -95,6 +95,9 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .tb .dot{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:#d6422d}
 .pop{position:absolute;right:46px;top:0;width:min(260px,calc(100vw - 80px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px;box-shadow:0 4px 16px rgba(0,0,0,.22)}
 .pop label{margin-top:2px}
+.fnum{display:grid;grid-template-columns:1fr 76px;gap:6px 8px;align-items:center;margin:8px 0 4px}
+.fnum label{margin:0;font-size:.92em}
+.fnum input{width:100%;box-sizing:border-box;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
 .pop .quick{margin-top:8px}
 .pop .chk{margin-top:8px}
 .btn.sm{min-height:36px;margin-top:8px;width:100%}
@@ -194,6 +197,11 @@ tbody tr{cursor:pointer}
           <label for="stateSel">State</label>
           <select id="stateSel"><option value="">All states</option></select>
           <label class="chk"><input type="checkbox" id="hideZero"> Hide sites with no snow</label>
+          <div class="fnum">
+            <label for="minCh">Min change (<span class="fu">in</span>)</label><input id="minCh" type="number" step="any" inputmode="decimal" placeholder="any">
+            <label for="minDepth">Min depth (<span class="fu">in</span>)</label><input id="minDepth" type="number" step="any" min="0" inputmode="decimal" placeholder="any">
+            <label for="maxFlags">Max red flags</label><input id="maxFlags" type="number" step="1" min="0" max="9" inputmode="numeric" placeholder="any">
+          </div>
           <label class="chk" id="synRow" hidden><input type="checkbox" id="showSyn" checked> Show Synoptic sites</label>
           <label class="chk" id="nodRow" hidden><input type="checkbox" id="showNoDepth" checked> Show sites without snow depth</label>
           <label class="chk" id="dailyRow" hidden><input type="checkbox" id="showDaily"> Show US daily-read sites (COOP)</label>
@@ -292,7 +300,15 @@ function stabLine(st){
 const STAB_ORDER=['new72','water72','big24','rate','gain7','wind','facet','facetload','basalload'];
 const rampCss=()=>`linear-gradient(to right, ${RAMP.map(([x,c])=>`rgb(${c.join(',')}) ${((x+RAMP_MAX)/(2*RAMP_MAX)*100).toFixed(1)}%`).join(', ')})`;
 
-const opt={hours:24,units:'cm',state:'',smooth:true,hideZero:false,daily:false,syn:true,nodepth:true,color:'change'};
+const opt={hours:24,units:'cm',state:'',smooth:true,hideZero:false,daily:false,syn:true,nodepth:true,color:'change',minCh:null,minDepth:null,maxFlags:null};   // minCh/minDepth in inches
+const numFilt=()=>opt.minCh!=null||opt.minDepth!=null||opt.maxFlags!=null;
+// Sites pass the number filters only with the values to test (no reading, or no flags, fails an active filter)
+function passNum(st,c){
+  if(opt.minCh!=null&&!(c&&c.ch>=opt.minCh-1e-9)) return false;
+  if(opt.minDepth!=null&&!(c&&c.now>=opt.minDepth-1e-9)) return false;
+  if(opt.maxFlags!=null&&!(st.stab&&st.stab.v<=opt.maxFlags)) return false;
+  return true;
+}
 let DATA=null, layer=null, map=null, legend=null;
 const markers=new Map();
 
@@ -438,6 +454,7 @@ function draw(){
     if(st.src==='syn'&&!opt.syn) continue;
     const c=change(st);
     if(opt.hideZero&&(!c||(c.now<=0&&c.then<=0))) continue;
+    if(numFilt()&&!passNum(st,c)) continue;
     shown++;
     let m;
     if(opt.color==='stab'){
@@ -471,7 +488,7 @@ function draw(){
     m.on('click',()=>{ if(selMode){ m.closePopup(); toggleSel(st.t) } });
     m.addTo(layer); markers.set(st.t,m);
   }
-  if(opt.nodepth&&!opt.hideZero) for(const st of (DATA.other||[])){
+  if(opt.nodepth&&!opt.hideZero&&!numFilt()) for(const st of (DATA.other||[])){
     if(!inRegion(st,opt.state)) continue;
     if(st.src==='syn'&&!opt.syn) continue;
     // Sites without snow depth: small hollow triangles (SNOTEL and Synoptic alike)
@@ -490,7 +507,7 @@ function draw(){
   drawHalos(); drawSelBar();
   drawTable();
   drawLegend(); drawStatus();
-  $('filterDot').hidden=!(opt.state||opt.hideZero||!opt.smooth||opt.daily||!opt.syn||!opt.nodepth);
+  $('filterDot').hidden=!(opt.state||opt.hideZero||!opt.smooth||opt.daily||!opt.syn||!opt.nodepth||numFilt());
   syncUrl();
 }
 // ---------- table pop-up: sortable, filterable by state ----------
@@ -522,6 +539,7 @@ function drawTable(){
     const c=change(s);
     if(!c){noData++;continue}
     if(opt.hideZero&&c.now<=0&&c.then<=0) continue;
+    if(numFilt()&&!passNum(s,c)) continue;
     rows.push({t:s.t,n:s.n,s:s.s,src:s.src,e:s.e??-1,ch:c.ch,now:c.now,then:c.then,sv:s.stab?s.stab.v:null,sc:s.stab?s.stab.c:null,dist:myLoc?distKm(myLoc,[s.lat,s.lon]):null});
   }
   $('distTh').hidden=!myLoc;
@@ -568,6 +586,9 @@ function drawStatus(){
   const bits=[opt.color==='stab'?'<b>Red flags (experimental)</b>':`<b>${opt.hours}-hr change in snow depth (${opt.units==='cm'?'cm':'in'})</b>`];
   if(opt.state) bits.push(esc(opt.state==='US'?'United States':REGION_NAMES[opt.state]||opt.state));
   if(opt.hideZero) bits.push('snow sites only');
+  if(opt.minCh!=null) bits.push(`change ≥ ${fmtCh(opt.minCh)}`);
+  if(opt.minDepth!=null) bits.push(`depth ≥ ${fmtD(opt.minDepth)}`);
+  if(opt.maxFlags!=null) bits.push(`≤ ${opt.maxFlags} red flag${opt.maxFlags===1?'':'s'}`);
   if(!opt.syn) bits.push('SNOTEL only');
   else if(opt.daily) bits.push('with daily-read sites');
   if(!opt.smooth) bits.push('unsmoothed');
@@ -611,6 +632,9 @@ function params(){
   if(opt.state) p.set('state',opt.state);
   if(!opt.smooth) p.set('smooth','0');
   if(opt.hideZero) p.set('hidezero','1');
+  if(opt.minCh!=null) p.set('minch',String(opt.minCh));
+  if(opt.minDepth!=null) p.set('mindepth',String(opt.minDepth));
+  if(opt.maxFlags!=null) p.set('maxflags',String(opt.maxFlags));
   if(opt.color==='stab') p.set('color','stab');
   if(avyOn) p.set('avy','1');
   if(opt.daily) p.set('daily','1');
@@ -648,10 +672,27 @@ $('hours').addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{if($(
 $('hours').addEventListener('change',()=>{setHours($('hours').value);draw()});
 $('quick').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;setHours(b.dataset.h);draw()});
 function showUnits(){const b=$('unitsBtn');b.ariaLabel=opt.units==='in'?'Units: inches. Switch to centimeters':'Units: centimeters. Switch to inches';b.title=opt.units==='in'?'Units: inches (tap for cm)':'Units: cm (tap for inches)'}
-$('unitsBtn').addEventListener('click',()=>{opt.units=opt.units==='in'?'cm':'in';sharedUnits.set(opt.units);showUnits();draw()});
+$('unitsBtn').addEventListener('click',()=>{opt.units=opt.units==='in'?'cm':'in';sharedUnits.set(opt.units);showUnits();showNumFilt();draw()});
 $('stateSel').addEventListener('change',()=>{opt.state=$('stateSel').value;tState=null;draw();fitState()});
 $('smooth').addEventListener('change',()=>{opt.smooth=$('smooth').checked;draw()});
 $('hideZero').addEventListener('change',()=>{opt.hideZero=$('hideZero').checked;draw()});
+// Number filters: typed in the current units, kept in inches
+const toIn=v=>opt.units==='cm'?v/2.54:v, fromIn=v=>opt.units==='cm'?v*2.54:v;
+function showNumFilt(){
+  document.querySelectorAll('.fu').forEach(e=>e.textContent=opt.units);
+  const f=v=>v==null?'':String(Math.round(fromIn(v)*10)/10);
+  $('minCh').value=f(opt.minCh); $('minDepth').value=f(opt.minDepth); $('maxFlags').value=opt.maxFlags==null?'':String(opt.maxFlags);
+}
+let numT=null;
+for(const id of ['minCh','minDepth','maxFlags']) $(id).addEventListener('input',()=>{
+  clearTimeout(numT);
+  numT=setTimeout(()=>{
+    const r=id=>{const v=$(id).value.trim(); const x=v===''?null:Number(v); return x==null||!isFinite(x)?null:x};
+    const ch=r('minCh'), dp=r('minDepth'), fl=r('maxFlags');
+    opt.minCh=ch==null?null:toIn(ch); opt.minDepth=dp==null?null:Math.max(0,toIn(dp)); opt.maxFlags=fl==null?null:Math.max(0,Math.round(fl));
+    draw();
+  },350);
+});
 $('showDaily').addEventListener('change',()=>{opt.daily=$('showDaily').checked;draw()});
 $('showNoDepth').addEventListener('change',()=>{opt.nodepth=$('showNoDepth').checked;draw()});
 function setColorMode(m){
@@ -836,9 +877,11 @@ const q=sp.toString()?sp:new URLSearchParams(store.get('last',''));
 setHours(q.get('hours')||24);
 { const su=sharedUnits.get(), fromLink=new URLSearchParams(location.search).has('units');
   opt.units=fromLink?(q.get('units')==='in'?'in':'cm'):(su||(q.get('units')==='in'?'in':'cm')); }   // metric unless asked otherwise
-showUnits();
+showUnits(); showNumFilt();
 opt.smooth=q.get('smooth')!=='0'; $('smooth').checked=opt.smooth;
 opt.hideZero=q.get('hidezero')==='1'; $('hideZero').checked=opt.hideZero;
+{const n=k=>{const v=q.get(k); const x=v==null||v===''?null:Number(v); return x!=null&&isFinite(x)?x:null};
+ opt.minCh=n('minch'); opt.minDepth=n('mindepth'); opt.maxFlags=n('maxflags'); if(opt.maxFlags!=null) opt.maxFlags=Math.max(0,Math.round(opt.maxFlags));}
 opt.daily=q.get('daily')==='1'; $('showDaily').checked=opt.daily;
 opt.color=q.get('color')==='stab'?'stab':'change'; $('colorSel').value=opt.color; $('stabMapBtn').setAttribute('aria-pressed',String(opt.color==='stab'));
 opt.syn=q.get('syn')!=='0'; $('showSyn').checked=opt.syn; $('showDaily').disabled=!opt.syn;
