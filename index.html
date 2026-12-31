@@ -196,7 +196,6 @@ tbody tr{cursor:pointer}
           <select id="colorSel"><option value="change">Snow depth change</option><option value="stab">Red flags (experimental)</option></select>
           <label for="stateSel">State</label>
           <select id="stateSel"><option value="">All states</option></select>
-          <label class="chk"><input type="checkbox" id="hideZero"> Hide snow sites reading zero depth</label>
           <div class="fnum">
             <label for="minCh">Min change (<span class="fu">in</span>)</label><input id="minCh" type="number" step="any" inputmode="decimal" placeholder="any">
             <label for="minDepth">Min depth (<span class="fu">in</span>)</label><input id="minDepth" type="number" step="any" min="0" inputmode="decimal" placeholder="any">
@@ -300,7 +299,7 @@ function stabLine(st){
 const STAB_ORDER=['new72','water72','big24','rate','gain7','wind','facet','facetload','basalload'];
 const rampCss=()=>`linear-gradient(to right, ${RAMP.map(([x,c])=>`rgb(${c.join(',')}) ${((x+RAMP_MAX)/(2*RAMP_MAX)*100).toFixed(1)}%`).join(', ')})`;
 
-const opt={hours:24,units:'cm',state:'',smooth:true,hideZero:false,daily:false,syn:true,nodepth:true,color:'change',minCh:null,minDepth:null,maxFlags:null};   // minCh/minDepth in inches
+const opt={hours:24,units:'cm',state:'',smooth:true,daily:false,syn:true,nodepth:true,color:'change',minCh:null,minDepth:null,maxFlags:null};   // minCh/minDepth in inches
 const numFilt=()=>opt.minCh!=null||opt.minDepth!=null||opt.maxFlags!=null;
 // Sites pass the number filters only with the values to test (no reading, or no flags, fails an active filter)
 function passNum(st,c){
@@ -453,7 +452,6 @@ function draw(){
     if(st.daily&&!opt.daily&&!REGION_NAMES[st.s]) continue;   // US once-a-day (COOP) sites are off unless turned on
     if(st.src==='syn'&&!opt.syn) continue;
     const c=change(st);
-    if(opt.hideZero&&(!c||(c.now<=0&&c.then<=0))) continue;
     if(numFilt()&&!passNum(st,c)) continue;
     shown++;
     let m;
@@ -488,7 +486,7 @@ function draw(){
     m.on('click',()=>{ if(selMode){ m.closePopup(); toggleSel(st.t) } });
     m.addTo(layer); markers.set(st.t,m);
   }
-  if(opt.nodepth&&!opt.hideZero&&!numFilt()) for(const st of (DATA.other||[])){
+  if(opt.nodepth&&!numFilt()) for(const st of (DATA.other||[])){
     if(!inRegion(st,opt.state)) continue;
     if(st.src==='syn'&&!opt.syn) continue;
     // Sites without snow depth: small hollow triangles (SNOTEL and Synoptic alike)
@@ -507,7 +505,7 @@ function draw(){
   drawHalos(); drawSelBar();
   drawTable();
   drawLegend(); drawStatus();
-  $('filterDot').hidden=!(opt.state||opt.hideZero||!opt.smooth||opt.daily||!opt.syn||!opt.nodepth||numFilt());
+  $('filterDot').hidden=!(opt.state||!opt.smooth||opt.daily||!opt.syn||!opt.nodepth||numFilt());
   syncUrl();
 }
 // ---------- table pop-up: sortable, filterable by state ----------
@@ -538,7 +536,6 @@ function drawTable(){
     if(s.src==='syn'&&!opt.syn) continue;
     const c=change(s);
     if(!c){noData++;continue}
-    if(opt.hideZero&&c.now<=0&&c.then<=0) continue;
     if(numFilt()&&!passNum(s,c)) continue;
     rows.push({t:s.t,n:s.n,s:s.s,src:s.src,e:s.e??-1,ch:c.ch,now:c.now,then:c.then,sv:s.stab?s.stab.v:null,sc:s.stab?s.stab.c:null,dist:myLoc?distKm(myLoc,[s.lat,s.lon]):null});
   }
@@ -585,7 +582,6 @@ function drawStatus(){
   // Small print: the change being mapped, plus only the settings that differ from the defaults
   const bits=[opt.color==='stab'?'<b>Red flags (experimental)</b>':`<b>${opt.hours}-hr change in snow depth (${opt.units==='cm'?'cm':'in'})</b>`];
   if(opt.state) bits.push(esc(opt.state==='US'?'United States':REGION_NAMES[opt.state]||opt.state));
-  if(opt.hideZero) bits.push('snow sites only');
   if(opt.minCh!=null) bits.push(`change ≥ ${fmtCh(opt.minCh)}`);
   if(opt.minDepth!=null) bits.push(`depth ≥ ${fmtD(opt.minDepth)}`);
   if(opt.maxFlags!=null) bits.push(`≤ ${opt.maxFlags} red flag${opt.maxFlags===1?'':'s'}`);
@@ -603,7 +599,7 @@ function drawLegend(){
   legend=L.control({position:'bottomleft'});
   legend.onAdd=()=>{
     const d=L.DomUtil.create('div','legend'); L.DomEvent.disableClickPropagation(d);
-    const open=store.get('legendOpen',true), u=opt.units, k=u==='cm'?2.54:1, hasSyn=!!(DATA&&DATA.stations.some(x=>(x.src&&(x.src!=='syn'||opt.syn))||/:SNTLT$/.test(x.t))), hasOther=opt.nodepth&&!opt.hideZero&&!!(DATA&&(DATA.other||[]).length);
+    const open=store.get('legendOpen',true), u=opt.units, k=u==='cm'?2.54:1, hasSyn=!!(DATA&&DATA.stations.some(x=>(x.src&&(x.src!=='syn'||opt.syn))||/:SNTLT$/.test(x.t))), hasOther=opt.nodepth&&!!(DATA&&(DATA.other||[]).length);
     const ticks=[-12,-6,0,6,12].map(v=>{const n=Math.round(v*k);return `<span style="left:${(v+RAMP_MAX)/(2*RAMP_MAX)*100}%">${n>0?'+'+n:n<0?'−'+Math.abs(n):'0'}</span>`}).join('');
     const stabMode=opt.color==='stab';
     d.innerHTML=`<button type="button" class="lgtoggle" aria-expanded="${open}"><span>${stabMode?'Red flags (experimental)':`${opt.hours}-hr change (${u})`}</span><span class="chev" aria-hidden="true">▾</span></button>
@@ -631,7 +627,6 @@ function params(){
   const p=new URLSearchParams({hours:String(opt.hours),units:opt.units});
   if(opt.state) p.set('state',opt.state);
   if(!opt.smooth) p.set('smooth','0');
-  if(opt.hideZero) p.set('hidezero','1');
   if(opt.minCh!=null) p.set('minch',String(opt.minCh));
   if(opt.minDepth!=null) p.set('mindepth',String(opt.minDepth));
   if(opt.maxFlags!=null) p.set('maxflags',String(opt.maxFlags));
@@ -675,7 +670,6 @@ function showUnits(){const b=$('unitsBtn');b.ariaLabel=opt.units==='in'?'Units: 
 $('unitsBtn').addEventListener('click',()=>{opt.units=opt.units==='in'?'cm':'in';sharedUnits.set(opt.units);showUnits();showNumFilt();draw()});
 $('stateSel').addEventListener('change',()=>{opt.state=$('stateSel').value;tState=null;draw();fitState()});
 $('smooth').addEventListener('change',()=>{opt.smooth=$('smooth').checked;draw()});
-$('hideZero').addEventListener('change',()=>{opt.hideZero=$('hideZero').checked;draw()});
 // Number filters: typed in the current units, kept in inches
 const toIn=v=>opt.units==='cm'?v/2.54:v, fromIn=v=>opt.units==='cm'?v*2.54:v;
 function showNumFilt(){
@@ -879,7 +873,7 @@ setHours(q.get('hours')||24);
   opt.units=fromLink?(q.get('units')==='in'?'in':'cm'):(su||(q.get('units')==='in'?'in':'cm')); }   // metric unless asked otherwise
 showUnits(); showNumFilt();
 opt.smooth=q.get('smooth')!=='0'; $('smooth').checked=opt.smooth;
-opt.hideZero=q.get('hidezero')==='1'; $('hideZero').checked=opt.hideZero;
+
 {const n=k=>{const v=q.get(k); const x=v==null||v===''?null:Number(v); return x!=null&&isFinite(x)?x:null};
  opt.minCh=n('minch'); opt.minDepth=n('mindepth'); opt.maxFlags=n('maxflags'); if(opt.maxFlags!=null) opt.maxFlags=Math.max(0,Math.round(opt.maxFlags));}
 opt.daily=q.get('daily')==='1'; $('showDaily').checked=opt.daily;
