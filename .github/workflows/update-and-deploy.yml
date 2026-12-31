@@ -68,6 +68,14 @@ jobs:
         run: python scripts/update_snow_depth.py _site/data
         # DATA_CACHE defaults to .cache, which the cache step above restores and saves
 
+      # NOAA SNODAS snow model map layers (new grids once a day; kept in the cache between runs)
+      - name: Build SNODAS snow model layers
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          pip install --quiet numpy pillow
+          python scripts/snodas.py _site/data .cache
+
       # If NRCS is down, keep the map working with the last published data.
       # If NRCS is down, keep the site working with the last published map data and station list.
       # (Per-site files are only rebuilt on success; the plot page then falls back to NRCS or paste.)

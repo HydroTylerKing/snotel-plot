@@ -214,6 +214,14 @@ tbody tr{cursor:pointer}
         <div class="pop" id="sharebox" hidden><label for="shareUrl">Copy this link</label><input id="shareUrl" readonly><button class="btn sm" type="button" id="shareCopy">Copy</button></div>
       </div>
       <div class="tool"><button class="tb" type="button" id="stabMapBtn" aria-pressed="false" aria-label="Map red flags (experimental)" title="Color sites by red flags (experimental)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M3 13.5c3-1.5 6 1 9-.5s6-2 9-.5M3 9c3-1.5 6 1 9-.5s6-2 9-.5"/><path d="M14 4l-2 5 3 2-2 5" stroke-width="1.6"/></svg></button></div>
+      <div class="tool"><button class="tb" type="button" data-pop="pSnodas" aria-expanded="false" id="snodasBtn" aria-label="Snow model layer (NOAA SNODAS)" title="Snow model layer (NOAA SNODAS)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="M12 7v10M7.7 9.5l8.6 5M16.3 9.5l-8.6 5" stroke-width="1.6"/></svg></button>
+        <div class="pop" id="pSnodas" hidden>
+          <div style="font-weight:600;margin-bottom:4px">Snow model (NOAA SNODAS)</div>
+          <label class="chk"><input type="radio" name="snodas" value="" checked> Off</label>
+          <label class="chk"><input type="radio" name="snodas" value="depth"> Snow depth</label>
+          <label class="chk"><input type="radio" name="snodas" value="change"> 24-hour change</label>
+          <div class="lgnote" id="snodasNote" style="display:block;max-width:220px;white-space:normal;margin-top:4px">Modeled, 1 km, once a day, continental US only.</div>
+        </div></div>
       <div class="tool"><button class="tb" type="button" id="avyBtn" aria-pressed="false" aria-label="Avalanche center forecasts" title="Avalanche center forecasts (avalanche.org)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 20L9 8l4 7 2.5-4 6 9z"/><path d="M12 3.5v2.5M12 9.2v.1" stroke-width="2.2"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="selBtn" aria-pressed="false" aria-label="Select sites: tap sites or drag a box" title="Select sites (tap sites or drag a box)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M13 3h2M3 13v2M8 21H5a2 2 0 0 1-2-2v-1M21 8V5a2 2 0 0 0-2-2h-1"/><path d="M12 12l9 3.5-4 1.5-1.5 4z"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="tableBtn" aria-expanded="false" aria-controls="sheet" aria-label="Table of sites" title="Table of sites"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></svg></button></div>
@@ -612,6 +620,7 @@ function drawLegend(){
         <div class="lgnd"><i></i>no recent data</div>`}
         ${hasSyn?'<div class="lgnd" style="white-space:nowrap"><i class="ci"></i>SNOTEL<i class="sq" style="margin-left:8px"></i>non-SNOTEL</div>':''}
         ${hasOther?'<div class="lgnd"><span class="tri">'+TRI_SVG+'</span>weather station, no snow data</div>':''}
+        ${snodasLegend()}
         ${avyOn?`<div class="lgnd" style="margin-top:6px;font-weight:600">Avalanche danger</div><div class="avyscale">${AVY_LEVELS.slice(1).map(([lv,n,c])=>`<span title="${lv} ${n}" style="background:${c}"></span>`).join('')}</div><div class="lgnote"><span>Low</span><span>Extreme</span></div><div class="lgnote" style="display:block;max-width:190px;white-space:normal">Zones: avalanche.org forecasts (A3 &amp; USFS NAC). Grey = no rating.</div>`:''}
       </div>`;
     d.querySelector('.lgtoggle').addEventListener('click',()=>{
@@ -632,6 +641,7 @@ function params(){
   if(opt.maxFlags!=null) p.set('maxflags',String(opt.maxFlags));
   if(opt.color==='stab') p.set('color','stab');
   if(avyOn) p.set('avy','1');
+  if(snodasMode) p.set('snodas',snodasMode);
   if(opt.daily) p.set('daily','1');
   if(!opt.syn) p.set('syn','0');
   if(!opt.nodepth) p.set('nodepth','0');
@@ -838,6 +848,39 @@ async function setAvy(on){
   }finally{ b.classList.remove('busy'); if(DATA) syncUrl() }
 }
 $('avyBtn').addEventListener('click',()=>setAvy(!avyOn));
+// ---------- NOAA SNODAS snow model layer (built once a day by scripts/snodas.py) ----------
+let snodasMode='', snodasMeta=null, snodasLayer=null;
+async function setSnodas(mode){
+  snodasMode=mode||''; store.set('snodas',snodasMode);
+  for(const r of document.querySelectorAll('input[name="snodas"]')) r.checked=r.value===snodasMode;
+  $('snodasBtn').classList.toggle('done',!!snodasMode);
+  if(snodasLayer){ snodasLayer.remove(); snodasLayer=null }
+  if(snodasMode){
+    try{
+      if(!snodasMeta){ const r=await fetch('data/snodas/meta.json',{cache:'no-cache'}); if(!r.ok) throw new Error('HTTP '+r.status); snodasMeta=await r.json() }
+      if(snodasMode==='change'&&!snodasMeta.change) throw new Error('no change layer today');
+      if(!map.getPane('snodas')){ const pn=map.createPane('snodas'); pn.style.zIndex=340; pn.style.pointerEvents='none' }
+      snodasLayer=L.imageOverlay(`data/snodas/${snodasMode}.png?d=${snodasMeta.date}`,snodasMeta.bounds,{pane:'snodas',opacity:.72,interactive:false,
+        attribution:'Snow model: <a href="https://nsidc.org/data/g02158" target="_blank" rel="noopener">NOAA NOHRSC SNODAS</a> via NSIDC'}).addTo(map);
+      $('snodasNote').textContent=`Modeled, 1 km, for ${new Date(snodasMeta.date+'T12:00Z').toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'})} (6 am Eastern). Continental US only.`;
+    }catch(e){
+      toast(`The snow model layer isn\u2019t available right now (${e.message}).`,'err',false,6000);
+      snodasMode=''; for(const r of document.querySelectorAll('input[name="snodas"]')) r.checked=r.value==='';
+      $('snodasBtn').classList.remove('done');
+    }
+  }
+  drawLegend(); if(DATA) syncUrl();
+}
+for(const r of document.querySelectorAll('input[name="snodas"]')) r.addEventListener('change',()=>{ if(r.checked) setSnodas(r.value) });
+function snodasLegend(){
+  if(!snodasMode||!snodasMeta) return '';
+  const k=opt.units==='cm'?2.54:1, f=v=>Math.round(v*k);
+  const ch=snodasMode==='change', bins=ch?snodasMeta.change_bins:snodasMeta.depth_bins, cols=ch?snodasMeta.change_colors:snodasMeta.depth_colors;
+  const sw=cols.map((c,i)=>c?`<span title="${i===0?'≤ '+f(bins[0]):i===cols.length-1?'> '+f(bins[i-1]):f(bins[i-1])+'–'+f(bins[i])} ${opt.units}" style="background:rgb(${c.join(',')})"></span>`:'<span style="background:transparent;border:1px dashed #999"></span>').join('');
+  const lo=ch?`−${Math.abs(f(bins[0]))}`:f(bins[0]), hi=ch?`+${f(bins[bins.length-1])}`:`${f(bins[bins.length-1])}+`;
+  return `<div class="lgnd" style="margin-top:6px;font-weight:600">SNODAS ${ch?'24-hr change':'snow depth'} (${opt.units})</div><div class="avyscale">${sw}</div><div class="lgnote"><span>${lo}</span><span>${hi}</span></div>`;
+}
+
 function flyToSite(t){
   if(!markers.get(t)&&opt.state){opt.state='';$('stateSel').value='';draw()}
   const m=markers.get(t); if(!m) return;
@@ -949,7 +992,8 @@ document.addEventListener('click',e=>{
 });
 window.addEventListener('storage',e=>{if(e.key==='snotel:compare'){drawCmpCtl(); for(const el of document.querySelectorAll('.pc')) fillCmp(el)}});
 window.addEventListener('pageshow',()=>drawCmpCtl());
-{ const q0=new URLSearchParams(location.search); if(q0.get('avy')==='1'||(!q0.has('avy')&&store.get('avy',false))) setAvy(true) }
+{ const q0=new URLSearchParams(location.search); if(q0.get('avy')==='1'||(!q0.has('avy')&&store.get('avy',false))) setAvy(true)
+  const sm=q0.has('snodas')?q0.get('snodas'):store.get('snodas',''); if(sm==='depth'||sm==='change') setSnodas(sm) }
 drawSelBar();
 drawCmpCtl();
 
