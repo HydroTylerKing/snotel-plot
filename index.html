@@ -208,7 +208,7 @@ tbody tr{cursor:pointer}
           <label class="chk"><input type="checkbox" id="smooth" checked> Smooth sensor noise (3-hr median)</label>
         </div>
       </div>
-      <div class="tool"><button class="tb" type="button" data-pop="pSnodas" aria-expanded="false" id="snodasBtn" aria-label="Snow map layer on or off" title="Snow map layer on/off (model snow depth or NWS forecast snowfall)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="M12 7v10M7.7 9.5l8.6 5M16.3 9.5l-8.6 5" stroke-width="1.6"/></svg></button>
+      <div class="tool"><button class="tb" type="button" data-pop="pSnodas" aria-expanded="false" id="snodasBtn" aria-label="Snow layers: model snow depth and forecast snowfall" title="Snow layers: model snow depth (SNODAS) and forecast snowfall (NWS)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="M12 7v10M7.7 9.5l8.6 5M16.3 9.5l-8.6 5" stroke-width="1.6"/></svg></button>
         <div class="pop" id="pSnodas" hidden>
           <label class="chk"><input type="checkbox" class="showSites" checked> Show stations</label>
           <div style="font-weight:600;margin:8px 0 2px">Map layer</div>
@@ -883,7 +883,6 @@ async function setSnodas(mode){
   mode=SNOW_OLD[mode]||mode; snodasMode=mode||''; store.set('snodas',snodasMode); if(snodasMode) store.set('snodasLast',snodasMode);
   for(const r of document.querySelectorAll('input[name="snodas"]')) r.checked=r.value===snodasMode;
   $('snodasBtn').classList.toggle('done',!!snodasMode);
-  $('snodasBtn').setAttribute('aria-pressed',String(!!snodasMode));
   if(snodasLayer){ snodasLayer.remove(); snodasLayer=null }
   if(snodasMode){
     try{
@@ -1014,19 +1013,10 @@ function closePops(except){
   if(except!=='sharebox') $('sharebox').hidden=true;
 }
 for(const b of document.querySelectorAll('.tb[data-pop]')){
-  if(b.id==='snodasBtn') continue;
   b.addEventListener('click',()=>{const open=b.getAttribute('aria-expanded')==='true'; closePops(b.dataset.pop);
     b.setAttribute('aria-expanded',String(!open)); $(b.dataset.pop).hidden=open;
     if(!open){const f=$(b.dataset.pop).querySelector('input,select'); if(f&&matchMedia('(pointer:fine)').matches) f.focus()}});
 }
-// Hexagon: a tap turns the snow layer off, or back on with the last layer used (snow depth the first time)
-// and opens the layer menu so another layer can be picked.
-$('snodasBtn').addEventListener('click',()=>{
-  if(snodasMode){ setSnodas(''); closePops(); return }
-  let last=store.get('snodasLast','depth'); last=SNOW_OLD[last]||last;
-  setSnodas(SNOW_MODES.includes(last)?last:'depth');
-  closePops('pSnodas'); $('snodasBtn').setAttribute('aria-expanded','true'); $('pSnodas').hidden=false;
-});
 document.addEventListener('click',e=>{if(!e.target.closest('.mapctl')) closePops()});
 for(const el of document.querySelectorAll('.pop')) el.addEventListener('click',e=>e.stopPropagation());
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePops(); setSheet(false); setSelMode(false)}});
