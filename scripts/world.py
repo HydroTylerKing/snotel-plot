@@ -27,6 +27,7 @@ import io
 import json
 import math
 import os
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -34,11 +35,11 @@ from datetime import datetime, timedelta, timezone
 
 UA = "snotel-plot (https://hydrotylerking.github.io/snotel-plot/)"
 CM_IN = 1 / 2.54
-NETS = ("SLF", "GEO", "BC", "ECCC", "JMA", "AEMET", "GHCN", "DMC", "CRYO", "NWS", "RAWS")
+NETS = ("SLF", "GEO", "BC", "ECCC", "JMA", "AEMET", "GHCN", "DMC", "CRYO", "NWS", "RAWS", "CDEC")
 NET_NAMES = {"SLF": "SLF IMIS", "GEO": "GeoSphere Austria", "BC": "BC snow pillow", "ECCC": "ECCC",
              "JMA": "JMA AMeDAS", "AEMET": "AEMET", "GHCN": "NOAA GHCN", "DMC": "DMC Chile",
              "CRYO": "Boise State CryoGARS", "NWS": "NWS API",
-             "RAWS": "RAWS (NWS API)"}
+             "RAWS": "RAWS (NWS API)", "CDEC": "California CDEC"}
 SLF_API = os.environ.get("SLF_API", "https://measurement-api.slf.ch/public/api")
 GEO_API = os.environ.get("GEO_API", "https://dataset.api.hub.geosphere.at/v1")
 BC_CSV = os.environ.get("BC_ASWS", "https://www.env.gov.bc.ca/wsd/data_searches/snow/asws/data")
@@ -696,6 +697,73 @@ def fetch_raws(utc_now, since, cache_dir, budget_s=360, workers=8):
     return stations, out
 
 
+# ---------------------------------------------------------------- California (CDEC snow sensors)
+# California Data Exchange Center (DWR): every active station with hourly snow depth (sensor 18).
+# NRCS-operated stations are left out (they come from NRCS as SNOTEL). Times are Pacific Standard.
+CDEC = os.environ.get("CDEC_BASE", "https://cdec.water.ca.gov/dynamicapp")
+CDEC_SENSORS = {18: "SNWD", 3: "WTEQ", 4: "TOBS", 30: "TAVG", 9: "WSPD", 10: "WDIR"}
+
+
+def _cdec_list():
+    import html as _h
+    url = (f"{CDEC}/staSearch?sta=&sensor_chk=on&sensor=18&collect=NONE+SPECIFIED&dur_chk=on&dur=H&active_chk=on"
+           "&active=Y&loc_chk=on&lon1=&lon2=&lat1=&lat2=&elev1=-5&elev2=99000&nearby=&basin=NONE+SPECIFIED"
+           "&hydro=NONE+SPECIFIED&county=NONE+SPECIFIED&agency_num=160&display=sta")
+    page = _get(url, timeout=90, raw=True).decode("utf-8", "replace")
+    out = []
+    for row in re.findall(r"<tr[^>]*>(.*?)</tr>", page, re.S)[1:]:
+        c = [re.sub(r"\s+", " ", _h.unescape(re.sub(r"<[^>]+>", "", x))).strip()
+             for x in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row, re.S)]
+        if len(c) < 8 or not c[0]:
+            continue
+        try:
+            lon, lat, eft = float(c[4]), float(c[5]), float(c[6].replace(",", ""))
+        except ValueError:
+            continue
+        if "Natural Resources Conservation" in c[7] or eft < 2500:
+            continue
+        out.append({"id": c[0], "n": c[1].title(), "lat": lat, "lon": lon, "e": eft, "op": c[7]})
+    return out
+
+
+def fetch_cdec(utc_now, since):
+    lst = _cdec_list()
+    tz = -8.0
+    start = (max(since, utc_now - timedelta(days=31)) + timedelta(hours=tz)).strftime("%Y-%m-%d")
+    end = (utc_now + timedelta(hours=tz + 24)).strftime("%Y-%m-%d")
+    raws = {r["id"]: {c: {} for c in set(CDEC_SENSORS.values())} for r in lst}
+    for i in range(0, len(lst), 15):
+        ids = ",".join(r["id"] for r in lst[i:i + 15])
+        d = _get(f"{CDEC}/req/JSONDataServlet?Stations={ids}&SensorNums={','.join(map(str, CDEC_SENSORS))}"
+                 f"&dur_code=H&Start={start}&End={end}", timeout=120)
+        for r in d or []:
+            v = r.get("value")
+            code = CDEC_SENSORS.get(r.get("SENSOR_NUM"))
+            if code is None or v is None or v <= -9998 or r.get("stationId") not in raws:
+                continue
+            try:
+                local = datetime.strptime(r["date"], "%Y-%m-%d %H:%M")
+            except (KeyError, ValueError):
+                continue
+            if code == "SNWD" and not (-2 <= v <= 400):
+                continue
+            if code in ("TOBS", "TAVG") and not (-50 <= v <= 120):
+                continue
+            _hour_pick(raws[r["stationId"]][code], local, float(v))
+    stations, out = [], {}
+    for r in lst:
+        raw = raws[r["id"]]
+        if not raw["TOBS"]:
+            raw["TOBS"] = raw["TAVG"]
+        raw.pop("TAVG", None)
+        hv = _finish(raw)
+        if hv.get("SNWD"):
+            trip = f"{r['id']}:CA:CDEC"
+            out[trip] = hv
+            stations.append(_station(trip, r["n"], "CA", r["lat"], r["lon"], r["e"] / 3.28084, tz, "cdec"))
+    return stations, out
+
+
 def fetch_all(utc_now, load_cache, save_cache, merge_series, hourly_days, full_refresh_days, cache_dir, only=None):
     """Fetch every network, merge with its cache, and return (stations, hourly). Never raises.
 
@@ -738,6 +806,8 @@ def fetch_all(utc_now, load_cache, save_cache, merge_series, hourly_days, full_r
                 st, hv = fetch_nws(utc_now, full)
             elif net == "RAWS":
                 st, hv = fetch_raws(utc_now, since, cache_dir)
+            elif net == "CDEC":
+                st, hv = fetch_cdec(utc_now, since)
             else:
                 st, hv = fetch_ghcn(utc_now)
             ok = True
