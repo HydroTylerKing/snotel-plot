@@ -436,9 +436,11 @@ function showSources(trips,colors){
 }
 function dailyOnly(f){
   if(!f||!f.daily) return false;
-  const n=a=>Array.isArray(a)?a.reduce((k,v)=>k+(v!=null),0):0, h=f.hourly||{};
-  const hn=Math.max(n(h.d),n(h.w),n(h.a)), dn=Math.max(n(f.daily.d),n(f.daily.w),n(f.daily.a));
-  return dn>0&&hn<=dn*2;     // about one hourly value per day: a once-a-day site
+  const h=f.hourly||{}, arrs=[h.d,h.w,h.a].filter(Array.isArray);
+  let vals=0; const days=new Set();
+  for(const a of arrs) a.forEach((v,i)=>{ if(v!=null){ vals++; days.add(Math.floor(i/24)) } });
+  if(!vals) return true;                       // nothing hourly at all
+  return vals/arrs.length/days.size < 3;       // fewer than ~3 readings per reporting day: once a day
 }
 function fromSiteFile(f, hourly, d0, d1){
   const b=f&&(hourly?f.hourly:f.daily); if(!b) return null;
