@@ -34,10 +34,10 @@ from datetime import datetime, timedelta, timezone
 
 UA = "snotel-plot (https://hydrotylerking.github.io/snotel-plot/)"
 CM_IN = 1 / 2.54
-NETS = ("SLF", "GEO", "BC", "ECCC", "JMA", "AEMET", "GHCN", "DMC", "CRYO")
+NETS = ("SLF", "GEO", "BC", "ECCC", "JMA", "AEMET", "GHCN", "DMC", "CRYO", "NWS")
 NET_NAMES = {"SLF": "SLF IMIS", "GEO": "GeoSphere Austria", "BC": "BC snow pillow", "ECCC": "ECCC",
              "JMA": "JMA AMeDAS", "AEMET": "AEMET", "GHCN": "NOAA GHCN", "DMC": "DMC Chile",
-             "CRYO": "Boise State CryoGARS"}
+             "CRYO": "Boise State CryoGARS", "NWS": "NWS API"}
 SLF_API = os.environ.get("SLF_API", "https://measurement-api.slf.ch/public/api")
 GEO_API = os.environ.get("GEO_API", "https://dataset.api.hub.geosphere.at/v1")
 BC_CSV = os.environ.get("BC_ASWS", "https://www.env.gov.bc.ca/wsd/data_searches/snow/asws/data")
@@ -534,6 +534,44 @@ def fetch_cryo(utc_now, full):
     return stations, out
 
 
+# ---------------------------------------------------------------- Individual stations from the NWS API
+# Hand-picked stations the NWS API serves (api.weather.gov, free, no key). Add more by ID.
+NWS_API = os.environ.get("NWS_API", "https://api.weather.gov")
+NWS_STATIONS = {   # station id: (name shown on the map, state, standard UTC offset)
+    "LLFI1": ("Pilot Peak (RAWS)", "ID", -7.0),
+}
+
+
+def fetch_nws(utc_now, full):
+    since = (utc_now - timedelta(days=7 if full else 2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    hdr = {"Accept": "application/geo+json"}
+    stations, out = [], {}
+    for sid, (name, state, tz) in NWS_STATIONS.items():
+        meta = _get(f"{NWS_API}/stations/{sid}", timeout=60, headers=hdr)
+        lon, lat = (meta.get("geometry") or {}).get("coordinates", [None, None])[:2]
+        elev = ((meta.get("properties") or {}).get("elevation") or {}).get("value")
+        obs = _get(f"{NWS_API}/stations/{sid}/observations?start={since}", timeout=90, headers=hdr)
+        raw = {"TOBS": {}, "WSPD": {}, "WDIR": {}}
+        for f in obs.get("features") or []:
+            p = f.get("properties") or {}
+            try:
+                t = datetime.strptime(p["timestamp"][:19], "%Y-%m-%dT%H:%M:%S")   # UTC
+            except (KeyError, TypeError, ValueError):
+                continue
+            local = t + timedelta(hours=tz)
+            v = lambda k: (p.get(k) or {}).get("value")
+            _hour_pick(raw["TOBS"], local, f_from_c(v("temperature")))
+            ws = v("windSpeed")                       # km/h
+            _hour_pick(raw["WSPD"], local, None if ws is None else ws / 1.609344)
+            _hour_pick(raw["WDIR"], local, v("windDirection"))
+        hv = _finish(raw)
+        if hv and lat is not None:
+            trip = f"{sid}:{state}:NWS"
+            out[trip] = hv
+            stations.append(_station(trip, name, state, lat, lon, elev, tz, "nws"))
+    return stations, out
+
+
 def fetch_all(utc_now, load_cache, save_cache, merge_series, hourly_days, full_refresh_days, cache_dir, only=None):
     """Fetch every network, merge with its cache, and return (stations, hourly). Never raises.
 
@@ -572,6 +610,8 @@ def fetch_all(utc_now, load_cache, save_cache, merge_series, hourly_days, full_r
                 st, hv = fetch_dmc(utc_now)
             elif net == "CRYO":
                 st, hv = fetch_cryo(utc_now, full)
+            elif net == "NWS":
+                st, hv = fetch_nws(utc_now, full)
             else:
                 st, hv = fetch_ghcn(utc_now)
             ok = True
