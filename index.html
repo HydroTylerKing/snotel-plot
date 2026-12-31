@@ -214,13 +214,18 @@ tbody tr{cursor:pointer}
         <div class="pop" id="sharebox" hidden><label for="shareUrl">Copy this link</label><input id="shareUrl" readonly><button class="btn sm" type="button" id="shareCopy">Copy</button></div>
       </div>
       <div class="tool"><button class="tb" type="button" id="stabMapBtn" aria-pressed="false" aria-label="Map red flags (experimental)" title="Color sites by red flags (experimental)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M3 13.5c3-1.5 6 1 9-.5s6-2 9-.5M3 9c3-1.5 6 1 9-.5s6-2 9-.5"/><path d="M14 4l-2 5 3 2-2 5" stroke-width="1.6"/></svg></button></div>
-      <div class="tool"><button class="tb" type="button" data-pop="pSnodas" aria-expanded="false" id="snodasBtn" aria-label="Snow model layer (NOAA SNODAS)" title="Snow model layer (NOAA SNODAS)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="M12 7v10M7.7 9.5l8.6 5M16.3 9.5l-8.6 5" stroke-width="1.6"/></svg></button>
+      <div class="tool"><button class="tb" type="button" data-pop="pSnodas" aria-expanded="false" id="snodasBtn" aria-label="Snow layers: model snow depth and forecast snowfall" title="Snow layers: model snow depth (SNODAS) and forecast snowfall (NWS)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="M12 7v10M7.7 9.5l8.6 5M16.3 9.5l-8.6 5" stroke-width="1.6"/></svg></button>
         <div class="pop" id="pSnodas" hidden>
-          <div style="font-weight:600;margin-bottom:4px">Snow model (NOAA SNODAS)</div>
           <label class="chk"><input type="radio" name="snodas" value="" checked> Off</label>
+          <div style="font-weight:600;margin:6px 0 2px">Snow model now (NOAA SNODAS)</div>
           <label class="chk"><input type="radio" name="snodas" value="depth"> Snow depth</label>
           <label class="chk"><input type="radio" name="snodas" value="change"> 24-hour change</label>
-          <div class="lgnote" id="snodasNote" style="display:block;max-width:220px;white-space:normal;margin-top:4px">Modeled, 1 km, once a day, continental US only.</div>
+          <div style="font-weight:600;margin:6px 0 2px">Forecast snowfall (NWS)</div>
+          <label class="chk"><input type="radio" name="snodas" value="fc_d1"> Next 24 hours</label>
+          <label class="chk"><input type="radio" name="snodas" value="fc_d2"> 24–48 hours</label>
+          <label class="chk"><input type="radio" name="snodas" value="fc_d3"> 48–72 hours</label>
+          <label class="chk"><input type="radio" name="snodas" value="fc_72"> Next 72 hours total</label>
+          <div class="lgnote" id="snodasNote" style="display:block;max-width:220px;white-space:normal;margin-top:4px">Continental US only.</div>
         </div></div>
       <div class="tool"><button class="tb" type="button" id="avyBtn" aria-pressed="false" aria-label="Avalanche center forecasts" title="Avalanche center forecasts (avalanche.org)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 20L9 8l4 7 2.5-4 6 9z"/><path d="M12 3.5v2.5M12 9.2v.1" stroke-width="2.2"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="selBtn" aria-pressed="false" aria-label="Select sites: tap sites or drag a box" title="Select sites (tap sites or drag a box)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M13 3h2M3 13v2M8 21H5a2 2 0 0 1-2-2v-1M21 8V5a2 2 0 0 0-2-2h-1"/><path d="M12 12l9 3.5-4 1.5-1.5 4z"/></svg></button></div>
@@ -342,6 +347,14 @@ function drawLabels(){
     if(!b.contains([d.lat,d.lon])) continue;
     lblLayer.addLayer(L.marker([d.lat,d.lon],{icon:L.divIcon({className:'mlbl',html:esc(d.txt),iconSize:null,iconAnchor:[d.big?-11:-9,6]}),interactive:false,keyboard:false}));
   }
+}
+// Forecast snowfall for each snow site (Open-Meteo model, built by scripts/forecast.py)
+let FCSUM=null;
+fetch('data/forecast_sum.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{ if(j){ FCSUM=j; if(DATA) draw() } }).catch(()=>{});
+function fcLine(st){
+  const f=FCSUM&&FCSUM[st.t]; if(!f) return '';
+  const k=opt.units==='cm'?0.1:1/25.4, u=opt.units, v=x=>{const y=x*k; return y<0.05?'0':y<10?y.toFixed(1):Math.round(y)};
+  return `<br><span title="Model forecast (Open-Meteo), not an NWS forecast">Forecast snow: <b>${v(f[0])}</b> ${u} next 24 h · ${v(f[2])} next 3 days · ${v(f[3])} 7 days</span>`;
 }
 function change(st){
   const d=st.d, n=d.length;
@@ -489,7 +502,7 @@ function draw(){
       :(st.dd&&dailyChange(st))?(()=>{const dc=dailyChange(st);return `Latest depth: <b>${fmtD(dc.now)}</b> on ${esc(dc.day.toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'}))}<br><span style="color:#5b6670">Once-a-day report${st.src==='ghcn'?'; NOAA receives these several days late':''}. No ${dc.days}-day change available.</span>`})()
       :`<span style="color:#5b6670">No recent reading for this window.</span>`;
     const idLabel=idLabelOf(st);
-    m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${idLabel}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br>${body}${stabLine(st)}<br><a href="${esc(plotLink(st))}">Plot this site →</a><div class="pc" data-t="${esc(st.t)}"></div>`);
+    m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${idLabel}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br>${body}${stabLine(st)}${fcLine(st)}<br><a href="${esc(plotLink(st))}">Plot this site →</a><div class="pc" data-t="${esc(st.t)}"></div>`);
     m.bindTooltip(opt.color==='stab'?`${st.n}${st.stab?': '+st.stab.v+' red flag'+(st.stab.v===1?'':'s'):''}`:`${st.n}${c?': '+fmtCh(c.ch):''}`,{direction:'top',offset:[0,-6]});
     m.on('click',()=>{ if(selMode){ m.closePopup(); toggleSel(st.t) } });
     m.addTo(layer); markers.set(st.t,m);
@@ -849,7 +862,8 @@ async function setAvy(on){
 }
 $('avyBtn').addEventListener('click',()=>setAvy(!avyOn));
 // ---------- NOAA SNODAS snow model layer (built once a day by scripts/snodas.py) ----------
-let snodasMode='', snodasMeta=null, snodasLayer=null;
+let snodasMode='', snodasMeta=null, ndfdMeta=null, snodasLayer=null;
+const SNOW_MODES=['depth','change','fc_d1','fc_d2','fc_d3','fc_72'];
 async function setSnodas(mode){
   snodasMode=mode||''; store.set('snodas',snodasMode);
   for(const r of document.querySelectorAll('input[name="snodas"]')) r.checked=r.value===snodasMode;
@@ -857,12 +871,21 @@ async function setSnodas(mode){
   if(snodasLayer){ snodasLayer.remove(); snodasLayer=null }
   if(snodasMode){
     try{
-      if(!snodasMeta){ const r=await fetch('data/snodas/meta.json',{cache:'no-cache'}); if(!r.ok) throw new Error('HTTP '+r.status); snodasMeta=await r.json() }
-      if(snodasMode==='change'&&!snodasMeta.change) throw new Error('no change layer today');
       if(!map.getPane('snodas')){ const pn=map.createPane('snodas'); pn.style.zIndex=340; pn.style.pointerEvents='none' }
-      snodasLayer=L.imageOverlay(`data/snodas/${snodasMode}.png?d=${snodasMeta.date}`,snodasMeta.bounds,{pane:'snodas',opacity:.72,interactive:false,
-        attribution:'Snow model: <a href="https://nsidc.org/data/g02158" target="_blank" rel="noopener">NOAA NOHRSC SNODAS</a> via NSIDC'}).addTo(map);
-      $('snodasNote').textContent=`Modeled, 1 km, for ${new Date(snodasMeta.date+'T12:00Z').toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'})} (6 am Eastern). Continental US only.`;
+      if(snodasMode.startsWith('fc_')){
+        if(!ndfdMeta){ const r=await fetch('data/ndfd/meta.json',{cache:'no-cache'}); if(!r.ok) throw new Error('HTTP '+r.status); ndfdMeta=await r.json() }
+        snodasLayer=L.imageOverlay(`data/ndfd/snow_${snodasMode.slice(3)}.png?i=${encodeURIComponent(ndfdMeta.issued)}`,ndfdMeta.bounds,{pane:'snodas',opacity:.75,interactive:false,
+          attribution:'Forecast snowfall: <a href="https://digital.weather.gov/" target="_blank" rel="noopener">NWS NDFD</a>'}).addTo(map);
+        const iss=new Date(ndfdMeta.issued), h=snodasMode==='fc_d1'?[0,24]:snodasMode==='fc_d2'?[24,48]:snodasMode==='fc_d3'?[48,72]:[0,72];
+        const fmt=d=>d.toLocaleString([],{weekday:'short',hour:'numeric'});
+        $('snodasNote').textContent=`NWS forecast issued ${iss.toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}: snowfall ${fmt(new Date(+iss+h[0]*3600e3))} to ${fmt(new Date(+iss+h[1]*3600e3))}. 2.5 km, continental US only.`;
+      } else {
+        if(!snodasMeta){ const r=await fetch('data/snodas/meta.json',{cache:'no-cache'}); if(!r.ok) throw new Error('HTTP '+r.status); snodasMeta=await r.json() }
+        if(snodasMode==='change'&&!snodasMeta.change) throw new Error('no change layer today');
+        snodasLayer=L.imageOverlay(`data/snodas/${snodasMode}.png?d=${snodasMeta.date}`,snodasMeta.bounds,{pane:'snodas',opacity:.72,interactive:false,
+          attribution:'Snow model: <a href="https://nsidc.org/data/g02158" target="_blank" rel="noopener">NOAA NOHRSC SNODAS</a> via NSIDC'}).addTo(map);
+        $('snodasNote').textContent=`Modeled, 1 km, for ${new Date(snodasMeta.date+'T12:00Z').toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'})} (6 am Eastern). Continental US only.`;
+      }
     }catch(e){
       toast(`The snow model layer isn\u2019t available right now (${e.message}).`,'err',false,6000);
       snodasMode=''; for(const r of document.querySelectorAll('input[name="snodas"]')) r.checked=r.value==='';
@@ -873,6 +896,11 @@ async function setSnodas(mode){
 }
 for(const r of document.querySelectorAll('input[name="snodas"]')) r.addEventListener('change',()=>{ if(r.checked) setSnodas(r.value) });
 function snodasLegend(){
+  if(snodasMode.startsWith('fc_')&&ndfdMeta){
+    const k=opt.units==='cm'?2.54:1, f=v=>Math.round(v*k*10)/10, b=ndfdMeta.bins, c=ndfdMeta.colors;
+    const lbl=snodasMode==='fc_d1'?'next 24 hr':snodasMode==='fc_d2'?'24–48 hr':snodasMode==='fc_d3'?'48–72 hr':'next 72 hr';
+    return `<div class="lgnd" style="margin-top:6px;font-weight:600">Forecast snowfall, ${lbl} (${opt.units})</div><div class="avyscale">${c.map((x,i)=>`<span title="${i===0?'0.1–'+f(b[0]):i===c.length-1?'> '+f(b[i-1]):f(b[i-1])+'–'+f(b[i])} ${opt.units}" style="background:rgb(${x.join(',')})"></span>`).join('')}</div><div class="lgnote"><span>${f(0.1)}</span><span>${f(b[b.length-1])}+</span></div>`;
+  }
   if(!snodasMode||!snodasMeta) return '';
   const k=opt.units==='cm'?2.54:1, f=v=>Math.round(v*k);
   const ch=snodasMode==='change', bins=ch?snodasMeta.change_bins:snodasMeta.depth_bins, cols=ch?snodasMeta.change_colors:snodasMeta.depth_colors;
@@ -993,7 +1021,7 @@ document.addEventListener('click',e=>{
 window.addEventListener('storage',e=>{if(e.key==='snotel:compare'){drawCmpCtl(); for(const el of document.querySelectorAll('.pc')) fillCmp(el)}});
 window.addEventListener('pageshow',()=>drawCmpCtl());
 { const q0=new URLSearchParams(location.search); if(q0.get('avy')==='1'||(!q0.has('avy')&&store.get('avy',false))) setAvy(true)
-  const sm=q0.has('snodas')?q0.get('snodas'):store.get('snodas',''); if(sm==='depth'||sm==='change') setSnodas(sm) }
+  const sm=q0.has('snodas')?q0.get('snodas'):store.get('snodas',''); if(SNOW_MODES.includes(sm)) setSnodas(sm) }
 drawSelBar();
 drawCmpCtl();
 

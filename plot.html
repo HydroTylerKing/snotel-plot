@@ -68,6 +68,14 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .share input{font-size:13px;min-height:40px}
 .chart{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 6px 4px;margin-bottom:14px}
 .ctitle{padding:0 8px;font-weight:600;font-size:16px;line-height:1.3}
+.fcbox{margin:8px 8px 4px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;font-size:13px}
+.fcbox .fct{font-weight:600;margin-bottom:6px}
+.fcbars{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;align-items:end;height:92px}
+.fcbars div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11.5px}
+.fcbars i{display:block;width:70%;background:#4a7fd0;border-radius:3px 3px 0 0;min-height:1px}
+.fcbars b{font-weight:600;font-size:11.5px;margin-bottom:2px}
+.fcbars span{color:var(--mute);margin-top:3px}
+.fcbox .fcn{color:var(--mute);font-size:12px;margin-top:6px}
 .csrc{flex:1 1 100%;order:3;padding:2px 8px 0;font-size:12.5px;line-height:1.4;color:var(--mute)}
 .csrc a{color:inherit}
 .csrc .sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:baseline}
@@ -184,6 +192,7 @@ details.sub>summary{font-weight:600;cursor:pointer;min-height:28px;font-size:14p
     <div class="read" id="read" aria-live="polite"></div>
     <div class="fig" id="fig"><svg id="svg" aria-hidden="true"></svg><img id="figImg" alt="Stacked time series of snow depth, SWE, snow density and air temperature" draggable="true"></div>
     <div class="qanote" id="qaNote" hidden></div>
+    <div class="fcbox" id="fcBox" hidden></div>
     <div class="stabbox" id="stabBox" hidden aria-live="polite"></div>
     <div class="sample" id="sampleNote">Showing sample data until a site loads.</div>
   </div>
@@ -413,6 +422,22 @@ function siteFile(trip){
   return siteFiles.get(trip);
 }
 // A site that reports once a day (GHCN, CoCoRaHS, NOHRSC): its file has daily values but no hourly snow depth
+// 7-day forecast snowfall for the site (Open-Meteo model; scripts/forecast.py)
+let FC=null, fcLoading=null;
+function showForecast(trip){
+  const box=$('fcBox'); if(!box) return;
+  if(!trip){ box.hidden=true; return }
+  if(!FC){ if(!fcLoading) fcLoading=fetch('data/forecast.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{sites:{}}).catch(()=>({sites:{}})).then(j=>{FC=j; if(state.site===trip) showForecast(trip)}); box.hidden=true; return }
+  const f=FC.sites&&FC.sites[trip]; if(!f){ box.hidden=true; return }
+  const st=stations.get(trip)||{}, tz=st.tz!=null?st.tz:-7, met=state.units==='met';
+  const t0=Date.parse(f.s), days=new Map();
+  f.sf.forEach((v,i)=>{ const loc=new Date(t0+i*f.h*3600e3+tz*3600e3), key=loc.toISOString().slice(0,10); days.set(key,(days.get(key)||0)+v) });
+  const list=[...days.entries()].slice(0,7), mx=Math.max(1,...list.map(x=>x[1]));
+  const val=mm=>{const y=met?mm/10:mm/25.4; return y<0.05?'0':y<10?y.toFixed(1):String(Math.round(y))};
+  const tot=list.reduce((a,x)=>a+x[1],0);
+  box.innerHTML=`<div class="fct">Forecast snowfall, next 7 days: ${val(tot)} ${met?'cm':'in'}</div><div class="fcbars">${list.map(([d,v])=>`<div><b>${val(v)}</b><i style="height:${Math.round(v/mx*62)}px"></i><span>${new Date(d+'T12:00Z').toLocaleDateString([],{weekday:'short',timeZone:'UTC'})}</span></div>`).join('')}</div><div class="fcn">Model forecast (<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>, best-match blend of weather models) at the site's location and elevation, by local day; not an NWS forecast. Mountain snowfall forecasts are uncertain.</div>`;
+  box.hidden=false;
+}
 // Who supplied a site's data: [name, link] (NRCS sites link to their station page)
 function sourceOf(trip){
   if(!trip) return null;
@@ -1229,6 +1254,7 @@ function render(){
   const site=state.sample?'Sample site':(state.name||state.site||'SNOTEL site');
   $('ctitle').textContent=`${site}${state.site&&state.name&&!state.sample?` (${state.site})`:''}`;
   showSources(state.sample?[]:[state.site]);
+  showForecast(state.sample?null:state.site);
   $('sampleNote').hidden=!state.sample;
   if(!rows.length||!keys.length){$('stabBox').hidden=true;$('cmeta').textContent='';svg.setAttribute('viewBox',`0 0 ${W} 60`);svg.style.height='60px';svg.innerHTML=`<text x="${W/2}" y="34" text-anchor="middle" fill="currentColor" font-size="14">${keys.length?'No data':'Choose at least one panel'}</text>`;geo=null;return}
 
@@ -1319,6 +1345,7 @@ function renderCmp(){
   const label={SNWD:`Depth [${lu}]`,WTEQ:`SWE [${su}]`,DEN:'Density [%]',TEMP:`Air Temp [${tu}]`,WIND:`Wind [${wu}]`,PREC:`Precip accum [${lu}]`,STAB:'Red flags'};
   $('ctitle').textContent=`Comparing ${S.length} site${S.length===1?'':'s'}`;
   showSources(S.map(g=>g.t),S.map(g=>g.color));
+  showForecast(null);
   $('sampleNote').hidden=true; showQa({},[]);
   const withData=S.filter(x=>x.d.length);
   if(!withData.length||!keys.length){$('stabBox').hidden=true;$('cmeta').textContent='';$('read').textContent='';svg.setAttribute('viewBox',`0 0 ${W} 60`);svg.style.height='60px';svg.innerHTML=`<text x="${W/2}" y="34" text-anchor="middle" fill="currentColor" font-size="14">${keys.length?'No data':'Choose at least one panel'}</text>`;geo=null;return}
