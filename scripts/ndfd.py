@@ -59,7 +59,8 @@ def main(out, cache):
     cache.mkdir(parents=True, exist_ok=True)
     meta_c = cache / "meta.json"
     try:
-        have = json.loads(meta_c.read_text()).get("issued")
+        m0 = json.loads(meta_c.read_text())
+        have = m0.get("issued") if m0.get("cum") else None
     except Exception:  # noqa: BLE001
         have = None
     try:
@@ -92,7 +93,8 @@ def main(out, cache):
                     # keep the standard periods ending at 00/06/12/18Z (skips an overlapping partial period)
                     if (issued + timedelta(hours=end)).hour % 6 or (issued + timedelta(hours=end)).minute:
                         continue
-                    k = "d1" if end <= 24 else "d2" if end <= 48 else "d3" if end <= 72 else None
+                    # 6-h periods start on 00/06/12/18Z, so allow up to 3 h past each 24-h mark
+                    k = "d1" if end <= 27 else "d2" if end <= 51 else "d3" if end <= 75 else None
                     if k is None:
                         continue
                     v = np.ma.filled(m.values.astype(np.float32), np.nan) / 0.0254      # m -> in
@@ -101,16 +103,26 @@ def main(out, cache):
                     a0, a1 = span.get(k, (t1 - timedelta(hours=6), t1))
                     span[k] = (min(a0, t1 - timedelta(hours=6)), max(a1, t1))
                     seen[k] += 1
-                sums["72"] = sums["d1"] + sums["d2"] + sums["d3"]
-                for k, a in sums.items():
+                # cumulative snowfall over the next 24, 48 and 72 hours
+                cum = {"24": sums["d1"], "48": sums["d1"] + sums["d2"], "72": sums["d1"] + sums["d2"] + sums["d3"]}
+                for f in cache.glob("snow_*.png"):
+                    f.unlink()
+                for k, a in cum.items():
                     img = a[jj, ii]
                     img[~inside] = 0
                     colorize(img).quantize(colors=16, method=Image.Quantize.FASTOCTREE).save(cache / f"snow_{k}.png")
+                    # lossless values for map taps: mm as 16 bits in red (high) and green (low); alpha 0 outside
+                    v = np.clip(np.rint(img * 25.4), 0, 65535).astype(np.uint16)
+                    rgba = np.zeros(img.shape + (4,), np.uint8)
+                    rgba[..., 0], rgba[..., 1], rgba[..., 3] = v >> 8, v & 255, np.where(inside, 255, 0)
+                    Image.fromarray(rgba, "RGBA").save(cache / f"snow_{k}_v.png", optimize=True)
                 meta = {"issued": issued.strftime("%Y-%m-%dT%H:%MZ"), "bounds": [[SOUTH, WEST], [NORTH, EAST]],
                         "periods": {k: seen[k] for k in ("d1", "d2", "d3")},
-                        "spans": {**{k: [a.strftime("%Y-%m-%dT%H:%MZ"), b.strftime("%Y-%m-%dT%H:%MZ")] for k, (a, b) in span.items()},
-                                  **({"72": [min(v[0] for v in span.values()).strftime("%Y-%m-%dT%H:%MZ"),
-                                             max(v[1] for v in span.values()).strftime("%Y-%m-%dT%H:%MZ")]} if span else {})},
+                        "cum": True, "values": {"units": "mm"},
+                        "spans": {k: [min(span[d][0] for d in ds if d in span).strftime("%Y-%m-%dT%H:%MZ"),
+                                      max(span[d][1] for d in ds if d in span).strftime("%Y-%m-%dT%H:%MZ")]
+                                  for k, ds in (("24", ["d1"]), ("48", ["d1", "d2"]), ("72", ["d1", "d2", "d3"]))
+                                  if any(d in span for d in ds)},
                         "bins": [b[0] for b in BINS[:-1]], "colors": [b[1] for b in BINS],
                         "credit": "NWS National Digital Forecast Database (NDFD) snow amount"}
                 meta_c.write_text(json.dumps(meta))
