@@ -43,6 +43,17 @@ h3{font-size:16.5px;margin:20px 0 4px}
 .fig{margin:22px 0;padding:14px 14px 6px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .fig figcaption{margin-bottom:8px}.fig svg{display:block;margin:6px 0;overflow:visible}.fig .cap{font-size:14px;margin:6px 0 8px}
 .fig rect[fill="#fff200"]{stroke:light-dark(#c9c27a,transparent);stroke-width:0}
+.cform{display:grid;gap:10px;max-width:520px;margin:8px 0 24px}
+.cform label{display:grid;gap:4px;font-weight:600;font-size:.95em}
+.cform .opt{font-weight:400;color:var(--mute)}
+.cform input,.cform textarea{font:inherit;font-weight:400;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;box-sizing:border-box}
+.cform textarea{resize:vertical;min-height:110px}
+.cform input:focus,.cform textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+.cform button{justify-self:start;font:inherit;font-weight:600;padding:8px 18px;border:0;border-radius:8px;background:var(--accent);color:var(--bg);cursor:pointer}
+.cform button:disabled{opacity:.6;cursor:default}
+.cform .hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.cfstatus{margin:0;min-height:1.2em;color:var(--mute)}
+.cfstatus.err{color:#c0392b}
 </style>
 <!-- Visit counts (GoatCounter: no cookies, no personal data). Counts the page only, not the site or settings in the address. -->
 <script>window.goatcounter={path:function(){return location.pathname.replace(/index\.html$/,'')||'/'}}</script>
@@ -266,7 +277,17 @@ h3{font-size:16.5px;margin:20px 0 4px}
   </ul>
 
   <h2 id="contact">Contact</h2>
-  <p>Questions, corrections, a station you'd like added, or data you'd like to share? Email Tyler King at <a href="mailto:hydroty@gmail.com?subject=Snow%20plot">hydroty@gmail.com</a>.</p>
+  <p>Questions, corrections, a station you'd like added, or data you'd like to share? Send a note to Tyler King here.</p>
+  <form id="contactForm" class="cform" action="https://formspree.io/f/xpprnrll" method="POST">
+    <label><span>Name <span class="opt">(optional)</span></span><input type="text" name="name" autocomplete="name" maxlength="120"></label>
+    <label><span>Your email <span class="opt">(optional, only if you'd like a reply)</span></span><input type="email" name="email" autocomplete="email" maxlength="200"></label>
+    <label>Message<textarea name="message" rows="5" required maxlength="5000"></textarea></label>
+    <input type="text" name="_gotcha" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+    <input type="hidden" name="_subject" value="Snow plot: message from the Info page">
+    <input type="hidden" name="page" id="cfPage">
+    <button type="submit" id="cfSend">Send</button>
+    <p id="cfStatus" class="cfstatus" role="status" aria-live="polite"></p>
+  </form>
 </div>
 <script>
 // Back to the page you came from (Map or Plots), keeping its state; skips jumps within this page
@@ -278,6 +299,24 @@ h3{font-size:16.5px;margin:20px 0 4px}
   b.hidden=false;
   addEventListener('hashchange',()=>{hops++});
   b.addEventListener('click',()=>history.go(-(hops+1)));
+})();
+</script>
+<script>
+// Contact form: sent to Formspree, which emails it on (no address on the page)
+(()=>{
+  const f=document.getElementById('contactForm'); if(!f) return;
+  const st=document.getElementById('cfStatus'), btn=document.getElementById('cfSend');
+  f.addEventListener('submit',async ev=>{
+    ev.preventDefault();
+    document.getElementById('cfPage').value=document.referrer||location.href;
+    btn.disabled=true; st.className='cfstatus'; st.textContent='Sending…';
+    try{
+      const r=await fetch(f.action,{method:'POST',body:new FormData(f),headers:{Accept:'application/json'}});
+      if(r.ok){ f.reset(); st.textContent='Thanks, your message was sent.'; }
+      else{ const j=await r.json().catch(()=>({})); throw new Error((j.errors||[]).map(e=>e.message).join('; ')||('HTTP '+r.status)); }
+    }catch(e){ st.className='cfstatus err'; st.textContent='Sorry, it didn’t send ('+e.message+'). Please try again later.'; }
+    btn.disabled=false;
+  });
 })();
 </script>
 </body>
