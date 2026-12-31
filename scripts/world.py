@@ -34,10 +34,11 @@ from datetime import datetime, timedelta, timezone
 
 UA = "snotel-plot (https://hydrotylerking.github.io/snotel-plot/)"
 CM_IN = 1 / 2.54
-NETS = ("SLF", "GEO", "BC", "ECCC", "JMA", "AEMET", "GHCN", "DMC", "CRYO", "NWS")
+NETS = ("SLF", "GEO", "BC", "ECCC", "JMA", "AEMET", "GHCN", "DMC", "CRYO", "NWS", "RAWS")
 NET_NAMES = {"SLF": "SLF IMIS", "GEO": "GeoSphere Austria", "BC": "BC snow pillow", "ECCC": "ECCC",
              "JMA": "JMA AMeDAS", "AEMET": "AEMET", "GHCN": "NOAA GHCN", "DMC": "DMC Chile",
-             "CRYO": "Boise State CryoGARS", "NWS": "NWS API"}
+             "CRYO": "Boise State CryoGARS", "NWS": "NWS API",
+             "RAWS": "RAWS (NWS API)"}
 SLF_API = os.environ.get("SLF_API", "https://measurement-api.slf.ch/public/api")
 GEO_API = os.environ.get("GEO_API", "https://dataset.api.hub.geosphere.at/v1")
 BC_CSV = os.environ.get("BC_ASWS", "https://www.env.gov.bc.ca/wsd/data_searches/snow/asws/data")
@@ -538,7 +539,7 @@ def fetch_cryo(utc_now, full):
 # Hand-picked stations the NWS API serves (api.weather.gov, free, no key). Add more by ID.
 NWS_API = os.environ.get("NWS_API", "https://api.weather.gov")
 NWS_STATIONS = {   # station id: (name shown on the map, state, standard UTC offset)
-    "LLFI1": ("Pilot Peak (RAWS)", "ID", -7.0),
+    # (Pilot Peak, LLFI1, now comes with all the other RAWS below)
 }
 
 
@@ -569,6 +570,128 @@ def fetch_nws(utc_now, full):
             trip = f"{sid}:{state}:NWS"
             out[trip] = hv
             stations.append(_station(trip, name, state, lat, lon, elev, tz, "nws"))
+    return stations, out
+
+
+# ---------------------------------------------------------------- RAWS, every one the NWS API serves
+# Interagency fire-weather stations (no snow depth). The station list (about 150 requests) is rebuilt
+# weekly; observations take one request per station, so they are fetched every 2 hours, in parallel.
+RAWS_EVERY_H = float(os.environ.get("RAWS_EVERY_H", "2"))
+US_STATES = ("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM "
+             "NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC PR").split()
+
+
+class NotDue(Exception):
+    """A network that is fetched less often than every run; its cached sites are shown meanwhile."""
+
+
+def _std_offset(tzname, default=-7.0):
+    try:
+        from zoneinfo import ZoneInfo
+        return ZoneInfo(tzname).utcoffset(datetime(2026, 1, 15)).total_seconds() / 3600
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def _raws_list(cache_dir, utc_now):
+    f = cache_dir / "raws_list.json"
+    try:
+        j = json.loads(f.read_text())
+        if utc_now - datetime.strptime(j["at"], "%Y-%m-%dT%H:%M") < timedelta(days=7):
+            return j["stations"]
+    except Exception:  # noqa: BLE001
+        pass
+    from concurrent.futures import ThreadPoolExecutor
+    hdr = {"Accept": "application/geo+json"}
+
+    def state(stc):
+        # pages of 100: larger pages come back with stations missing (checked Dec 2026)
+        url, rows = f"{NWS_API}/stations?state={stc}&limit=100", []
+        for _ in range(200):
+            d = _get(url, timeout=90, headers=hdr)
+            feats = d.get("features") or []
+            for ft in feats:
+                p = ft.get("properties") or {}
+                if p.get("provider") != "RAWS" and "RAWS" not in (p.get("dataProviders") or []):
+                    continue
+                c = (ft.get("geometry") or {}).get("coordinates") or [None, None]
+                if c[0] is None:
+                    continue
+                rows.append({"id": p["stationIdentifier"], "n": (p.get("name") or p["stationIdentifier"]).strip(),
+                             "s": stc, "lat": c[1], "lon": c[0], "e": (p.get("elevation") or {}).get("value"),
+                             "tz": _std_offset(p.get("timeZone"))})
+            nxt = (d.get("pagination") or {}).get("next")
+            if not feats or not nxt:
+                break
+            url = nxt
+        return rows
+
+    out = []
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        for rows in ex.map(state, US_STATES):
+            out += rows
+    seen, uniq = set(), []
+    for r in out:
+        if r["id"] not in seen:
+            seen.add(r["id"]); uniq.append(r)
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({"at": utc_now.strftime("%Y-%m-%dT%H:%M"), "stations": uniq}, separators=(",", ":")))
+    except Exception:  # noqa: BLE001
+        pass
+    print(f"World: RAWS: station list rebuilt, {len(uniq)} stations", flush=True)
+    return uniq
+
+
+def fetch_raws(utc_now, since, cache_dir, budget_s=360, workers=8):
+    from concurrent.futures import ThreadPoolExecutor
+    mark = cache_dir / "raws_last_try.txt"
+    try:
+        last_try = datetime.strptime(mark.read_text().strip(), "%Y-%m-%dT%H:%M")
+        if utc_now - last_try < timedelta(hours=RAWS_EVERY_H) - timedelta(minutes=10):
+            raise NotDue(f"last fetched {last_try:%H:%M} UTC")
+    except (OSError, ValueError):
+        pass
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        mark.write_text(utc_now.strftime("%Y-%m-%dT%H:%M"))
+    except OSError:
+        pass
+    lst = _raws_list(cache_dir, utc_now)
+    start = max(since, utc_now - timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    hdr = {"Accept": "application/geo+json"}
+    t0 = time.monotonic()
+
+    def one(r):
+        if time.monotonic() - t0 > budget_s:
+            return r, None
+        try:
+            obs = _get(f"{NWS_API}/stations/{r['id']}/observations?start={start}", timeout=60, tries=2, headers=hdr)
+        except Exception:  # noqa: BLE001
+            return r, None
+        raw = {"TOBS": {}, "WSPD": {}, "WDIR": {}}
+        for f in obs.get("features") or []:
+            p = f.get("properties") or {}
+            try:
+                t = datetime.strptime(p["timestamp"][:19], "%Y-%m-%dT%H:%M:%S")
+            except (KeyError, TypeError, ValueError):
+                continue
+            local = t + timedelta(hours=r["tz"])
+            v = lambda k: (p.get(k) or {}).get("value")
+            _hour_pick(raw["TOBS"], local, f_from_c(v("temperature")))
+            ws = v("windSpeed")
+            _hour_pick(raw["WSPD"], local, None if ws is None else ws / 1.609344)
+            _hour_pick(raw["WDIR"], local, v("windDirection"))
+        return r, _finish(raw)
+
+    stations, out, done = [], {}, 0
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for r, hv in ex.map(one, lst):
+            trip = f"{r['id']}:{r['s']}:RAWS"
+            stations.append(_station(trip, r["n"], r["s"], r["lat"], r["lon"], r["e"], r["tz"], "raws"))
+            if hv:
+                out[trip] = hv; done += 1
+    print(f"World: RAWS: observations for {done} of {len(lst)} stations", flush=True)
     return stations, out
 
 
@@ -612,11 +735,16 @@ def fetch_all(utc_now, load_cache, save_cache, merge_series, hourly_days, full_r
                 st, hv = fetch_cryo(utc_now, full)
             elif net == "NWS":
                 st, hv = fetch_nws(utc_now, full)
+            elif net == "RAWS":
+                st, hv = fetch_raws(utc_now, since, cache_dir)
             else:
                 st, hv = fetch_ghcn(utc_now)
             ok = True
         except Exception as e:  # noqa: BLE001  one network failing must not stop the others
-            print(f"World: {net}: {e}; keeping cached data", flush=True)
+            if isinstance(e, NotDue):
+                print(f"World: {net}: {e}; showing cached sites", flush=True)
+            else:
+                print(f"World: {net}: {e}; keeping cached data", flush=True)
             ok, hv = False, {}
             try:
                 st = json.loads(st_file.read_text())
