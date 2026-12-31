@@ -88,6 +88,20 @@ def colorize(a, bins, zero_clear=True):
     return Image.fromarray(rgba, "RGBA")
 
 
+def save_values(a, path, offset=0):
+    """Lossless value grid for map clicks: mm (+offset) as a 16-bit number in red (high byte) and
+    green (low byte); alpha 0 where there is no data. The page reads a pixel back from a canvas."""
+    v = np.where(np.isfinite(a), np.round(a * 25.4) + offset, -1)
+    ok = (v >= 0) & (v <= 65535)
+    v = np.clip(v, 0, 65535).astype(np.uint16)
+    rgba = np.zeros(a.shape + (4,), dtype=np.uint8)
+    rgba[..., 0] = v >> 8
+    rgba[..., 1] = v & 255
+    rgba[..., 3] = np.where(ok, 255, 0)
+    rgba[~ok, :3] = 0
+    Image.fromarray(rgba, "RGBA").save(path, optimize=True)
+
+
 def save_png(img, path):
     img.quantize(colors=16, method=Image.Quantize.FASTOCTREE).save(path, optimize=False)
 
@@ -123,12 +137,14 @@ def main(out, cache):
                 print(f"SNODAS: no previous day for the change layer ({e})", flush=True)
             dm = to_mercator(d1)
             save_png(colorize(dm, DEPTH_BINS), cache / "depth.png")
+            save_values(dm, cache / "depth_v.png")
             if d0 is not None:
                 ch = to_mercator(d1 - d0)
                 ch[~(np.isfinite(ch))] = np.nan
                 save_png(colorize(ch, CHANGE_BINS, zero_clear=False), cache / "change.png")
+                save_values(ch, cache / "change_v.png", offset=32768)
             meta = {"date": newest.isoformat(), "valid": f"{newest.isoformat()}T06:00Z",
-                    "bounds": [[SOUTH, WEST], [NORTH, EAST]], "change": d0 is not None,
+                    "bounds": [[SOUTH, WEST], [NORTH, EAST]], "change": d0 is not None, "values": {"units": "mm", "change_offset": 32768},
                     "depth_bins": [b[0] for b in DEPTH_BINS[:-1]], "depth_colors": [b[1] for b in DEPTH_BINS],
                     "change_bins": [b[0] for b in CHANGE_BINS[:-1]], "change_colors": [b[1] for b in CHANGE_BINS],
                     "credit": "NOAA NOHRSC SNODAS via NSIDC (G02158)"}
@@ -140,7 +156,7 @@ def main(out, cache):
         print(f"SNODAS: {have} is still the newest", flush=True)
     if meta_c.exists():
         out.mkdir(parents=True, exist_ok=True)
-        for f in ("depth.png", "change.png", "meta.json"):
+        for f in ("depth.png", "change.png", "depth_v.png", "change_v.png", "meta.json"):
             if (cache / f).exists():
                 shutil.copy2(cache / f, out / f)
 

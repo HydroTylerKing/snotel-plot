@@ -891,7 +891,7 @@ async function setSnodas(mode){
         if(snodasMode==='change'&&!snodasMeta.change) throw new Error('no change layer today');
         snodasLayer=L.imageOverlay(`data/snodas/${snodasMode}.png?d=${snodasMeta.date}`,snodasMeta.bounds,{pane:'snodas',opacity:.72,interactive:false,
           attribution:'Snow model: <a href="https://nsidc.org/data/g02158" target="_blank" rel="noopener">NOAA NOHRSC SNODAS</a> via NSIDC'}).addTo(map);
-        $('snodasNote').textContent=`Past, not a forecast: modeled, 1 km, for ${new Date(snodasMeta.date+'T12:00Z').toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'})} (6 am Eastern). Continental US only.`;
+        $('snodasNote').textContent=`Past, not a forecast: modeled, 1 km, for ${new Date(snodasMeta.date+'T12:00Z').toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'})} (6 am Eastern). Continental US only. Tap the map for a value.`;
       }
     }catch(e){
       toast(`The snow model layer isn\u2019t available right now (${e.message}).`,'err',false,6000);
@@ -902,6 +902,39 @@ async function setSnodas(mode){
   drawLegend(); if(DATA) syncUrl();
 }
 for(const r of document.querySelectorAll('input[name="snodas"]')) r.addEventListener('change',()=>{ if(r.checked) setSnodas(r.value) });
+// Tap the map with a SNODAS layer on: read the value under the tap from a lossless value grid (scripts/snodas.py)
+const snodasVals={};
+function snodasGrid(kind){
+  const key=kind+snodasMeta.date;
+  if(!snodasVals[key]) snodasVals[key]=new Promise((ok,bad)=>{ const im=new Image();
+    im.onload=()=>{ const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight;
+      const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(im,0,0); ok({w:c.width,h:c.height,d:x.getImageData(0,0,c.width,c.height).data}) };
+    im.onerror=()=>{ delete snodasVals[key]; bad(new Error('value grid unavailable')) };
+    im.src=`data/snodas/${kind}_v.png?d=${snodasMeta.date}` });
+  return snodasVals[key];
+}
+async function snodasClick(e){
+  if(!(snodasMode==='depth'||snodasMode==='change')||!snodasMeta||selMode) return;
+  const tg=e.originalEvent&&e.originalEvent.target; if(tg&&tg.closest&&tg.closest('.leaflet-interactive,.leaflet-popup,.leaflet-control')) return;
+  const mode=snodasMode, [[S,W],[N,E]]=snodasMeta.bounds, {lat,lng}=e.latlng;
+  if(lat<S||lat>N||lng<W||lng>E) return;
+  const pop=L.popup({maxWidth:240}).setLatLng(e.latlng).setContent('Reading SNODAS…').openOn(map);
+  try{
+    const g=await snodasGrid(mode), my=v=>Math.log(Math.tan(Math.PI/4+v*Math.PI/360));
+    const x=Math.min(g.w-1,Math.floor((lng-W)/(E-W)*g.w)), y=Math.min(g.h-1,Math.floor((my(N)-my(lat))/(my(N)-my(S))*g.h)), i=(y*g.w+x)*4;
+    const day=new Date(snodasMeta.date+'T12:00Z').toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'}), met=opt.units==='cm';
+    let html;
+    if(!g.d[i+3]) html='No SNODAS value here (outside the model area or over water).';
+    else{
+      const mm=g.d[i]*256+g.d[i+1]-(mode==='change'?(snodasMeta.values||{}).change_offset||32768:0);
+      const v=met?mm/10:mm/25.4, txt=(Math.abs(v)<10?v.toFixed(1):String(Math.round(v))).replace(/^-/,'−');
+      html=mode==='depth'?`<b>SNODAS snow depth: ${txt} ${met?'cm':'in'}</b>`:`<b>SNODAS change, past 24 hr: ${mm>0?'+':''}${txt} ${met?'cm':'in'}</b>`;
+      html+=`<br><span style="color:#5b6670">Model analysis for ${day} (6 am Eastern), about a 2 km average; not a measurement or forecast.</span>`;
+    }
+    pop.setContent(html+`<br><span style="color:#5b6670">${lat.toFixed(3)}, ${lng.toFixed(3)}</span>`);
+  }catch(err){ pop.setContent(`Couldn\u2019t read SNODAS here (${esc(err.message)}).`) }
+}
+
 function snodasLegend(){
   if(snodasMode.startsWith('fc_')&&ndfdMeta){
     const k=opt.units==='cm'?2.54:1, f=v=>Math.round(v*k*10)/10, b=ndfdMeta.bins, c=ndfdMeta.colors;
@@ -961,6 +994,7 @@ opt.nodepth=q.get('nodepth')!=='0'; $('showNoDepth').checked=opt.nodepth; opt.si
 const view=q.has('lat')&&q.has('lon')&&q.has('z')?{c:[+q.get('lat'),+q.get('lon')],z:+q.get('z')}:null;
 
 map=L.map('map',{zoomControl:true,worldCopyJump:true}).setView(view?view.c:[42.5,-112],view?view.z:4);
+map.on('click',snodasClick);
 // Weather stations without snow data sit underneath the snow sites (overlay pane is 400, markers 600)
 map.createPane('wxPane').style.zIndex=390;
 // Locate me: zoom to the device's location (asked only when the button is pressed)
