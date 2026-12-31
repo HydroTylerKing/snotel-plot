@@ -209,7 +209,16 @@ tbody tr{cursor:pointer}
         </div>
       </div>
       <div class="tool"><button class="tb" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Units: inches (tap for cm)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="8" width="21" height="8" rx="1.5"/><path d="M5.5 8v3M9.5 8v4.5M13.5 8v3M17.5 8v4.5"/></svg></button></div>
-      <div class="tool"><button class="tb" type="button" id="baseBtn" aria-label="Switch to dark map" title="Switch light/dark map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button></div>
+      <div class="tool"><button class="tb" type="button" data-pop="pBase" aria-expanded="false" id="baseBtn" aria-label="Basemap" title="Basemap"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></button>
+        <div class="pop" id="pBase" hidden>
+          <div style="font-weight:600;margin:0 0 2px">Basemap</div>
+          <label class="chk"><input type="radio" name="base" value="light"> Light gray</label>
+          <label class="chk"><input type="radio" name="base" value="dark"> Dark gray</label>
+          <div style="font-weight:600;margin:6px 0 2px">USGS National Map (US only)</div>
+          <label class="chk"><input type="radio" name="base" value="usgs_topo"> Topo</label>
+          <label class="chk"><input type="radio" name="base" value="usgs_imgtopo"> Imagery + topo</label>
+          <label class="chk"><input type="radio" name="base" value="usgs_relief"> Shaded relief</label>
+        </div></div>
       <div class="tool">
         <button class="tb" type="button" id="shareBtn" aria-label="Copy link to this map" title="Copy link to this map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
         <div class="pop" id="sharebox" hidden><label for="shareUrl">Copy this link</label><input id="shareUrl" readonly><button class="btn sm" type="button" id="shareCopy">Copy</button></div>
@@ -1077,9 +1086,15 @@ map.createPane('wxPane').style.zIndex=390;
 // Basemaps: Esri light and dark gray canvas (no token needed); default follows the device setting
 const ESRI='https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
 const ESRI_ATTR='Tiles &copy; Esri &mdash; Esri, HERE, Garmin, USGS, &copy; OpenStreetMap contributors';
+const TNM='https://basemap.nationalmap.gov/arcgis/rest/services/';
+const TNM_ATTR='Basemap: <a href="https://www.usgs.gov/programs/national-geospatial-program/national-map" target="_blank" rel="noopener">USGS The National Map</a>';
 const BASES={
   light:L.tileLayer(ESRI+'World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,attribution:ESRI_ATTR}),
-  dark:L.tileLayer(ESRI+'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,attribution:ESRI_ATTR})
+  dark:L.tileLayer(ESRI+'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,attribution:ESRI_ATTR}),
+  // USGS The National Map cached basemaps (public domain); US coverage, cached to zoom 16
+  usgs_topo:L.tileLayer(TNM+'USGSTopo/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,maxNativeZoom:16,attribution:TNM_ATTR}),
+  usgs_imgtopo:L.tileLayer(TNM+'USGSImageryTopo/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,maxNativeZoom:16,attribution:TNM_ATTR}),
+  usgs_relief:L.tileLayer(TNM+'USGSShadedReliefOnly/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,maxNativeZoom:13,attribution:TNM_ATTR})
 };
 const ICON={light:`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,dark:`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v2.5M12 20v2.5M4.6 4.6l1.8 1.8M17.6 17.6l1.8 1.8M1.5 12H4M20 12h2.5M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8"/></svg>`};
 // Roads and town/place labels drawn over the gray base (labels in their own pane, under the site dots)
@@ -1089,15 +1104,22 @@ const LABELS={
   light:L.tileLayer(ESRI+'World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,pane:'labels'}),
   dark:L.tileLayer(ESRI+'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,pane:'labels'})
 };
-let base=['light','dark'].includes(store.get('base2',''))?store.get('base2',''):((window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light');
+let base=Object.keys(BASES).includes(store.get('base2',''))?store.get('base2',''):((window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light');
 function setBase(b){
-  for(const k in BASES){ if(map.hasLayer(BASES[k])) map.removeLayer(BASES[k]); if(map.hasLayer(LABELS[k])) map.removeLayer(LABELS[k]); }
-  base=b; BASES[b].addTo(map); $('map').classList.toggle('darkbase',b==='dark'); ROADS.setOpacity(b==='dark'?0.45:0.7); if(!map.hasLayer(ROADS)) ROADS.addTo(map); LABELS[b].addTo(map); store.set('base2',b);
+  for(const k in BASES) if(map.hasLayer(BASES[k])) map.removeLayer(BASES[k]);
+  for(const k in LABELS) if(map.hasLayer(LABELS[k])) map.removeLayer(LABELS[k]);
+  if(!BASES[b]) b='light';
+  base=b; BASES[b].addTo(map); $('map').classList.toggle('darkbase',b==='dark'||b==='usgs_imgtopo');
+  // USGS topo and imagery maps carry their own roads and names; the gray and relief maps get the Esri overlays
+  const own=b==='usgs_topo'||b==='usgs_imgtopo';
+  if(own){ if(map.hasLayer(ROADS)) map.removeLayer(ROADS) }
+  else { ROADS.setOpacity(b==='dark'?0.45:0.7); if(!map.hasLayer(ROADS)) ROADS.addTo(map); LABELS[b==='dark'?'dark':'light'].addTo(map) }
+  store.set('base2',b);
+  for(const r of document.querySelectorAll('input[name="base"]')) r.checked=r.value===b;
   if(typeof drawHalos==='function'&&markers.size) drawHalos();
-  $('baseBtn').innerHTML=ICON[b]; $('baseBtn').ariaLabel=b==='light'?'Switch to dark map':'Switch to light map';
 }
 setBase(base);
-$('baseBtn').addEventListener('click',()=>setBase(base==='light'?'dark':'light'));
+for(const r of document.querySelectorAll('input[name="base"]')) r.addEventListener('change',()=>{ if(r.checked) setBase(r.value) });
 map.on('moveend',()=>{if(DATA) syncUrl()});
 map.on('popupopen',e=>{const el=e.popup.getElement()&&e.popup.getElement().querySelector('.pc'); if(el) fillCmp(el)});
 document.addEventListener('click',e=>{
