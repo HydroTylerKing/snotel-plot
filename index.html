@@ -196,14 +196,14 @@ tbody tr{cursor:pointer}
           <select id="colorSel"><option value="change">Snow depth change</option><option value="stab">Red flags (experimental)</option></select>
           <label for="stateSel">State</label>
           <select id="stateSel"><option value="">All states</option></select>
-          <label class="chk"><input type="checkbox" id="hideZero"> Hide sites with no snow</label>
+          <label class="chk"><input type="checkbox" id="hideZero"> Hide snow sites reading zero depth</label>
           <div class="fnum">
             <label for="minCh">Min change (<span class="fu">in</span>)</label><input id="minCh" type="number" step="any" inputmode="decimal" placeholder="any">
             <label for="minDepth">Min depth (<span class="fu">in</span>)</label><input id="minDepth" type="number" step="any" min="0" inputmode="decimal" placeholder="any">
             <label for="maxFlags">Max red flags</label><input id="maxFlags" type="number" step="1" min="0" max="9" inputmode="numeric" placeholder="any">
           </div>
           <label class="chk" id="synRow" hidden><input type="checkbox" id="showSyn" checked> Show Synoptic sites</label>
-          <label class="chk" id="nodRow" hidden><input type="checkbox" id="showNoDepth" checked> Show sites without snow depth</label>
+          <label class="chk" id="nodRow" hidden><input type="checkbox" id="showNoDepth" checked> Show weather stations with no snow data</label>
           <label class="chk" id="dailyRow" hidden><input type="checkbox" id="showDaily"> Show US daily-read sites (COOP)</label>
           <label class="chk"><input type="checkbox" id="smooth" checked> Smooth sensor noise (3-hr median)</label>
         </div>
@@ -492,7 +492,7 @@ function draw(){
     if(!inRegion(st,opt.state)) continue;
     if(st.src==='syn'&&!opt.syn) continue;
     // Sites without snow depth: small hollow triangles (SNOTEL and Synoptic alike)
-    const m=L.marker([st.lat,st.lon],{icon:L.divIcon({className:'trim',html:TRI_SVG,iconSize:[12,11],iconAnchor:[6,6],popupAnchor:[0,-6],tooltipAnchor:[0,-6]}),keyboard:false});
+    const m=L.marker([st.lat,st.lon],{pane:'wxPane',icon:L.divIcon({className:'trim',html:TRI_SVG,iconSize:[12,11],iconAnchor:[6,6],popupAnchor:[0,-6],tooltipAnchor:[0,-6]}),keyboard:false});
     const la=st.latest||{}, met=opt.units==='cm', bits=[];
     if(la.a!=null) bits.push(`Air temp: ${met?((la.a-32)*5/9).toFixed(1)+' °C':la.a.toFixed(1)+' °F'}`);
     if(la.s!=null) bits.push(`Wind: ${met?(la.s*0.44704).toFixed(1)+' m/s':la.s.toFixed(1)+' mph'}${la.r!=null?' from '+compass16(la.r):''}`);
@@ -615,7 +615,7 @@ function drawLegend(){
         <div class="lgnote"><span>loss</span><span>gain</span></div>
         <div class="lgnd"><i></i>no recent data</div>`}
         ${hasSyn?'<div class="lgnd" style="white-space:nowrap"><i class="ci"></i>SNOTEL<i class="sq" style="margin-left:8px"></i>non-SNOTEL</div>':''}
-        ${hasOther?'<div class="lgnd"><span class="tri">'+TRI_SVG+'</span>no snow depth sensor</div>':''}
+        ${hasOther?'<div class="lgnd"><span class="tri">'+TRI_SVG+'</span>weather station, no snow data</div>':''}
         ${avyOn?`<div class="lgnd" style="margin-top:6px;font-weight:600">Avalanche danger</div><div class="avyscale">${AVY_LEVELS.slice(1).map(([lv,n,c])=>`<span title="${lv} ${n}" style="background:${c}"></span>`).join('')}</div><div class="lgnote"><span>Low</span><span>Extreme</span></div><div class="lgnote" style="display:block;max-width:190px;white-space:normal">Zones: avalanche.org forecasts (A3 &amp; USFS NAC). Grey = no rating.</div>`:''}
       </div>`;
     d.querySelector('.lgtoggle').addEventListener('click',()=>{
@@ -889,6 +889,8 @@ opt.nodepth=q.get('nodepth')!=='0'; $('showNoDepth').checked=opt.nodepth;
 const view=q.has('lat')&&q.has('lon')&&q.has('z')?{c:[+q.get('lat'),+q.get('lon')],z:+q.get('z')}:null;
 
 map=L.map('map',{zoomControl:true,worldCopyJump:true}).setView(view?view.c:[42.5,-112],view?view.z:4);
+// Weather stations without snow data sit underneath the snow sites (overlay pane is 400, markers 600)
+map.createPane('wxPane').style.zIndex=390;
 // Locate me: zoom to the device's location (asked only when the button is pressed)
 {
   const ctl=L.control({position:'topleft'}); let locLayer=null;
