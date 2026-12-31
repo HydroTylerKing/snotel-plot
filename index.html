@@ -913,13 +913,39 @@ function snodasGrid(kind){
     im.src=fc?`data/ndfd/snow_${kind.slice(3)}_v.png?i=${encodeURIComponent(ndfdMeta.issued)}`:`data/snodas/${kind}_v.png?d=${snodasMeta.date}` });
   return snodasVals[key];
 }
+// Popup figure for a forecast tap: new snow per 24-h period (bars, value on each) and the running total (line),
+// then a small table. cumMm = cumulative mm at 24, 48, 72 h; span24 = [start, end] of the first 24 h.
+function fcChart(cumMm, span24, met){
+  const u=met?'cm':'in', cv=mm=>met?mm/10:mm/25.4, fmt=v=>v<0.05?'0':v<10?v.toFixed(1):String(Math.round(v));
+  const cum=cumMm.map(cv), inc=cum.map((v,k)=>Math.max(0,v-(k?cum[k-1]:0)));
+  const t0=span24?Date.parse(span24[0]):Date.now(), DAY=86400e3;
+  const wd=t=>new Date(t).toLocaleDateString([],{weekday:'short'}), hr=t=>new Date(t).toLocaleTimeString([],{hour:'numeric'}).replace(/\s?([AP])M/i,(m,a)=>a.toLowerCase());
+  const W=250,H=150,L=30,R=8,T=12,B=34, pw=W-L-R, ph=H-T-B, top=Math.max(1,cum[2])*1.12;
+  const step=niceStep(top/4), ymax=Math.ceil(top/step)*step, y=v=>T+ph-v/ymax*ph, bw=pw/3, cx=k=>L+bw*(k+.5);
+  let g='';
+  for(let v=0;v<=ymax+1e-9;v+=step) g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#d9dee3" stroke-width="1"/><text x="${L-4}" y="${y(v)+3.5}" text-anchor="end" font-size="10" fill="#5b6670">${fmt(v)}</text>`;
+  inc.forEach((v,k)=>{ const x=cx(k)-bw*.32, h=Math.max(0,y(0)-y(v)), inside=h>16;
+    g+=`<path d="M${x},${y(0)}V${y(v)+Math.min(4,h)}q0,-${Math.min(4,h)} ${Math.min(4,h)},-${Math.min(4,h)}H${x+bw*.64-Math.min(4,h)}q${Math.min(4,h)},0 ${Math.min(4,h)},${Math.min(4,h)}V${y(0)}Z" fill="#7fa7dc"/>`;
+    g+=`<text x="${cx(k)}" y="${inside?y(v)+13:y(v)-4}" text-anchor="middle" font-size="11" font-weight="600" fill="#1d2b3a">${fmt(v)}</text>`;
+    const a=t0+k*DAY, b=a+DAY;
+    g+=`<text x="${cx(k)}" y="${H-B+13}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1d2b3a">${k*24}–${k*24+24} h</text><text x="${cx(k)}" y="${H-B+25}" text-anchor="middle" font-size="9.5" fill="#5b6670">${wd(a)} ${hr(a)}–${wd(b)===wd(a)?'':wd(b)+' '}${hr(b)}</text>`;
+  });
+  const pts=cum.map((v,k)=>`${cx(k)+bw*.32},${y(v)}`);
+  g+=`<polyline points="${L},${y(0)} ${pts.join(' ')}" fill="none" stroke="#1d2b3a" stroke-width="2"/>`+cum.map((v,k)=>`<circle cx="${cx(k)+bw*.32}" cy="${y(v)}" r="4" fill="#1d2b3a" stroke="#fff" stroke-width="2"/>`).join('');
+  g+=`<line x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}" stroke="#8a949c" stroke-width="1"/>`;
+  const svg=`<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Forecast new snow by 24-hour period, with running total">${g}</svg>`;
+  const key=`<div style="font-size:11px;color:#5b6670;margin:2px 0 4px"><span style="display:inline-block;width:10px;height:10px;background:#7fa7dc;border-radius:2px;vertical-align:-1px"></span> new snow per period &nbsp;<span style="display:inline-block;width:14px;border-top:2px solid #1d2b3a;vertical-align:3px"></span> running total</div>`;
+  const tbl=`<table style="border-collapse:collapse;font-size:12px;margin:2px 0 6px;width:100%"><tr style="color:#5b6670"><th style="text-align:left;font-weight:500">Hours ahead</th><th style="text-align:right;font-weight:500">New (${u})</th><th style="text-align:right;font-weight:500">Total (${u})</th></tr>${inc.map((v,k)=>`<tr><td>${k*24}–${k*24+24} h</td><td style="text-align:right">${fmt(v)}</td><td style="text-align:right;font-weight:600">${fmt(cum[k])}</td></tr>`).join('')}</table>`;
+  return `<b>Forecast new snow (${u})</b>`+svg+key+tbl;
+}
+function niceStep(x){ const p=Math.pow(10,Math.floor(Math.log10(Math.max(x,1e-6)))), f=x/p; return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p }
 async function snodasClick(e){
   const fc=snodasMode.startsWith('fc_');
   if(!snodasMode||selMode||(fc?!(ndfdMeta&&ndfdMeta.cum):!snodasMeta)) return;
   const tg=e.originalEvent&&e.originalEvent.target; if(tg&&tg.closest&&tg.closest('.leaflet-interactive,.leaflet-popup,.leaflet-control')) return;
   const mode=snodasMode, [[S,W],[N,E]]=(fc?ndfdMeta:snodasMeta).bounds, {lat,lng}=e.latlng;
   if(lat<S||lat>N||lng<W||lng>E) return;
-  const pop=L.popup({maxWidth:240}).setLatLng(e.latlng).setContent(fc?'Reading forecast…':'Reading SNODAS…').openOn(map);
+  const pop=L.popup({maxWidth:fc?270:240,minWidth:fc?256:0}).setLatLng(e.latlng).setContent(fc?'Reading forecast…':'Reading SNODAS…').openOn(map);
   try{
     const g=await snodasGrid(mode), my=v=>Math.log(Math.tan(Math.PI/4+v*Math.PI/360));
     const x=Math.min(g.w-1,Math.floor((lng-W)/(E-W)*g.w)), y=Math.min(g.h-1,Math.floor((my(N)-my(lat))/(my(N)-my(S))*g.h)), i=(y*g.w+x)*4;
@@ -931,7 +957,8 @@ async function snodasClick(e){
       const v=met?mm/10:mm/25.4, txt=(Math.abs(v)<10?v.toFixed(1):String(Math.round(v))).replace(/^-/,'−');
       if(fc){
         const sp=(ndfdMeta.spans||{})[mode.slice(3)], f=d=>new Date(d).toLocaleString([],{weekday:'short',hour:'numeric'});
-        html=`<b>Forecast snowfall, next ${mode.slice(3)} hr: ${txt} ${met?'cm':'in'}</b><br><span style="color:#5b6670">NWS forecast (NDFD, 2.5 km)${sp?`, ${f(sp[0])} to ${f(sp[1])}`:''}. Total new snow, not depth change (snow settles).</span>`;
+        const gs=await Promise.all(['fc_24','fc_48','fc_72'].map(snodasGrid)), cum=gs.map(q=>q.d[i]*256+q.d[i+1]);
+        html=fcChart(cum, (ndfdMeta.spans||{})['24'], met)+`<span style="color:#5b6670">NWS forecast (NDFD, 2.5 km). New snowfall, not depth change (snow settles).</span>`;
       } else {
       html=mode==='depth'?`<b>SNODAS snow depth: ${txt} ${met?'cm':'in'}</b>`:`<b>SNODAS change, past 24 hr: ${mm>0?'+':''}${txt} ${met?'cm':'in'}</b>`;
       html+=`<br><span style="color:#5b6670">Model analysis for ${day} (6 am Eastern), about a 2 km average; not a measurement or forecast.</span>`;
