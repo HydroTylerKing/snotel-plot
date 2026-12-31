@@ -35,12 +35,12 @@ from datetime import datetime, timedelta, timezone
 
 UA = "snotel-plot (https://hydrotylerking.github.io/snotel-plot/)"
 CM_IN = 1 / 2.54
-NETS = ("SLF", "GEO", "BC", "ECCC", "JMA", "AEMET", "GHCN", "DMC", "CRYO", "NWS", "RAWS", "CDEC", "COCO")
+NETS = ("SLF", "GEO", "BC", "ECCC", "JMA", "AEMET", "GHCN", "DMC", "CRYO", "NWS", "RAWS", "CDEC", "COCO", "NOHRSC")
 NET_NAMES = {"SLF": "SLF IMIS", "GEO": "GeoSphere Austria", "BC": "BC snow pillow", "ECCC": "ECCC",
              "JMA": "JMA AMeDAS", "AEMET": "AEMET", "GHCN": "NOAA GHCN", "DMC": "DMC Chile",
              "CRYO": "Boise State CryoGARS", "NWS": "NWS API",
              "RAWS": "RAWS (NWS API)", "CDEC": "California CDEC",
-             "COCO": "CoCoRaHS"}
+             "COCO": "CoCoRaHS", "NOHRSC": "NOAA NOHRSC"}
 SLF_API = os.environ.get("SLF_API", "https://measurement-api.slf.ch/public/api")
 GEO_API = os.environ.get("GEO_API", "https://dataset.api.hub.geosphere.at/v1")
 BC_CSV = os.environ.get("BC_ASWS", "https://www.env.gov.bc.ca/wsd/data_searches/snow/asws/data")
@@ -823,6 +823,96 @@ def fetch_coco(utc_now, last, cache_dir):
     return list(meta.values()), {t: _finish(v) for t, v in raw.items()}
 
 
+# ---------------------------------------------------------------- NOAA NOHRSC daily snow depth reports
+# NOHRSC's national table of snow depth observations. Kept: stations from mesonets (ids ending _MADIS:
+# ski areas, avalanche centers, others) and other networks with short ids (e.g. Utah ski areas).
+# SNOTEL, CoCoRaHS and the 5-character NWS ids (SNOTEL, COOP, CDEC) are left out: they come from their
+# own sources here. One value a day per station; fetched every 3 hours.
+NOHRSC = os.environ.get("NOHRSC_BASE", "https://www.nohrsc.noaa.gov/nsa/reports.html")
+NOHRSC_EVERY_H = float(os.environ.get("NOHRSC_EVERY_H", "3"))
+_US_POLY = None
+_US_TZ = {**{c: -8.0 for c in "WA OR CA NV".split()}, **{c: -7.0 for c in "MT ID WY UT CO AZ NM".split()},
+          **{c: -6.0 for c in "ND SD NE KS OK TX MN IA MO AR LA WI IL MS AL TN".split()}, "AK": -9.0, "HI": -10.0}
+
+
+def _state_of(lat, lon):
+    """US state code for a point, from the bundled state outlines (None outside the US)."""
+    global _US_POLY
+    if _US_POLY is None:
+        try:
+            _US_POLY = json.loads((__import__("pathlib").Path(__file__).parent / "us_states.json").read_text())
+        except Exception:  # noqa: BLE001
+            _US_POLY = {}
+
+    def inside(ring):
+        c, j = False, len(ring) - 1
+        for i in range(len(ring)):
+            xi, yi = ring[i]; xj, yj = ring[j]
+            if (yi > lat) != (yj > lat) and lon < (xj - xi) * (lat - yi) / (yj - yi + 1e-12) + xi:
+                c = not c
+            j = i
+        return c
+    for code, polys in _US_POLY.items():
+        for poly in polys:
+            if inside(poly[0]) and not any(inside(h) for h in poly[1:]):
+                return code
+    return None
+
+
+def fetch_nohrsc(utc_now, last, cache_dir):
+    mark = cache_dir / "nohrsc_last_try.txt"
+    try:
+        lt = datetime.strptime(mark.read_text().strip(), "%Y-%m-%dT%H:%M")
+        if utc_now - lt < timedelta(hours=NOHRSC_EVERY_H) - timedelta(minutes=10):
+            raise NotDue(f"last fetched {lt:%H:%M} UTC")
+    except (OSError, ValueError):
+        pass
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        mark.write_text(utc_now.strftime("%Y-%m-%dT%H:%M"))
+    except OSError:
+        pass
+    pat = re.compile(r'<tr><td class="desc" title="\(([-\d.]+) N, ([-\d.]+) W\)"><a [^>]*station=([^"&]+)">[^<]*</a>'
+                     r'</td><td>([^<]*)</td><td>([^<]*)</td><td>([^<]*)</td><td class="desc">([^<]*)</td>')
+    meta, raw = {}, {}
+    for k in range(7 if last is None else 2):
+        day = (utc_now - timedelta(days=k)).date()
+        page = _get(f"{NOHRSC}?region=National&var=snowdepth&dy={day.year}&dm={day.month}&dd={day.day}"
+                    f"&units=e&sort=value&filter=0", timeout=120, raw=True).decode("utf-8", "replace")
+        for lat, lon, sid, when, val, elev, desc in pat.findall(page):
+            if not (sid.endswith("_MADIS") or not (re.match(r"^[A-Z]{2,3}-[A-Z]{2}-\d+", sid)
+                                                   or re.fullmatch(r"[A-Z]{4}\d", sid))):
+                continue
+            try:
+                lat, lon, v = float(lat), float(lon), float(val)
+                t = datetime.strptime(when.strip(), "%Y-%m-%d %H")
+                e_ft = float(elev)
+            except ValueError:
+                continue
+            if not (0 <= v <= 500):
+                continue
+            base = sid[:-6] if sid.endswith("_MADIS") else sid
+            trip_key = base.upper()
+            if trip_key not in meta:
+                st = _state_of(lat, lon)
+                if st is None:
+                    if lon < -130 and lat > 54 and lon < -141:
+                        st = "AK"
+                    else:
+                        meta[trip_key] = None      # Canada: BC pillows and ECCC come from their own sources
+                        continue
+                tz = _US_TZ.get(st, float(max(-10, min(-5, round(lon / 15)))))
+                meta[trip_key] = (st, tz, desc.strip().title() or base, lat, lon, e_ft)
+            if meta[trip_key] is None:
+                continue
+            st, tz, name, la, lo, e_ft = meta[trip_key]
+            trip = f"{trip_key}:{st}:NOHRSC"
+            raw.setdefault(trip, {"SNWD": {}})["SNWD"][(t + timedelta(hours=tz)).replace(minute=0)] = (0, v)
+    stations = [_station(f"{k}:{m[0]}:NOHRSC", m[2], m[0], m[3], m[4], m[5] / 3.28084, m[1], "nohrsc", daily=True)
+                for k, m in meta.items() if m and f"{k}:{m[0]}:NOHRSC" in raw]
+    return stations, {t: _finish(v) for t, v in raw.items()}
+
+
 def fetch_all(utc_now, load_cache, save_cache, merge_series, hourly_days, full_refresh_days, cache_dir, only=None):
     """Fetch every network, merge with its cache, and return (stations, hourly). Never raises.
 
@@ -869,6 +959,8 @@ def fetch_all(utc_now, load_cache, save_cache, merge_series, hourly_days, full_r
                 st, hv = fetch_cdec(utc_now, since)
             elif net == "COCO":
                 st, hv = fetch_coco(utc_now, last, cache_dir)
+            elif net == "NOHRSC":
+                st, hv = fetch_nohrsc(utc_now, last, cache_dir)
             else:
                 st, hv = fetch_ghcn(utc_now)
             ok = True

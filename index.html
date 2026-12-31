@@ -425,7 +425,7 @@ function cleanStations(list){
   return n;
 }
 // Sites outside the US: network names (popups, table) and region names (the region filter)
-const NET_LABEL={slf:'SLF IMIS',geo:'GeoSphere Austria',bc:'BC snow pillow',eccc:'ECCC',jma:'JMA AMeDAS',aemet:'AEMET',ghcn:'NOAA GHCN',dmc:'DMC Chile',cryo:'CryoGARS',nws:'NWS',raws:'RAWS',cdec:'CDEC',coco:'CoCoRaHS',syn:'Synoptic'};
+const NET_LABEL={slf:'SLF IMIS',geo:'GeoSphere Austria',bc:'BC snow pillow',eccc:'ECCC',jma:'JMA AMeDAS',aemet:'AEMET',ghcn:'NOAA GHCN',dmc:'DMC Chile',cryo:'CryoGARS',nws:'NWS',raws:'RAWS',cdec:'CDEC',coco:'CoCoRaHS',nohrsc:'NOHRSC',syn:'Synoptic'};
 const inRegion=(s,r)=>!r||(r==='US'?!REGION_NAMES[s.s]:s.s===r);
 const REGION_NAMES={CH:'Switzerland',LI:'Liechtenstein',AT:'Austria',BC:'British Columbia',CAN:'Canada (ECCC)',JP:'Japan',ES:'Spain',
   NOR:'Norway',SWE:'Sweden',FIN:'Finland',MNG:'Mongolia',CHN:'China',DEU:'Germany',ARM:'Armenia',TJK:'Tajikistan',KAZ:'Kazakhstan',TUR:'Turkey',
@@ -449,7 +449,7 @@ function draw(){
   let shown=0,noData=0;
   for(const st of DATA.stations){
     if(!inRegion(st,opt.state)) continue;
-    if(st.daily&&!opt.daily&&!REGION_NAMES[st.s]) continue;   // US once-a-day (COOP) sites are off unless turned on
+    if(st.src==='coco'&&!opt.daily) continue;   // CoCoRaHS volunteer sites are off unless turned on
     if(st.src==='syn'&&!opt.syn) continue;
     const c=change(st);
     if(numFilt()&&!passNum(st,c)) continue;
@@ -476,9 +476,9 @@ function draw(){
       rows.push({st,c});
     }
     const body=c
-      ?(c.day?`${c.days}-day change: <b>${fmtCh(c.ch)}</b><br>Depth: ${fmtD(c.now)} (was ${fmtD(c.then)})<br><span style="color:#5b6670">Once-a-day report for ${esc(c.day.toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'}))}; NOAA receives these several days late.</span>`
+      ?(c.day?`${c.days}-day change: <b>${fmtCh(c.ch)}</b><br>Depth: ${fmtD(c.now)} (was ${fmtD(c.then)})<br><span style="color:#5b6670">Once-a-day report for ${esc(c.day.toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'}))}${st.src==='ghcn'?'; NOAA receives these several days late':''}.</span>`
         :`${opt.hours}-hr change: <b>${fmtCh(c.ch)}</b><br>Depth now: ${fmtD(c.now)} (was ${fmtD(c.then)})<br><span style="color:#5b6670">As of ${esc(fmtLocal(timeAt(c.iEnd)))}</span>`)
-      :(st.dd&&dailyChange(st))?(()=>{const dc=dailyChange(st);return `Latest depth: <b>${fmtD(dc.now)}</b> on ${esc(dc.day.toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'}))}<br><span style="color:#5b6670">Once-a-day report; NOAA receives these several days late. No ${dc.days}-day change available.</span>`})()
+      :(st.dd&&dailyChange(st))?(()=>{const dc=dailyChange(st);return `Latest depth: <b>${fmtD(dc.now)}</b> on ${esc(dc.day.toLocaleDateString([],{month:'short',day:'numeric',timeZone:'UTC'}))}<br><span style="color:#5b6670">Once-a-day report${st.src==='ghcn'?'; NOAA receives these several days late':''}. No ${dc.days}-day change available.</span>`})()
       :`<span style="color:#5b6670">No recent reading for this window.</span>`;
     const idLabel=idLabelOf(st);
     m.bindPopup(`<b>${esc(st.n)}, ${esc(st.s)}</b><br><span style="color:#5b6670">${idLabel}${st.e?` · ${st.e.toLocaleString()} ft`:''}</span><br>${body}${stabLine(st)}<br><a href="${esc(plotLink(st))}">Plot this site →</a><div class="pc" data-t="${esc(st.t)}"></div>`);
@@ -532,7 +532,7 @@ function drawTable(){
     if(only&&!sel.has(s.t)) continue;
     if(near&&!only&&!nearSet.has(s.t)) continue;
     if(!only&&!inRegion(s,st)) continue;
-    if(s.daily&&!opt.daily&&!REGION_NAMES[s.s]) continue;
+    if(s.src==='coco'&&!opt.daily) continue;
     if(s.src==='syn'&&!opt.syn) continue;
     const c=change(s);
     if(!c){noData++;continue}
@@ -956,7 +956,7 @@ drawCmpCtl();
 function applyData(j, first, liveNote){
   cleanStations(j.stations);
   DATA=j;
-  $('dailyRow').hidden=!j.stations.some(x=>x.daily&&!REGION_NAMES[x.s]);
+  $('dailyRow').hidden=!j.stations.some(x=>x.src==='coco');
   $('synRow').hidden=!j.stations.some(x=>x.src==='syn');
   $('nodRow').hidden=!(j.other||[]).length;
   const states=[...new Set(j.stations.map(s=>s.s))].sort();
