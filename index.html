@@ -432,8 +432,8 @@ const REGION_NAMES={CH:'Switzerland',LI:'Liechtenstein',AT:'Austria',BC:'British
   KGZ:'Kyrgyzstan',MEX:'Mexico',UZB:'Uzbekistan',DZA:'Algeria',ARG:'Argentina',ATA:'Antarctica',BIH:'Bosnia and Herzegovina',CZE:'Czechia',
   GEO:'Georgia',ITA:'Italy',MNE:'Montenegro',PAK:'Pakistan',ROU:'Romania',SVN:'Slovenia',CHL:'Chile',NZL:'New Zealand',FRA:'France',POL:'Poland',
   IRN:'Iran',AFG:'Afghanistan',IND:'India',NPL:'Nepal'};
-const isSq=st=>!!st.src||/:SNTLT$/.test(st.t);   // squares: everything but full SNOTEL
-const idLabelOf=st=>/:SNTLT$/.test(st.t)?`SNOTEL Lite ${esc(st.t)}`:st.src==='syn'?`Synoptic ${esc(st.t.split(':')[0])}`:NET_LABEL[st.src]?`${NET_LABEL[st.src]} ${esc(st.t.split(':')[0])}`:`SNOTEL ${esc(st.t)}`;
+const isSq=st=>!!st.src||/:(SNTLT|SCAN)$/.test(st.t);   // squares: everything but full SNOTEL
+const idLabelOf=st=>/:SNTLT$/.test(st.t)?`SNOTEL Lite ${esc(st.t)}`:/:SCAN$/.test(st.t)?`NRCS SCAN ${esc(st.t)}`:st.src==='syn'?`Synoptic ${esc(st.t.split(':')[0])}`:NET_LABEL[st.src]?`${NET_LABEL[st.src]} ${esc(st.t.split(':')[0])}`:`SNOTEL ${esc(st.t)}`;
 // Non-SNOTEL sites (Synoptic and networks outside the US) are drawn as small squares (SNOTEL as circles), same colors
 function square(st,fill,big){
   const px=fill?(big?14:11):8;
@@ -599,7 +599,7 @@ function drawLegend(){
   legend=L.control({position:'bottomleft'});
   legend.onAdd=()=>{
     const d=L.DomUtil.create('div','legend'); L.DomEvent.disableClickPropagation(d);
-    const open=store.get('legendOpen',true), u=opt.units, k=u==='cm'?2.54:1, hasSyn=!!(DATA&&DATA.stations.some(x=>(x.src&&(x.src!=='syn'||opt.syn))||/:SNTLT$/.test(x.t))), hasOther=opt.nodepth&&!!(DATA&&(DATA.other||[]).length);
+    const open=store.get('legendOpen',true), u=opt.units, k=u==='cm'?2.54:1, hasSyn=!!(DATA&&DATA.stations.some(x=>(x.src&&(x.src!=='syn'||opt.syn))||/:(SNTLT|SCAN)$/.test(x.t))), hasOther=opt.nodepth&&!!(DATA&&(DATA.other||[]).length);
     const ticks=[-12,-6,0,6,12].map(v=>{const n=Math.round(v*k);return `<span style="left:${(v+RAMP_MAX)/(2*RAMP_MAX)*100}%">${n>0?'+'+n:n<0?'−'+Math.abs(n):'0'}</span>`}).join('');
     const stabMode=opt.color==='stab';
     d.innerHTML=`<button type="button" class="lgtoggle" aria-expanded="${open}"><span>${stabMode?'Red flags (experimental)':`${opt.hours}-hr change (${u})`}</span><span class="chev" aria-hidden="true">▾</span></button>

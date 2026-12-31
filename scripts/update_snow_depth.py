@@ -502,25 +502,29 @@ def main(out_dir: str) -> int:
     raw = None
     if not full:
         try:
-            raw = json.loads(gzip.decompress((CACHE_DIR / "nrcs_stations_v2.json.gz").read_bytes()))
+            raw = json.loads(gzip.decompress((CACHE_DIR / "nrcs_stations_v3.json.gz").read_bytes()))
             print(f"Station list: {len(raw)} stations from cache", flush=True)
         except Exception:  # noqa: BLE001
             raw = None
     if raw is None:
         print("Loading station list…", flush=True)
         raw = get_json("stations", {"stationTriplets": "*:*:SNTL,*:*:SNTLT", "activeOnly": "true"})
+        try:   # NRCS SCAN soil-climate stations that also measure snow depth
+            raw += get_json("stations", {"stationTriplets": "*:*:SCAN", "activeOnly": "true", "elements": "SNWD"})
+        except Exception as e:  # noqa: BLE001
+            print(f"  SCAN station list failed: {e}", flush=True)
         print(f"  {len(raw)} stations returned", flush=True)
         try:
             CACHE_DIR.mkdir(parents=True, exist_ok=True)
             keep = ("stationTriplet", "name", "stateCode", "elevation", "latitude", "longitude", "dataTimeZone")
-            (CACHE_DIR / "nrcs_stations_v2.json.gz").write_bytes(gzip.compress(json.dumps(
+            (CACHE_DIR / "nrcs_stations_v3.json.gz").write_bytes(gzip.compress(json.dumps(
                 [{k: st.get(k) for k in keep} for st in raw]).encode()))
         except Exception as e:  # noqa: BLE001
             print(f"Cache: could not save station list: {e}", flush=True)
     stations = []
     for s in raw:
         trip = s.get("stationTriplet") or ""
-        if not trip.endswith((":SNTL", ":SNTLT")) or s.get("latitude") is None or s.get("longitude") is None:
+        if not trip.endswith((":SNTL", ":SNTLT", ":SCAN")) or s.get("latitude") is None or s.get("longitude") is None:
             continue  # SNOTEL and SNOTEL Lite only, even if the service ignores the filter
         stations.append({
             "t": trip,
@@ -532,7 +536,7 @@ def main(out_dir: str) -> int:
             "tz": float(s["dataTimeZone"]) if s.get("dataTimeZone") is not None else -8.0,
         })
     stations.sort(key=lambda s: (s["s"], s["n"]))
-    print(f"  {len(stations)} SNOTEL stations ({sum(s['t'].endswith(':SNTLT') for s in stations)} SNOTEL Lite)", flush=True)
+    print(f"  {len(stations)} SNOTEL stations ({sum(s['t'].endswith(':SNTLT') for s in stations)} SNOTEL Lite, {sum(s['t'].endswith(':SCAN') for s in stations)} SCAN)", flush=True)
     if not stations:
         return 1
 

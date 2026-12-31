@@ -360,7 +360,7 @@ const netName=t=>(NET_INFO[netOf(t)]||['NRCS'])[0];
 function normSite(v){
   const syn=String(v||'').trim().toUpperCase().match(/^([A-Z0-9._-]+):([A-Z]{2,3}):(SYN|SLF|GEO|BC|ECCC|JMA|AEMET|GHCN|DMC|CRYO|NWS|RAWS)$/);
   if(syn) return `${syn[1]}:${syn[2]}:${syn[3]}`;
-  const m=String(v||'').trim().toUpperCase().match(/^(\d+)\s*[:\s-]\s*([A-Z]{2})(?:[:-](SNTL|SNTLT|MSNT))?$/);
+  const m=String(v||'').trim().toUpperCase().match(/^(\d+)\s*[:\s-]\s*([A-Z]{2})(?:[:-](SNTL|SNTLT|MSNT|SCAN))?$/);
   return m?`${m[1]}:${m[2]}:${m[3]||'SNTL'}`:null;
 }
 const isSyn=isFile;   // older name: any site that comes only from this site's data files
