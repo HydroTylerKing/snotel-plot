@@ -35,11 +35,12 @@ from datetime import datetime, timedelta, timezone
 
 UA = "snotel-plot (https://hydrotylerking.github.io/snotel-plot/)"
 CM_IN = 1 / 2.54
-NETS = ("SLF", "GEO", "BC", "ECCC", "JMA", "AEMET", "GHCN", "DMC", "CRYO", "NWS", "RAWS", "CDEC")
+NETS = ("SLF", "GEO", "BC", "ECCC", "JMA", "AEMET", "GHCN", "DMC", "CRYO", "NWS", "RAWS", "CDEC", "COCO")
 NET_NAMES = {"SLF": "SLF IMIS", "GEO": "GeoSphere Austria", "BC": "BC snow pillow", "ECCC": "ECCC",
              "JMA": "JMA AMeDAS", "AEMET": "AEMET", "GHCN": "NOAA GHCN", "DMC": "DMC Chile",
              "CRYO": "Boise State CryoGARS", "NWS": "NWS API",
-             "RAWS": "RAWS (NWS API)", "CDEC": "California CDEC"}
+             "RAWS": "RAWS (NWS API)", "CDEC": "California CDEC",
+             "COCO": "CoCoRaHS"}
 SLF_API = os.environ.get("SLF_API", "https://measurement-api.slf.ch/public/api")
 GEO_API = os.environ.get("GEO_API", "https://dataset.api.hub.geosphere.at/v1")
 BC_CSV = os.environ.get("BC_ASWS", "https://www.env.gov.bc.ca/wsd/data_searches/snow/asws/data")
@@ -764,6 +765,64 @@ def fetch_cdec(utc_now, since):
     return stations, out
 
 
+# ---------------------------------------------------------------- CoCoRaHS (volunteer daily snow depth, US)
+# Community Collaborative Rain, Hail & Snow Network: one morning report per observer. Reports with a
+# total snow depth are kept. Fetched every 3 hours: today and yesterday for each state (a week at first).
+COCO = os.environ.get("COCO_BASE", "https://data.cocorahs.org/export/exportreports.aspx")
+COCO_EVERY_H = float(os.environ.get("COCO_EVERY_H", "3"))
+
+
+def fetch_coco(utc_now, last, cache_dir):
+    from concurrent.futures import ThreadPoolExecutor
+    mark = cache_dir / "coco_last_try.txt"
+    try:
+        lt = datetime.strptime(mark.read_text().strip(), "%Y-%m-%dT%H:%M")
+        if utc_now - lt < timedelta(hours=COCO_EVERY_H) - timedelta(minutes=10):
+            raise NotDue(f"last fetched {lt:%H:%M} UTC")
+    except (OSError, ValueError):
+        pass
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        mark.write_text(utc_now.strftime("%Y-%m-%dT%H:%M"))
+    except OSError:
+        pass
+    today = (utc_now - timedelta(hours=7)).date()
+    ndays = 7 if last is None else 2
+    jobs = [(stc, today - timedelta(days=k)) for stc in US_STATES for k in range(ndays)]
+
+    def one(job):
+        stc, day = job
+        url = (f"{COCO}?ReportType=Daily&dtf=1&Format=CSV&State={stc}&ReportDateType=reportdate"
+               f"&Date={day:%m/%d/%Y}&TimesInGMT=False")
+        try:
+            return stc, _get(url, timeout=90, tries=2, raw=True).decode("utf-8", "replace")
+        except Exception:  # noqa: BLE001
+            return stc, ""
+
+    meta, raw = {}, {}
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        for stc, txt in ex.map(one, jobs):
+            for r in csv.DictReader(io.StringIO(txt)):
+                r = {k.strip(): (v or "").strip() for k, v in r.items() if k}
+                sd = r.get("TotalSnowDepth", "")
+                if sd in ("", "NA"):
+                    continue
+                try:
+                    depth = 0.0 if sd == "T" else float(sd)
+                    lat, lon = float(r["Latitude"]), float(r["Longitude"])
+                    t = datetime.strptime(f"{r['ObservationDate']} {r['ObservationTime']}", "%Y-%m-%d %I:%M %p")
+                except (KeyError, ValueError):
+                    continue
+                if not (0 <= depth <= 400):
+                    continue
+                sid = r["StationNumber"].upper()
+                trip = f"{sid}:{stc}:COCO"
+                tz = float(max(-10, min(-5, round(lon / 15))))
+                meta[trip] = _station(trip, r.get("StationName") or sid, stc, lat, lon, None, tz, "coco", daily=True)
+                raw.setdefault(trip, {"SNWD": {}})["SNWD"][t.replace(hour=7, minute=0)] = (0, depth)
+    return list(meta.values()), {t: _finish(v) for t, v in raw.items()}
+
+
 def fetch_all(utc_now, load_cache, save_cache, merge_series, hourly_days, full_refresh_days, cache_dir, only=None):
     """Fetch every network, merge with its cache, and return (stations, hourly). Never raises.
 
@@ -808,6 +867,8 @@ def fetch_all(utc_now, load_cache, save_cache, merge_series, hourly_days, full_r
                 st, hv = fetch_raws(utc_now, since, cache_dir)
             elif net == "CDEC":
                 st, hv = fetch_cdec(utc_now, since)
+            elif net == "COCO":
+                st, hv = fetch_coco(utc_now, last, cache_dir)
             else:
                 st, hv = fetch_ghcn(utc_now)
             ok = True

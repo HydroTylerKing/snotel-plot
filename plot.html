@@ -351,6 +351,7 @@ const NET_INFO={
   AEMET:['AEMET','Agencia Estatal de Meteorologia - AEMET OpenData (https://opendata.aemet.es). Informacion elaborada por la AEMET.','AEMET'],
   GHCN:['NOAA GHCN','NOAA National Centers for Environmental Information - GHCN-Daily (https://www.ncei.noaa.gov); once-a-day snow depth, often several days behind.','NOAA NCEI GHCN-Daily'],
   DMC:['DMC Chile','Dirección Meteorológica de Chile (https://climatologia.meteochile.gob.cl); automatic weather stations, no snow depth. Public data; cite DMC.','Dirección Meteorológica de Chile'],
+  COCO:['CoCoRaHS','Community Collaborative Rain, Hail & Snow Network (https://www.cocorahs.org); volunteer once-a-day morning snow depth reports.','CoCoRaHS'],
   CDEC:['California CDEC','California Data Exchange Center, CA Department of Water Resources (https://cdec.water.ca.gov); hourly snow sensors run by DWR, utilities, irrigation districts and federal agencies. Provisional data.','California Data Exchange Center (CA DWR)'],
   RAWS:['RAWS','Interagency Remote Automatic Weather Stations (RAWS; USFS, BLM and partners), through the National Weather Service API (https://api.weather.gov). Fire-weather stations: temperature and wind, no snow depth.','Interagency RAWS via the National Weather Service API'],
   NWS:['NWS','National Weather Service API (https://api.weather.gov); observations from stations the NWS serves, such as RAWS fire-weather stations.','National Weather Service'],
@@ -359,7 +360,7 @@ const netOf=t=>String(t||'').split(':')[2]||'';
 const isFile=t=>!!NET_INFO[netOf(t)];
 const netName=t=>(NET_INFO[netOf(t)]||['NRCS'])[0];
 function normSite(v){
-  const syn=String(v||'').trim().toUpperCase().match(/^([A-Z0-9._-]+):([A-Z]{2,3}):(SYN|SLF|GEO|BC|ECCC|JMA|AEMET|GHCN|DMC|CRYO|NWS|RAWS|CDEC)$/);
+  const syn=String(v||'').trim().toUpperCase().match(/^([A-Z0-9._-]+):([A-Z]{2,3}):(SYN|SLF|GEO|BC|ECCC|JMA|AEMET|GHCN|DMC|CRYO|NWS|RAWS|CDEC|COCO)$/);
   if(syn) return `${syn[1]}:${syn[2]}:${syn[3]}`;
   const m=String(v||'').trim().toUpperCase().match(/^(\d+)\s*[:\s-]\s*([A-Z]{2})(?:[:-](SNTL|SNTLT|MSNT|SCAN))?$/);
   return m?`${m[1]}:${m[2]}:${m[3]||'SNTL'}`:null;
