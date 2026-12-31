@@ -38,6 +38,23 @@ CHANGE_BINS = [(-12, (140, 81, 10)), (-6, (191, 129, 45)), (-3, (223, 194, 125))
                (1, None), (3, (199, 234, 229)), (6, (128, 205, 193)), (12, (53, 151, 143)), (1e9, (1, 102, 94))]
 
 
+# Same diverging ramp (inches) the map uses for the stations' measured change (index.html RAMP), so the
+# modeled and observed change share one color scale. Changes within +/-CHANGE_CLEAR inches are left clear.
+RAMP = [(-12, (142, 27, 27)), (-6, (214, 66, 45)), (-2, (244, 165, 130)), (0, (226, 226, 226)),
+        (2, (146, 197, 222)), (6, (59, 139, 194)), (12, (18, 63, 122))]
+CHANGE_CLEAR = 1.0
+
+
+def colorize_ramp(a):
+    xs = [r[0] for r in RAMP]
+    x = np.clip(np.nan_to_num(a), xs[0], xs[-1])
+    rgba = np.zeros(a.shape + (4,), dtype=np.uint8)
+    for j in range(3):
+        rgba[..., j] = np.rint(np.interp(x, xs, [r[1][j] for r in RAMP]))
+    rgba[..., 3] = np.where(np.isfinite(a) & (np.abs(np.nan_to_num(a)) >= CHANGE_CLEAR), 255, 0)
+    return Image.fromarray(rgba, "RGBA")
+
+
 def url_for(day):
     return f"{BASE}/{day:%Y}/{day:%m_%b}/SNODAS_{day:%Y%m%d}.tar"
 
@@ -112,7 +129,9 @@ def main(out, cache):
     meta_c = cache / "meta.json"
     have = None
     try:
-        have = json.loads(meta_c.read_text()).get("date")
+        m = json.loads(meta_c.read_text())
+        if m.get("ramp") == "station" and (cache / "depth_v.png").exists():
+            have = m.get("date")
     except Exception:  # noqa: BLE001
         pass
     today = datetime.now(timezone.utc).date()
@@ -141,10 +160,10 @@ def main(out, cache):
             if d0 is not None:
                 ch = to_mercator(d1 - d0)
                 ch[~(np.isfinite(ch))] = np.nan
-                save_png(colorize(ch, CHANGE_BINS, zero_clear=False), cache / "change.png")
+                colorize_ramp(ch).quantize(colors=64, method=Image.Quantize.FASTOCTREE).save(cache / "change.png")
                 save_values(ch, cache / "change_v.png", offset=32768)
             meta = {"date": newest.isoformat(), "valid": f"{newest.isoformat()}T06:00Z",
-                    "bounds": [[SOUTH, WEST], [NORTH, EAST]], "change": d0 is not None, "values": {"units": "mm", "change_offset": 32768},
+                    "bounds": [[SOUTH, WEST], [NORTH, EAST]], "change": d0 is not None, "values": {"units": "mm", "change_offset": 32768}, "ramp": "station", "change_clear": CHANGE_CLEAR,
                     "depth_bins": [b[0] for b in DEPTH_BINS[:-1]], "depth_colors": [b[1] for b in DEPTH_BINS],
                     "change_bins": [b[0] for b in CHANGE_BINS[:-1]], "change_colors": [b[1] for b in CHANGE_BINS],
                     "credit": "NOAA NOHRSC SNODAS via NSIDC (G02158)"}

@@ -7,6 +7,7 @@ Rebuilt when NWS issues a new forecast (about hourly); the last good set is kept
 
 usage: python scripts/ndfd.py OUT_DIR CACHE_DIR
 """
+from datetime import timedelta
 import json
 import math
 import os
@@ -82,13 +83,23 @@ def main(out, cache):
                 ii, jj = np.clip(ii, 0, nx - 1), np.clip(jj, 0, ny - 1)
                 sums = {k: np.zeros((ny, nx), np.float32) for k in ("d1", "d2", "d3")}
                 seen = {k: 0 for k in sums}
+                span = {}
                 for m in msgs:
-                    end = m["endStep"]
+                    # end of the 6-h period in hours after issuance; endStep is in hours or, with newer
+                    # eccodes, a string like "450m" (minutes)
+                    es = str(m["endStep"])
+                    end = float(es[:-1]) / 60 if es.endswith("m") else float(es)
+                    # keep the standard periods ending at 00/06/12/18Z (skips an overlapping partial period)
+                    if (issued + timedelta(hours=end)).hour % 6 or (issued + timedelta(hours=end)).minute:
+                        continue
                     k = "d1" if end <= 24 else "d2" if end <= 48 else "d3" if end <= 72 else None
                     if k is None:
                         continue
                     v = np.ma.filled(m.values.astype(np.float32), np.nan) / 0.0254      # m -> in
                     sums[k] += np.nan_to_num(v)
+                    t1 = issued + timedelta(hours=end)
+                    a0, a1 = span.get(k, (t1 - timedelta(hours=6), t1))
+                    span[k] = (min(a0, t1 - timedelta(hours=6)), max(a1, t1))
                     seen[k] += 1
                 sums["72"] = sums["d1"] + sums["d2"] + sums["d3"]
                 for k, a in sums.items():
@@ -97,6 +108,9 @@ def main(out, cache):
                     colorize(img).quantize(colors=16, method=Image.Quantize.FASTOCTREE).save(cache / f"snow_{k}.png")
                 meta = {"issued": issued.strftime("%Y-%m-%dT%H:%MZ"), "bounds": [[SOUTH, WEST], [NORTH, EAST]],
                         "periods": {k: seen[k] for k in ("d1", "d2", "d3")},
+                        "spans": {**{k: [a.strftime("%Y-%m-%dT%H:%MZ"), b.strftime("%Y-%m-%dT%H:%MZ")] for k, (a, b) in span.items()},
+                                  **({"72": [min(v[0] for v in span.values()).strftime("%Y-%m-%dT%H:%MZ"),
+                                             max(v[1] for v in span.values()).strftime("%Y-%m-%dT%H:%MZ")]} if span else {})},
                         "bins": [b[0] for b in BINS[:-1]], "colors": [b[1] for b in BINS],
                         "credit": "NWS National Digital Forecast Database (NDFD) snow amount"}
                 meta_c.write_text(json.dumps(meta))
