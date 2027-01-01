@@ -1826,5 +1826,29 @@ loadStations().then(()=>{
 });
 }
 </script>
+<script src="tour.js"></script>
+<script>
+(function(){
+  const STEPS=[
+    {t:'Plots',b:'This page plots snow and weather for one site, or compares up to five. Here\u2019s a quick look at each control.'},
+    {sel:'#ctitle',t:'Site',b:'The site shown. The line under it says who supplies the data, with a link to the source.'},
+    {sel:'#fig',t:'The chart',b:'Stacked panels: snow depth, SWE (water in the snowpack), density, air temperature and wind. Tap or drag on the chart to move the dashed time line; the readout above it shows values at that time.'},
+    {sel:'#sliderBtn',t:'Time slider',b:'Show or hide the dashed time line and its readout.'},
+    {sel:'#deltaBtn',t:'Change (\u0394)',b:'Measure the change between two times. The end starts at the latest reading; drag either line.'},
+    {sel:'#stabBtn',t:'Red flags (experimental)',b:'Weather red flags for instability (recent snow, rapid warming, wind loading and more) and snowpack notes. Weather signals only, not an avalanche forecast.'},
+    {sel:'#cmpBtn',t:'Compare sites',b:'Add up to 5 sites to the same chart, each in its own color.'},
+    {sel:'#daysBtn',t:'Days back',b:'How many days to plot, from 3 days to several years (long periods switch to daily data).'},
+    {sel:'#unitsBtn',t:'Units',b:'Switch between inches/\u00b0F and cm/\u00b0C. The map uses the same setting.'},
+    {sel:'#refreshBtn',t:'Refresh',b:'Get the latest readings for this site now.'},
+    {sel:'#dlBtn',t:'Download',b:'Save the data on screen as a CSV file, with a header naming the source.'},
+    {sel:'#copyFig',t:'Copy plot',b:'Copy the chart as an image, with the dashed line and its readout, to paste into a message or report.'},
+    {sel:'#shareBtn',t:'Copy link',b:'Copy a link to this exact view: sites, period and settings.'},
+    {sel:'#fcBox',opt:true,t:'Snowfall forecast',b:'New snow expected at the site: the first 3 days are the NWS forecast, days 4\u20137 a lighter model outlook.'},
+    {sel:'#settingsAll',t:'Settings',b:'Open for the site list and favorites (\u2606), hourly or daily data, exact dates, which panels to show, the minimum depth for density, and plot colors.'},
+    {sel:'nav',t:'Map and Info',b:'Back to the map, or Info for data sources and methods. You can take this tour again from Info.'}
+  ];
+  Tour.init(STEPS,'snotel:plotTour1',()=>!!document.getElementById('svg')&&document.getElementById('svg').childElementCount>0&&!!document.getElementById('ctitle').textContent.trim());
+})();
+</script>
 </body>
 </html>

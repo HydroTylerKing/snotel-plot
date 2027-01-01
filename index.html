@@ -1242,19 +1242,8 @@ async function refreshLive(auto){
 $('refreshBtn').addEventListener('click',refreshLive);
 }
 </script>
-<style>
-#tourHole{position:fixed;z-index:2000;border-radius:10px;box-shadow:0 0 0 9999px rgba(10,14,18,.55);pointer-events:none;transition:all .25s ease}
-#tourCard{position:fixed;z-index:2001;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px 16px 12px;width:min(300px,calc(100vw - 32px));box-shadow:0 8px 28px rgba(0,0,0,.25);font-size:14.5px;line-height:1.45}
-#tourCard h3{margin:0 0 6px;font-size:16px}
-#tourCard p{margin:0}
-#tourCard .tnav{display:flex;align-items:center;gap:8px;margin-top:12px}
-#tourCard .tnav span{color:var(--mute);font-size:12.5px;margin-right:auto}
-#tourCard button{font:inherit;font-size:14px;border-radius:8px;padding:6px 12px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
-#tourCard button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-#tourCard .tskip{border:none;padding:6px 4px;color:var(--mute)}
-</style>
+<script src="tour.js"></script>
 <script>
-// First-visit tour: a spotlight on each control with a short card. Shown once (stored), or with ?tour=1.
 (function(){
   const STEPS=[
     {t:'Welcome',b:'This map shows snow depth from SNOTEL and many other networks. Each dot is a station, colored by how much its snow depth changed over the past 24 hours: blue gained, red lost. Here\u2019s a quick look at every button.'},
@@ -1275,33 +1264,7 @@ $('refreshBtn').addEventListener('click',refreshLive);
     {sel:'#tableBtn',t:'Table',b:'All sites in view as a sortable list, including the "Near me" list after you use My location.'},
     {sel:'nav',t:'Plots and Info',b:'Plots compares sites over time. Info explains the data sources and methods, and has a contact form. You can take this tour again from Info.'}
   ];
-  let i=0, hole, card;
-  function end(){ try{localStorage.setItem('snotelmap:tour1','1')}catch(e){} hole&&hole.remove(); card&&card.remove(); hole=card=null; removeEventListener('resize',show); document.removeEventListener('keydown',key) }
-  function key(e){ if(e.key==='Escape') end(); else if(e.key==='ArrowRight') go(1); else if(e.key==='ArrowLeft') go(-1) }
-  function go(d){ i+=d; if(i<0) i=0; if(i>=STEPS.length) return end(); show() }
-  function show(){
-    const st=STEPS[i], el=st.sel&&document.querySelector(st.sel), r=el&&el.getClientRects().length?el.getBoundingClientRect():null, pad=6, vw=innerWidth, vh=innerHeight;
-    if(r){ Object.assign(hole.style,{left:r.left-pad+'px',top:r.top-pad+'px',width:r.width+2*pad+'px',height:r.height+2*pad+'px'}) }
-    else Object.assign(hole.style,{left:vw/2+'px',top:vh/2+'px',width:'0px',height:'0px'});
-    card.innerHTML=`<h3>${st.t}</h3><p>${st.b}</p><div class="tnav"><span>${i+1} of ${STEPS.length}</span>${i<STEPS.length-1?'<button type="button" class="tskip">Skip</button>':''}${i?'<button type="button" class="tback">Back</button>':''}<button type="button" class="pri tnext">${i<STEPS.length-1?'Next':'Done'}</button></div>`;
-    card.querySelector('.tnext').onclick=()=>go(1); const bk=card.querySelector('.tback'); if(bk) bk.onclick=()=>go(-1); const sk=card.querySelector('.tskip'); if(sk) sk.onclick=end;
-    const cw=card.offsetWidth, ch=card.offsetHeight; let x, y;
-    if(!r){ x=(vw-cw)/2; y=(vh-ch)/2 }
-    else if(r.left>vw*0.55){ x=r.left-pad-12-cw; y=r.top+r.height/2-ch/2 }        // toolbar on the right: card to its left
-    else { x=r.left; y=r.bottom+pad+10; if(y+ch>vh-8) y=r.top-pad-10-ch }        // else below (or above)
-    card.style.left=Math.max(8,Math.min(vw-cw-8,x))+'px'; card.style.top=Math.max(8,Math.min(vh-ch-8,y))+'px';
-    card.querySelector('.tnext').focus({preventScroll:true});
-  }
-  function start(){
-    if(hole) return; i=0;
-    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
-    hole=document.createElement('div'); hole.id='tourHole';
-    card=document.createElement('div'); card.id='tourCard'; card.setAttribute('role','dialog'); card.setAttribute('aria-label','Tour of the map');
-    document.body.append(hole,card); addEventListener('resize',show); document.addEventListener('keydown',key); show();
-  }
-  window.startTour=start;
-  const want=new URLSearchParams(location.search).get('tour')==='1';
-  let tries=0; (function wait(){ if(document.querySelector('.legend')){ let seen=null; try{seen=localStorage.getItem('snotelmap:tour1')}catch(e){} if(want||!seen) setTimeout(start,400) } else if(++tries<80) setTimeout(wait,250) })();
+  Tour.init(STEPS,'snotelmap:tour1',()=>!!document.querySelector('.legend'));
 })();
 </script>
 </body>

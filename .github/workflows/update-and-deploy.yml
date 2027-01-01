@@ -36,7 +36,7 @@ jobs:
       - name: Assemble site
         run: |
           mkdir -p _site/data
-          cp index.html plot.html map.html stability.html info.html _site/
+          cp index.html plot.html map.html stability.html info.html tour.js _site/
           cp -r img _site/ 2>/dev/null || true
           touch _site/.nojekyll
           # Stamp a build id so links between pages always fetch the newest version
