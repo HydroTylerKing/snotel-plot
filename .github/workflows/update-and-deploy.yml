@@ -68,12 +68,6 @@ jobs:
         run: python scripts/update_snow_depth.py _site/data
         # DATA_CACHE defaults to .cache, which the cache step above restores and saves
 
-      # 7-day forecast snowfall at the snow sites (Open-Meteo), about every 12 hours per site
-      - name: Site snowfall forecasts
-        continue-on-error: true
-        timeout-minutes: 6
-        run: python scripts/forecast.py _site/data .cache
-
       # NOAA SNODAS snow model map layers (new grids once a day; kept in the cache between runs)
       - name: Build snow model (SNODAS) and forecast snowfall (NDFD) layers
         continue-on-error: true
@@ -82,6 +76,13 @@ jobs:
           pip install --quiet numpy pillow pygrib pyproj
           python scripts/snodas.py _site/data .cache
           python scripts/ndfd.py _site/data .cache
+
+      # Site snowfall forecasts: NWS (NDFD grid sampled at each site) for 0-72 h, Open-Meteo model outlook
+      # for days 4-7 (and 0-72 h outside the NWS grid); Open-Meteo refreshed about every 12 hours per site
+      - name: Site snowfall forecasts
+        continue-on-error: true
+        timeout-minutes: 6
+        run: python scripts/forecast.py _site/data .cache
 
       # If NRCS is down, keep the map working with the last published data.
       # If NRCS is down, keep the site working with the last published map data and station list.

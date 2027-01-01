@@ -3,13 +3,18 @@
 Run after update_snow_depth.py. Each site is refreshed about every 12 hours, oldest first, up to
 FC_PER_RUN sites per run in batches (Open-Meteo's free tier allows 600 locations a minute and 10,000
 a day, shared with the modeled wind). CoCoRaHS sites are left out (too many, and in towns).
+Run after ndfd.py: for sites on the NWS grid (continental US) the first 72 hours come from the NWS
+forecast (data/ndfd/snow_{24,48,72}_v.png sampled at the site), so the site numbers match the map
+layer; Open-Meteo then supplies the day 4-7 outlook. Outside the NWS grid, all 7 days are Open-Meteo.
 Writes to <out>/:
-  forecast.json      {"sites": {trip: {"s": first hour (UTC ISO), "h": 3, "sf": [3-hour snowfall, mm]}}}
-  forecast_sum.json  {trip: [next 24 h, 48 h, 72 h, 7 days] snowfall in mm}   (for the map popups)
+  forecast.json      {"nws": {"issued", "start"}, "sites": {trip: {"s": first hour (UTC ISO), "h": 3,
+                      "sf": [3-hour Open-Meteo snowfall, mm], "nws": [0-24, 24-48, 48-72 h NWS snowfall, mm]}}}
+  forecast_sum.json  {trip: [next 24 h, 48 h, 72 h, 7 days snowfall in mm, 1 if NWS else 0]}
 
 usage: python scripts/forecast.py OUT_DIR CACHE_DIR
 """
 import json
+import math
 import os
 import sys
 import time
@@ -76,9 +81,24 @@ def main(out, cache):
     cf.write_text(json.dumps(fc, separators=(",", ":")))
     print(f"Forecast: refreshed {done} of {len(due)} due sites; {len(fc)} sites have a forecast", flush=True)
 
+    nws, nws_meta = nws_at_sites(out / "ndfd", sites), None
+    try:
+        nm = json.loads((out / "ndfd" / "meta.json").read_text())
+        nws_meta = {"issued": nm["issued"], "start": nm["spans"]["24"][0]}
+    except Exception:  # noqa: BLE001
+        nws = {}
+    nws_start = datetime.strptime(nws_meta["start"], "%Y-%m-%dT%H:%MZ") if nws_meta else None
+    print(f"Forecast: NWS snowfall sampled at {len(nws)} sites", flush=True)
+
     # outputs: drop hours already past
     sites_out, summ = {}, {}
-    for t, v in fc.items():
+    for t in set(fc) | set(nws):
+        v = fc.get(t)
+        if not v:
+            c = nws[t]
+            sites_out[t] = {"nws": [c[0], round(c[1] - c[0], 1), round(c[2] - c[1], 1)]}
+            summ[t] = c + [c[2], 1]
+            continue
         start = datetime.strptime(v["s"], "%Y-%m-%dT%H:%MZ")
         skip = max(0, int((now - start).total_seconds() // (3 * 3600)))
         sf = v["sf"][skip:]
@@ -86,9 +106,45 @@ def main(out, cache):
             continue
         s0 = start + timedelta(hours=3 * skip)
         sites_out[t] = {"s": s0.strftime("%Y-%m-%dT%H:%MZ"), "h": 3, "sf": sf}
-        summ[t] = [round(sum(sf[:n]), 1) for n in (8, 16, 24)] + [round(sum(sf), 1)]
-    (out / "forecast.json").write_text(json.dumps({"model": "Open-Meteo best match", "sites": sites_out}, separators=(",", ":")))
+        if t in nws:
+            c = nws[t]
+            sites_out[t]["nws"] = [c[0], round(c[1] - c[0], 1), round(c[2] - c[1], 1)]
+            # Open-Meteo outlook for 72-168 h after the NWS forecast start
+            lo, hi = nws_start + timedelta(hours=72), nws_start + timedelta(hours=168)
+            late = sum(x for k, x in enumerate(sf) if lo <= s0 + timedelta(hours=3 * k) < hi)
+            summ[t] = c + [round(c[2] + late, 1), 1]
+        else:
+            summ[t] = [round(sum(sf[:n]), 1) for n in (8, 16, 24)] + [round(sum(sf), 1), 0]
+    (out / "forecast.json").write_text(json.dumps({"model": "Open-Meteo best match", "nws": nws_meta, "sites": sites_out}, separators=(",", ":")))
     (out / "forecast_sum.json").write_text(json.dumps(summ, separators=(",", ":")))
+
+
+def nws_at_sites(d, sites):
+    """Cumulative NWS snowfall (mm) at 24, 48, 72 h for each site inside the NWS grid, read from the
+    lossless value images ndfd.py writes (mm in red*256 + green; alpha 0 outside the grid)."""
+    try:
+        from PIL import Image
+        meta = json.loads((d / "meta.json").read_text())
+        ims = [Image.open(d / f"snow_{k}_v.png").convert("RGBA") for k in ("24", "48", "72")]
+    except Exception as e:  # noqa: BLE001
+        print(f"Forecast: no NWS grid ({e})", flush=True)
+        return {}
+    (S, W), (N, E) = meta["bounds"]
+    w, h = ims[0].size
+    px = [im.load() for im in ims]
+    my = lambda lat: math.log(math.tan(math.pi / 4 + math.radians(lat) / 2))
+    res = {}
+    for s in sites:
+        lat, lon = s["lat"], s["lon"]
+        if not (S < lat < N and W < lon < E):
+            continue
+        x = min(w - 1, int((lon - W) / (E - W) * w))
+        y = min(h - 1, int((my(N) - my(lat)) / (my(N) - my(S)) * h))
+        v = [p[x, y] for p in px]
+        if any(q[3] == 0 for q in v):
+            continue
+        res[s["t"]] = [round(q[0] * 256 + q[1], 1) for q in v]
+    return res
 
 
 if __name__ == "__main__":

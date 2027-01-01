@@ -73,6 +73,9 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .fcbars{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;align-items:end;height:92px}
 .fcbars div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:11.5px}
 .fcbars i{display:block;width:70%;background:#4a7fd0;border-radius:3px 3px 0 0;min-height:1px}
+.fcbars i.om{background:#b3c8e8}
+.fcn .sw{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:3px}
+.fcn .sw.nws{background:#4a7fd0}.fcn .sw.om{background:#b3c8e8;margin-left:4px}
 .fcbars b{font-weight:600;font-size:11.5px;margin-bottom:2px}
 .fcbars span{color:var(--mute);margin-top:3px}
 .fcbox .fcn{color:var(--mute);font-size:12px;margin-top:6px}
@@ -429,13 +432,18 @@ function showForecast(trip){
   if(!trip){ box.hidden=true; return }
   if(!FC){ if(!fcLoading) fcLoading=fetch('data/forecast.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{sites:{}}).catch(()=>({sites:{}})).then(j=>{FC=j; if(state.site===trip) showForecast(trip)}); box.hidden=true; return }
   const f=FC.sites&&FC.sites[trip]; if(!f){ box.hidden=true; return }
-  const st=stations.get(trip)||{}, tz=st.tz!=null?st.tz:-7, met=state.units==='met';
-  const t0=Date.parse(f.s), days=new Map();
-  f.sf.forEach((v,i)=>{ const loc=new Date(t0+i*f.h*3600e3+tz*3600e3), key=loc.toISOString().slice(0,10); days.set(key,(days.get(key)||0)+v) });
-  const list=[...days.entries()].slice(0,7), mx=Math.max(1,...list.map(x=>x[1]));
+  const met=state.units==='met', DAY=86400e3, H3=3*3600e3;
   const val=mm=>{const y=met?mm/10:mm/25.4; return y<0.05?'0':y<10?y.toFixed(1):String(Math.round(y))};
-  const tot=list.reduce((a,x)=>a+x[1],0);
-  box.innerHTML=`<div class="fct">Forecast snowfall, next 7 days: ${val(tot)} ${met?'cm':'in'}</div><div class="fcbars">${list.map(([d,v])=>`<div><b>${val(v)}</b><i style="height:${Math.round(v/mx*62)}px"></i><span>${new Date(d+'T12:00Z').toLocaleDateString([],{weekday:'short',timeZone:'UTC'})}</span></div>`).join('')}</div><div class="fcn">Model forecast (<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>, best-match blend of weather models) at the site's location and elevation, by local day; not an NWS forecast. Mountain snowfall forecasts are uncertain.</div>`;
+  // seven 24-h blocks from one origin: the NWS forecast start where the site has NWS values, else the model's first hour
+  const nws=f.nws&&FC.nws, t0=nws?Date.parse(FC.nws.start):Date.parse(f.s);
+  const om=k=>{ if(!f.sf) return null; const a=t0+k*DAY, b=a+DAY, s0=Date.parse(f.s); let v=0, n=0;
+    f.sf.forEach((x,i)=>{const t=s0+i*H3; if(t>=a&&t<b){v+=x;n++}}); return n>=6?v:null };
+  const bars=[]; for(let k=0;k<7;k++){ const v=nws&&k<3?f.nws[k]:om(k); if(v!=null) bars.push({k,v,src:nws&&k<3?'nws':'om'}) }
+  if(!bars.length){ box.hidden=true; return }
+  const mx=Math.max(1,...bars.map(x=>x.v)), tot=bars.reduce((a,x)=>a+x.v,0);
+  const day=k=>new Date(t0+k*DAY).toLocaleDateString([],{weekday:'short'});
+  box.innerHTML=`<div class="fct">Forecast snowfall, next ${bars.length} days: ${val(tot)} ${met?'cm':'in'}</div><div class="fcbars">${bars.map(x=>`<div title="${x.k*24}–${x.k*24+24} h"><b>${val(x.v)}</b><i class="${x.src}" style="height:${Math.round(x.v/mx*62)}px"></i><span>${day(x.k)}</span></div>`).join('')}</div>`+
+    `<div class="fcn">${nws?`<i class="sw nws"></i>First 3 days: NWS forecast (the same as the map layer). <i class="sw om"></i>Days 4–7: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> model outlook, less reliable.`:`<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> model forecast (this site is outside the NWS forecast grid).`} 24-hour blocks from ${new Date(t0).toLocaleString([],{weekday:'short',hour:'numeric'})}. New snow, not depth change (snow settles).</div>`;
   box.hidden=false;
 }
 // Who supplied a site's data: [name, link] (NRCS sites link to their station page)

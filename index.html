@@ -365,7 +365,8 @@ fetch('data/forecast_sum.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).t
 function fcLine(st){
   const f=FCSUM&&FCSUM[st.t]; if(!f) return '';
   const k=opt.units==='cm'?0.1:1/25.4, u=opt.units, v=x=>{const y=x*k; return y<0.05?'0':y<10?y.toFixed(1):Math.round(y)};
-  return `<br><span title="Model forecast (Open-Meteo), not an NWS forecast">Forecast snow: <b>${v(f[0])}</b> ${u} next 24 h · ${v(f[2])} next 3 days · ${v(f[3])} 7 days</span>`;
+  return f[4]?`<br><span title="0–72 h: NWS forecast (same as the map layer). Days 4–7: Open-Meteo model outlook">NWS forecast snow: <b>${v(f[0])}</b> ${u} next 24 h · ${v(f[2])} next 3 days</span><br><span style="color:#5b6670">7 days incl. model outlook: ${v(f[3])} ${u}</span>`
+    :`<br><span title="Open-Meteo model forecast (this site is outside the NWS forecast grid)">Model forecast snow: <b>${v(f[0])}</b> ${u} next 24 h · ${v(f[2])} next 3 days · ${v(f[3])} 7 days</span>`;
 }
 function change(st){
   const d=st.d, n=d.length;
@@ -1025,7 +1026,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePops(); setShe
 for(const el of [$('mapctl')]){ el.addEventListener('wheel',e=>e.stopPropagation()); }
 
 // ---------- init ----------
-const sp=new URLSearchParams(location.search); sp.delete('b');
+const sp=new URLSearchParams(location.search); sp.delete('b'); sp.delete('tour');
 const q=sp.toString()?sp:new URLSearchParams(store.get('last',''));
 setHours(q.get('hours')||24);
 { const su=sharedUnits.get(), fromLink=new URLSearchParams(location.search).has('units');
@@ -1233,6 +1234,61 @@ async function refreshLive(auto){
 }
 $('refreshBtn').addEventListener('click',refreshLive);
 }
+</script>
+<style>
+#tourHole{position:fixed;z-index:2000;border-radius:10px;box-shadow:0 0 0 9999px rgba(10,14,18,.55);pointer-events:none;transition:all .25s ease}
+#tourCard{position:fixed;z-index:2001;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px 16px 12px;width:min(300px,calc(100vw - 32px));box-shadow:0 8px 28px rgba(0,0,0,.25);font-size:14.5px;line-height:1.45}
+#tourCard h3{margin:0 0 6px;font-size:16px}
+#tourCard p{margin:0}
+#tourCard .tnav{display:flex;align-items:center;gap:8px;margin-top:12px}
+#tourCard .tnav span{color:var(--mute);font-size:12.5px;margin-right:auto}
+#tourCard button{font:inherit;font-size:14px;border-radius:8px;padding:6px 12px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+#tourCard button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+#tourCard .tskip{border:none;padding:6px 4px;color:var(--mute)}
+</style>
+<script>
+// First-visit tour: a spotlight on each control with a short card. Shown once (stored), or with ?tour=1.
+(function(){
+  const STEPS=[
+    {t:'Welcome',b:'This map shows snow depth from SNOTEL and many other networks. Each dot is a station, colored by how much its snow depth changed over the past 24 hours: blue gained, red lost.'},
+    {sel:'.legend',t:'Legend',b:'The key to the colors and symbols: circles are SNOTEL, squares are other snow networks, and triangles are weather stations without snow depth. Tap its title to fold it away.'},
+    {t:'Tap a station',b:'Tap any dot for its latest depth, change, weather and NWS snowfall forecast, then "Plot this site" for its full history. Zoom in to see the values written on the map.'},
+    {sel:'[data-pop="pHours"]',t:'Change period',b:'Show the change over 6 hours up to 7 days instead of 24 hours.'},
+    {sel:'[data-pop="pFilter"]',t:'Filters',b:'Pick a state or region, set a minimum depth or change, show or hide weather stations, or hide all stations.'},
+    {sel:'#snodasBtn',t:'Snow layers',b:'Show the NOAA snow model (SNODAS depth or past 24-hour change) or the NWS forecast snowfall for the next 24, 48 or 72 hours. With a layer on, tap the map for the value there.'},
+    {sel:'#baseBtn',t:'Basemaps',b:'Switch between light and dark gray maps and the USGS National Map topo, imagery and shaded relief.'},
+    {sel:'#avyBtn',t:'Avalanche forecasts',b:'Color the map by today\u2019s avalanche center danger ratings. Always read the full forecast at your avalanche center.'},
+    {sel:'#tableBtn',t:'Table',b:'All visible sites in a sortable list. The locate button (top left) zooms to you and lists the sites nearest you.'},
+    {sel:'nav',t:'Plots and Info',b:'Plots compares sites over time. Info explains the data sources and the experimental red-flag count. You can take this tour again from Info.'}
+  ];
+  let i=0, hole, card;
+  function end(){ try{localStorage.setItem('snotelmap:tour1','1')}catch(e){} hole&&hole.remove(); card&&card.remove(); hole=card=null; removeEventListener('resize',show); document.removeEventListener('keydown',key) }
+  function key(e){ if(e.key==='Escape') end(); else if(e.key==='ArrowRight') go(1); else if(e.key==='ArrowLeft') go(-1) }
+  function go(d){ i+=d; if(i<0) i=0; if(i>=STEPS.length) return end(); show() }
+  function show(){
+    const st=STEPS[i], el=st.sel&&document.querySelector(st.sel), r=el&&el.getClientRects().length?el.getBoundingClientRect():null, pad=6, vw=innerWidth, vh=innerHeight;
+    if(r){ Object.assign(hole.style,{left:r.left-pad+'px',top:r.top-pad+'px',width:r.width+2*pad+'px',height:r.height+2*pad+'px'}) }
+    else Object.assign(hole.style,{left:vw/2+'px',top:vh/2+'px',width:'0px',height:'0px'});
+    card.innerHTML=`<h3>${st.t}</h3><p>${st.b}</p><div class="tnav"><span>${i+1} of ${STEPS.length}</span>${i<STEPS.length-1?'<button type="button" class="tskip">Skip</button>':''}${i?'<button type="button" class="tback">Back</button>':''}<button type="button" class="pri tnext">${i<STEPS.length-1?'Next':'Done'}</button></div>`;
+    card.querySelector('.tnext').onclick=()=>go(1); const bk=card.querySelector('.tback'); if(bk) bk.onclick=()=>go(-1); const sk=card.querySelector('.tskip'); if(sk) sk.onclick=end;
+    const cw=card.offsetWidth, ch=card.offsetHeight; let x, y;
+    if(!r){ x=(vw-cw)/2; y=(vh-ch)/2 }
+    else if(r.left>vw*0.55){ x=r.left-pad-12-cw; y=r.top+r.height/2-ch/2 }        // toolbar on the right: card to its left
+    else { x=r.left; y=r.bottom+pad+10; if(y+ch>vh-8) y=r.top-pad-10-ch }        // else below (or above)
+    card.style.left=Math.max(8,Math.min(vw-cw-8,x))+'px'; card.style.top=Math.max(8,Math.min(vh-ch-8,y))+'px';
+    card.querySelector('.tnext').focus({preventScroll:true});
+  }
+  function start(){
+    if(hole) return; i=0;
+    document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+    hole=document.createElement('div'); hole.id='tourHole';
+    card=document.createElement('div'); card.id='tourCard'; card.setAttribute('role','dialog'); card.setAttribute('aria-label','Tour of the map');
+    document.body.append(hole,card); addEventListener('resize',show); document.addEventListener('keydown',key); show();
+  }
+  window.startTour=start;
+  const want=new URLSearchParams(location.search).get('tour')==='1';
+  let tries=0; (function wait(){ if(document.querySelector('.legend')){ let seen=null; try{seen=localStorage.getItem('snotelmap:tour1')}catch(e){} if(want||!seen) setTimeout(start,400) } else if(++tries<80) setTimeout(wait,250) })();
+})();
 </script>
 </body>
 </html>
