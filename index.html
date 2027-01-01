@@ -184,6 +184,7 @@ tbody tr{cursor:pointer}
       <div class="tool"><button class="tb" type="button" data-pop="pSnodas" aria-expanded="false" id="snodasBtn" aria-label="Snow layers: model snow depth and forecast snowfall" title="Snow layers: model snow depth (SNODAS) and forecast snowfall (NWS)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="M12 7v10M7.7 9.5l8.6 5M16.3 9.5l-8.6 5" stroke-width="1.6"/></svg></button>
         <div class="pop" id="pSnodas" hidden>
           <label class="chk"><input type="checkbox" class="showSites" checked> Show stations</label>
+          <label class="chk"><input type="checkbox" id="refsChk" checked> Borders and place names on top of layers</label>
           <div style="font-weight:600;margin:8px 0 2px">Map layer</div>
           <label class="chk"><input type="radio" name="snodas" value="" checked> Off</label>
           <div style="font-weight:600;margin:6px 0 2px">Past: snow model analysis (NOAA SNODAS)</div>
@@ -323,7 +324,7 @@ function stabLine(st){
 const STAB_ORDER=['new72','water72','big24','rate','gain7','wind','facet','facetload','basalload'];
 const rampCss=()=>`linear-gradient(to right, ${RAMP.map(([x,c])=>`rgb(${c.join(',')}) ${((x+RAMP_MAX)/(2*RAMP_MAX)*100).toFixed(1)}%`).join(', ')})`;
 
-const opt={hours:24,units:'cm',state:'',smooth:true,daily:false,syn:true,nodepth:true,sites:true,color:'change',minCh:null,minDepth:null,maxFlags:null};   // minCh/minDepth in inches
+const opt={hours:24,units:'cm',state:'',smooth:true,daily:false,syn:true,nodepth:true,sites:true,refs:true,color:'change',minCh:null,minDepth:null,maxFlags:null};   // minCh/minDepth in inches
 const numFilt=()=>opt.minCh!=null||opt.minDepth!=null||opt.maxFlags!=null;
 // Sites pass the number filters only with the values to test (no reading, or no flags, fails an active filter)
 function passNum(st,c){
@@ -629,6 +630,7 @@ function drawStatus(){
   $('status').innerHTML=bits.join(' · ');
 }
 function drawLegend(){
+  try{ updateRefs() }catch(e){}
   if(legend) legend.remove();
   legend=L.control({position:'bottomleft'});
   legend.onAdd=()=>{
@@ -727,6 +729,8 @@ for(const id of ['minCh','minDepth','maxFlags']) $(id).addEventListener('input',
 });
 $('showDaily').addEventListener('change',()=>{opt.daily=$('showDaily').checked;draw()});
 $('showNoDepth').addEventListener('change',()=>{opt.nodepth=$('showNoDepth').checked;draw()});
+opt.refs=store.get('refs',true); $('refsChk').checked=opt.refs;
+$('refsChk').addEventListener('change',()=>{opt.refs=$('refsChk').checked; store.set('refs',opt.refs); updateRefs()});
 for(const c of document.querySelectorAll('.showSites')) c.addEventListener('change',()=>{opt.sites=c.checked; for(const o of document.querySelectorAll('.showSites')) o.checked=opt.sites; draw()});
 function setColorMode(m){
   opt.color=m==='stab'?'stab':'change'; $('colorSel').value=opt.color;
@@ -880,6 +884,27 @@ $('avyBtn').addEventListener('click',()=>setAvy(!avyOn));
 // ---------- NOAA SNODAS snow model layer (built once a day by scripts/snodas.py) ----------
 let snodasMode='', snodasMeta=null, ndfdMeta=null, snodasLayer=null;
 const SNOW_MODES=['depth','change','fc_24','fc_48','fc_72'], SNOW_OLD={fc_d1:'fc_24',fc_d2:'fc_48',fc_d3:'fc_72'};
+// Landmarks over the snow and avalanche layers: state and country borders (us-atlas / world-atlas, Natural
+// Earth) drawn with a light casing so they read on any color, plus place names on the USGS basemaps.
+let bordersLayer=null, bordersLoading=null, refLabels=null;
+function updateRefs(){
+  if(!map) return;
+  const on=opt.refs&&(!!snodasMode||avyOn);
+  if(!on){ if(bordersLayer&&map.hasLayer(bordersLayer)) map.removeLayer(bordersLayer); if(refLabels&&map.hasLayer(refLabels)) map.removeLayer(refLabels); return }
+  if(!map.getPane('borders')){ const pn=map.createPane('borders'); pn.style.zIndex=355; pn.style.pointerEvents='none' }
+  if(bordersLayer) bordersLayer.addTo(map);
+  else if(!bordersLoading) bordersLoading=fetch('img/borders.json').then(r=>r.json()).then(g=>{
+    const rend=L.svg({pane:'borders'}), w=f=>f.properties.k==='country'?1.8:1.1;
+    bordersLayer=L.layerGroup([
+      L.geoJSON(g,{pane:'borders',renderer:rend,interactive:false,style:f=>({color:'#ffffff',weight:w(f)+2.4,opacity:.75})}),
+      L.geoJSON(g,{pane:'borders',renderer:rend,interactive:false,attribution:'Borders: <a href="https://www.naturalearthdata.com" target="_blank" rel="noopener">Natural Earth</a>',style:f=>({color:'#27313b',weight:w(f),opacity:.9})})]);
+    updateRefs();
+  }).catch(()=>{ bordersLoading=null });
+  // USGS basemaps carry their own names, which a layer covers: put gray-reference names on top
+  const usgs=base.startsWith('usgs_');
+  if(usgs){ if(!refLabels) refLabels=L.tileLayer(ESRI+'World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16,pane:'labels'}); if(!map.hasLayer(refLabels)) refLabels.addTo(map) }
+  else if(refLabels&&map.hasLayer(refLabels)) map.removeLayer(refLabels);
+}
 async function setSnodas(mode){
   mode=SNOW_OLD[mode]||mode; snodasMode=mode||''; store.set('snodas',snodasMode); if(snodasMode) store.set('snodasLast',snodasMode);
   for(const r of document.querySelectorAll('input[name="snodas"]')) r.checked=r.value===snodasMode;
@@ -1116,7 +1141,7 @@ function setBase(b){
   const own=b==='usgs_topo'||b==='usgs_imgtopo';
   if(own){ if(map.hasLayer(ROADS)) map.removeLayer(ROADS) }
   else { ROADS.setOpacity(b==='dark'?0.45:0.7); if(!map.hasLayer(ROADS)) ROADS.addTo(map); LABELS[b==='dark'?'dark':'light'].addTo(map) }
-  store.set('base2',b);
+  store.set('base2',b); if(typeof updateRefs==='function') updateRefs();
   for(const r of document.querySelectorAll('input[name="base"]')) r.checked=r.value===b;
   if(typeof drawHalos==='function'&&markers.size) drawHalos();
 }
