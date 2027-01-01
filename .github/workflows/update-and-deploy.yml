@@ -151,7 +151,12 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           started=$(gh run view "$GITHUB_RUN_ID" -R "$REPO" --json createdAt -q .createdAt)
-          wait=$(( $(date -d "$started" +%s) + 1800 - $(date +%s) ))
+          target=$(( $(date -d "$started" +%s) + 1800 ))
+          # NSIDC posts the daily SNODAS file at 14:00 UTC (7 am Mountain): if that falls before the usual
+          # 30-minute mark, start the next run at 14:03 UTC so the snow model layer updates within minutes
+          snodas=$(date -u -d "today 14:03" +%s); [ "$snodas" -le "$(date +%s)" ] && snodas=$(date -u -d "tomorrow 14:03" +%s)
+          [ "$snodas" -lt "$target" ] && target=$snodas
+          wait=$(( target - $(date +%s) ))
           [ "$wait" -gt 0 ] && sleep "$wait"
           newest=$(gh run list -R "$REPO" -w update-and-deploy.yml -L 1 --json databaseId -q '.[0].databaseId')
           if [ "$newest" = "$GITHUB_RUN_ID" ]; then
