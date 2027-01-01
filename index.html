@@ -181,6 +181,32 @@ tbody tr{cursor:pointer}
 <main class="mapmain">
   <div id="map" role="region" aria-label="Map of snow depth change at SNOTEL sites"></div>
   <div class="mapctl" id="mapctl">
+      <div class="tool"><button class="tb" type="button" data-pop="pSnodas" aria-expanded="false" id="snodasBtn" aria-label="Snow layers: model snow depth and forecast snowfall" title="Snow layers: model snow depth (SNODAS) and forecast snowfall (NWS)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="M12 7v10M7.7 9.5l8.6 5M16.3 9.5l-8.6 5" stroke-width="1.6"/></svg></button>
+        <div class="pop" id="pSnodas" hidden>
+          <label class="chk"><input type="checkbox" class="showSites" checked> Show stations</label>
+          <div style="font-weight:600;margin:8px 0 2px">Map layer</div>
+          <label class="chk"><input type="radio" name="snodas" value="" checked> Off</label>
+          <div style="font-weight:600;margin:6px 0 2px">Past: snow model analysis (NOAA SNODAS)</div>
+          <label class="chk"><input type="radio" name="snodas" value="depth"> Snow depth now</label>
+          <label class="chk"><input type="radio" name="snodas" value="change"> Change over the past 24 hours</label>
+          <div style="font-weight:600;margin:6px 0 2px">Future: forecast snowfall, total (NWS)</div>
+          <label class="chk"><input type="radio" name="snodas" value="fc_24"> Next 24 hours</label>
+          <label class="chk"><input type="radio" name="snodas" value="fc_48"> Next 48 hours</label>
+          <label class="chk"><input type="radio" name="snodas" value="fc_72"> Next 72 hours</label>
+          <div class="lgnote" id="snodasNote" style="display:block;max-width:220px;white-space:normal;margin-top:4px">Continental US only.</div>
+        </div></div>
+      <div class="tool"><button class="tb" type="button" data-pop="pBase" aria-expanded="false" id="baseBtn" aria-label="Basemap" title="Basemap"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></button>
+        <div class="pop" id="pBase" hidden>
+          <div style="font-weight:600;margin:0 0 2px">Basemap</div>
+          <label class="chk"><input type="radio" name="base" value="light"> Light gray</label>
+          <label class="chk"><input type="radio" name="base" value="dark"> Dark gray</label>
+          <div style="font-weight:600;margin:6px 0 2px">USGS National Map (US only)</div>
+          <label class="chk"><input type="radio" name="base" value="usgs_topo"> Topo</label>
+          <label class="chk"><input type="radio" name="base" value="usgs_imgtopo"> Imagery + topo</label>
+          <label class="chk"><input type="radio" name="base" value="usgs_relief"> Shaded relief</label>
+        </div></div>
+      <div class="tool"><button class="tb" type="button" id="avyBtn" aria-pressed="false" aria-label="Avalanche center forecasts" title="Avalanche center forecasts (avalanche.org)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 20L9 8l4 7 2.5-4 6 9z"/><path d="M12 3.5v2.5M12 9.2v.1" stroke-width="2.2"/></svg></button></div>
+      <div class="tool"><button class="tb" type="button" id="stabMapBtn" aria-pressed="false" aria-label="Map red flags (experimental)" title="Color sites by red flags (experimental)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M3 13.5c3-1.5 6 1 9-.5s6-2 9-.5M3 9c3-1.5 6 1 9-.5s6-2 9-.5"/><path d="M14 4l-2 5 3 2-2 5" stroke-width="1.6"/></svg></button></div>
       <div class="tool">
         <button class="tb" type="button" data-pop="pHours" aria-expanded="false" aria-label="Change window: 24 hours" title="Change window: 24 hours" id="hoursBtn"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg></button>
         <div class="pop" id="pHours" hidden>
@@ -208,40 +234,14 @@ tbody tr{cursor:pointer}
           <label class="chk"><input type="checkbox" id="smooth" checked> Smooth sensor noise (3-hr median)</label>
         </div>
       </div>
-      <div class="tool"><button class="tb" type="button" data-pop="pSnodas" aria-expanded="false" id="snodasBtn" aria-label="Snow layers: model snow depth and forecast snowfall" title="Snow layers: model snow depth (SNODAS) and forecast snowfall (NWS)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5z"/><path d="M12 7v10M7.7 9.5l8.6 5M16.3 9.5l-8.6 5" stroke-width="1.6"/></svg></button>
-        <div class="pop" id="pSnodas" hidden>
-          <label class="chk"><input type="checkbox" class="showSites" checked> Show stations</label>
-          <div style="font-weight:600;margin:8px 0 2px">Map layer</div>
-          <label class="chk"><input type="radio" name="snodas" value="" checked> Off</label>
-          <div style="font-weight:600;margin:6px 0 2px">Past: snow model analysis (NOAA SNODAS)</div>
-          <label class="chk"><input type="radio" name="snodas" value="depth"> Snow depth now</label>
-          <label class="chk"><input type="radio" name="snodas" value="change"> Change over the past 24 hours</label>
-          <div style="font-weight:600;margin:6px 0 2px">Future: forecast snowfall, total (NWS)</div>
-          <label class="chk"><input type="radio" name="snodas" value="fc_24"> Next 24 hours</label>
-          <label class="chk"><input type="radio" name="snodas" value="fc_48"> Next 48 hours</label>
-          <label class="chk"><input type="radio" name="snodas" value="fc_72"> Next 72 hours</label>
-          <div class="lgnote" id="snodasNote" style="display:block;max-width:220px;white-space:normal;margin-top:4px">Continental US only.</div>
-        </div></div>
       <div class="tool"><button class="tb" type="button" id="unitsBtn" aria-label="Units: inches. Switch to centimeters" title="Units: inches (tap for cm)"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="8" width="21" height="8" rx="1.5"/><path d="M5.5 8v3M9.5 8v4.5M13.5 8v3M17.5 8v4.5"/></svg></button></div>
-      <div class="tool"><button class="tb" type="button" data-pop="pBase" aria-expanded="false" id="baseBtn" aria-label="Basemap" title="Basemap"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></button>
-        <div class="pop" id="pBase" hidden>
-          <div style="font-weight:600;margin:0 0 2px">Basemap</div>
-          <label class="chk"><input type="radio" name="base" value="light"> Light gray</label>
-          <label class="chk"><input type="radio" name="base" value="dark"> Dark gray</label>
-          <div style="font-weight:600;margin:6px 0 2px">USGS National Map (US only)</div>
-          <label class="chk"><input type="radio" name="base" value="usgs_topo"> Topo</label>
-          <label class="chk"><input type="radio" name="base" value="usgs_imgtopo"> Imagery + topo</label>
-          <label class="chk"><input type="radio" name="base" value="usgs_relief"> Shaded relief</label>
-        </div></div>
+      <div class="tool"><button class="tb" type="button" id="refreshBtn" aria-label="Refresh data from NRCS" title="Get the latest readings from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button></div>
+      <div class="tool"><button class="tb" type="button" id="selBtn" aria-pressed="false" aria-label="Select sites: tap sites or drag a box" title="Select sites (tap sites or drag a box)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M13 3h2M3 13v2M8 21H5a2 2 0 0 1-2-2v-1M21 8V5a2 2 0 0 0-2-2h-1"/><path d="M12 12l9 3.5-4 1.5-1.5 4z"/></svg></button></div>
       <div class="tool">
         <button class="tb" type="button" id="shareBtn" aria-label="Copy link to this map" title="Copy link to this map"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
         <div class="pop" id="sharebox" hidden><label for="shareUrl">Copy this link</label><input id="shareUrl" readonly><button class="btn sm" type="button" id="shareCopy">Copy</button></div>
       </div>
-      <div class="tool"><button class="tb" type="button" id="stabMapBtn" aria-pressed="false" aria-label="Map red flags (experimental)" title="Color sites by red flags (experimental)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18h18M3 13.5c3-1.5 6 1 9-.5s6-2 9-.5M3 9c3-1.5 6 1 9-.5s6-2 9-.5"/><path d="M14 4l-2 5 3 2-2 5" stroke-width="1.6"/></svg></button></div>
-      <div class="tool"><button class="tb" type="button" id="avyBtn" aria-pressed="false" aria-label="Avalanche center forecasts" title="Avalanche center forecasts (avalanche.org)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 20L9 8l4 7 2.5-4 6 9z"/><path d="M12 3.5v2.5M12 9.2v.1" stroke-width="2.2"/></svg></button></div>
-      <div class="tool"><button class="tb" type="button" id="selBtn" aria-pressed="false" aria-label="Select sites: tap sites or drag a box" title="Select sites (tap sites or drag a box)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M13 3h2M3 13v2M8 21H5a2 2 0 0 1-2-2v-1M21 8V5a2 2 0 0 0-2-2h-1"/><path d="M12 12l9 3.5-4 1.5-1.5 4z"/></svg></button></div>
       <div class="tool"><button class="tb" type="button" id="tableBtn" aria-expanded="false" aria-controls="sheet" aria-label="Table of sites" title="Table of sites"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/></svg></button></div>
-      <div class="tool"><button class="tb" type="button" id="refreshBtn" aria-label="Refresh data from NRCS" title="Get the latest readings from NRCS"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button></div>
     </div>
 
   <div class="toast" id="msg" aria-live="polite">Loading…</div>
@@ -684,7 +684,7 @@ async function share(){
   try{await navigator.clipboard.writeText(url);
     b.classList.add('done'); setTimeout(()=>b.classList.remove('done'),1500);
     toast('Link copied.','ok'); $('sharebox').hidden=true;
-  }catch(e){closePops(); $('shareUrl').value=url; $('sharebox').hidden=false; $('shareUrl').select()}
+  }catch(e){closePops(); $('shareUrl').value=url; $('sharebox').hidden=false; fitPop($('sharebox')); $('shareUrl').select()}
 }
 async function copyShare(){try{await navigator.clipboard.writeText($('shareUrl').value);toast('Link copied.','ok')}catch(e){$('shareUrl').select()}}
 let toastTimer=null, baseMsg={text:'Loading…',cls:''};
@@ -1011,6 +1011,12 @@ function flyToSite(t){
 }
 
 // ---------- pop-up control buttons ----------
+// Keep an opened menu on screen: shift it up if it would run past the bottom, and scroll it if taller than the screen
+function fitPop(el){
+  el.style.transform=''; el.style.maxHeight=(innerHeight-16)+'px'; el.style.overflowY='auto';
+  const r=el.getBoundingClientRect(), over=r.bottom-(innerHeight-8);
+  if(over>0) el.style.transform=`translateY(-${Math.max(0,Math.min(over,r.top-8))}px)`;
+}
 function closePops(except){
   for(const b of document.querySelectorAll('.tb[data-pop]')) if(b.dataset.pop!==except){b.setAttribute('aria-expanded','false');$(b.dataset.pop).hidden=true}
   if(except!=='sharebox') $('sharebox').hidden=true;
@@ -1018,6 +1024,7 @@ function closePops(except){
 for(const b of document.querySelectorAll('.tb[data-pop]')){
   b.addEventListener('click',()=>{const open=b.getAttribute('aria-expanded')==='true'; closePops(b.dataset.pop);
     b.setAttribute('aria-expanded',String(!open)); $(b.dataset.pop).hidden=open;
+    if(!open) fitPop($(b.dataset.pop));
     if(!open){const f=$(b.dataset.pop).querySelector('input,select'); if(f&&matchMedia('(pointer:fine)').matches) f.focus()}});
 }
 document.addEventListener('click',e=>{if(!e.target.closest('.mapctl')) closePops()});
@@ -1250,16 +1257,23 @@ $('refreshBtn').addEventListener('click',refreshLive);
 // First-visit tour: a spotlight on each control with a short card. Shown once (stored), or with ?tour=1.
 (function(){
   const STEPS=[
-    {t:'Welcome',b:'This map shows snow depth from SNOTEL and many other networks. Each dot is a station, colored by how much its snow depth changed over the past 24 hours: blue gained, red lost.'},
+    {t:'Welcome',b:'This map shows snow depth from SNOTEL and many other networks. Each dot is a station, colored by how much its snow depth changed over the past 24 hours: blue gained, red lost. Here\u2019s a quick look at every button.'},
     {sel:'.legend',t:'Legend',b:'The key to the colors and symbols: circles are SNOTEL, squares are other snow networks, and triangles are weather stations without snow depth. Tap its title to fold it away.'},
-    {t:'Tap a station',b:'Tap any dot for its latest depth, change, weather and NWS snowfall forecast, then "Plot this site" for its full history. Zoom in to see the values written on the map.'},
-    {sel:'[data-pop="pHours"]',t:'Change period',b:'Show the change over 6 hours up to 7 days instead of 24 hours.'},
-    {sel:'[data-pop="pFilter"]',t:'Filters',b:'Pick a state or region, set a minimum depth or change, show or hide weather stations, or hide all stations.'},
-    {sel:'#snodasBtn',t:'Snow layers',b:'Show the NOAA snow model (SNODAS depth or past 24-hour change) or the NWS forecast snowfall for the next 24, 48 or 72 hours. With a layer on, tap the map for the value there.'},
-    {sel:'#baseBtn',t:'Basemaps',b:'Switch between light and dark gray maps and the USGS National Map topo, imagery and shaded relief.'},
-    {sel:'#avyBtn',t:'Avalanche forecasts',b:'Color the map by today\u2019s avalanche center danger ratings. Always read the full forecast at your avalanche center.'},
-    {sel:'#tableBtn',t:'Table',b:'All visible sites in a sortable list. The locate button (top left) zooms to you and lists the sites nearest you.'},
-    {sel:'nav',t:'Plots and Info',b:'Plots compares sites over time. Info explains the data sources and the experimental red-flag count. You can take this tour again from Info.'}
+    {t:'Tap a station',b:'Tap any dot for its latest depth, change, weather and snowfall forecast, then "Plot this site" for its full history. Zoom in to see values written on the map. Tapping the map again closes the card.'},
+    {sel:'.leaflet-control-zoom',t:'Zoom',b:'Zoom in and out (or pinch).'},
+    {sel:'.locbtn',t:'My location',b:'Zooms to where you are and opens the table listing the sites nearest you. Your location stays on your device.'},
+    {sel:'#snodasBtn',t:'Snow layers',b:'Shade the map with the NOAA snow model (SNODAS depth, or its change over the past 24 hours) or the NWS forecast snowfall for the next 24, 48 or 72 hours. With a layer on, tap the map for the value and a forecast chart.'},
+    {sel:'#baseBtn',t:'Basemap',b:'Choose the background map: light or dark gray, or the USGS National Map topo, imagery or shaded relief (US only).'},
+    {sel:'#avyBtn',t:'Avalanche forecasts',b:'Shade the map by today\u2019s avalanche center danger ratings (avalanche.org). Always read the full forecast from your avalanche center.'},
+    {sel:'#stabMapBtn',t:'Red flags (experimental)',b:'Color stations by a count of weather red flags for instability: recent snow, rapid warming, wind loading and more. Weather signals only, not an avalanche forecast; Info explains how it works.'},
+    {sel:'[data-pop="pHours"]',t:'Change period',b:'Show the change in snow depth over 6 hours up to 7 days instead of 24 hours.'},
+    {sel:'[data-pop="pFilter"]',t:'Filters',b:'Pick a state or region, set a minimum depth or change or a maximum red-flag count, show or hide weather stations and volunteer sites, or hide all stations.'},
+    {sel:'#unitsBtn',t:'Units',b:'Switch between inches and centimeters. The Plots page uses the same setting.'},
+    {sel:'#refreshBtn',t:'Refresh',b:'Fetch the latest readings now. The published data updates about every 30 minutes.'},
+    {sel:'#selBtn',t:'Select sites',b:'Tap sites or drag a box to pick several, then plot them together on the Plots page.'},
+    {sel:'#shareBtn',t:'Copy link',b:'Copy a link to this exact map view, with its layers and filters, to share or bookmark.'},
+    {sel:'#tableBtn',t:'Table',b:'All sites in view as a sortable list, including the "Near me" list after you use My location.'},
+    {sel:'nav',t:'Plots and Info',b:'Plots compares sites over time. Info explains the data sources and methods, and has a contact form. You can take this tour again from Info.'}
   ];
   let i=0, hole, card;
   function end(){ try{localStorage.setItem('snotelmap:tour1','1')}catch(e){} hole&&hole.remove(); card&&card.remove(); hole=card=null; removeEventListener('resize',show); document.removeEventListener('keydown',key) }
