@@ -948,7 +948,9 @@ function fcChart(cumMm, span24, met){
   return `<b>Forecast new snow (${u})</b>`+svg+key+tbl;
 }
 function niceStep(x){ const p=Math.pow(10,Math.floor(Math.log10(Math.max(x,1e-6)))), f=x/p; return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p }
+let popupWasOpen=false;
 async function snodasClick(e){
+  if(popupWasOpen){ popupWasOpen=false; return }
   const fc=snodasMode.startsWith('fc_');
   if(!snodasMode||selMode||(fc?!(ndfdMeta&&ndfdMeta.cum):!snodasMeta)) return;
   const tg=e.originalEvent&&e.originalEvent.target; if(tg&&tg.closest&&tg.closest('.leaflet-interactive,.leaflet-popup,.leaflet-control')) return;
@@ -1041,6 +1043,8 @@ const view=q.has('lat')&&q.has('lon')&&q.has('z')?{c:[+q.get('lat'),+q.get('lon'
 
 map=L.map('map',{zoomControl:true,worldCopyJump:true}).setView(view?view.c:[42.5,-112],view?view.z:4);
 map.on('click',snodasClick);
+// A tap on the map while a popup is open only closes that popup (no new layer-value card)
+map.getContainer().addEventListener('pointerdown',e=>{ popupWasOpen=!!document.querySelector('.leaflet-popup')&&!e.target.closest('.leaflet-popup') },true);
 // Weather stations without snow data sit underneath the snow sites (overlay pane is 400, markers 600)
 map.createPane('wxPane').style.zIndex=390;
 // Locate me: zoom to the device's location (asked only when the button is pressed)
